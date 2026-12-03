@@ -31,7 +31,8 @@ def apply_preset(container, name):
     for key, value in cfg["env"].items():
         container.with_env(key, value)
     if cfg["tmpfs"]:
-        container.with_kwargs(tmpfs={folder: "rw,size=1g" for folder in cfg["tmpfs"]})
+        for folder in cfg["tmpfs"]:
+            container.tmpfs[folder] = "rw,size=1g"
     container._bench_preset = cfg
     return container
 
