@@ -172,7 +172,8 @@ def limits_rows(cells, results):
 
 def _front(name):
     title, description = PAGES[name]
-    return ["---", "title: %s" % title, "description: %s" % description, "---", "", BANNER, ""]
+    # A JSON string is a valid YAML string. It keeps a colon in a title safe.
+    return ["---", "title: %s" % json.dumps(title), "description: %s" % json.dumps(description), "---", "", BANNER, ""]
 
 
 def _status_line(results):
