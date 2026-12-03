@@ -1,0 +1,90 @@
+name: campaign
+
+# A campaign window runs the suites one after the other.
+# The largest number of jobs at the same time, from each max-parallel and each needs chain:
+#   host: 5 (matrix of 5 job indexes)
+#   services: 8 (2 lanes, 4 jobs each, the cells of a lane run one after the other)
+#   docker: 8 (max-parallel 8)
+#   real: 8 (2 lanes, 4 jobs each)
+#   negative: 8 (timed 6 and checks 2; the container job waits for both)
+# The suites wait for each other (needs), so the campaign has 8 jobs or fewer at the same time.
+# The input salt is part of each cache key. No cell uses a cache now, so no cell reads it.
+
+run-name: campaign ${{ inputs.campaign }} w${{ inputs.window }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name, for example 2026-12-pit-0.2.0
+        type: string
+        required: true
+      window:
+        description: Window number (1, 2 or 3)
+        type: choice
+        options: ['1', '2', '3']
+        required: true
+      suites:
+        description: Suite letters to run
+        type: string
+        default: H,S,D,R,N
+      job_indexes:
+        description: JSON list of job indexes
+        type: string
+        default: '[1,2,3,4,5]'
+      salt:
+        description: Text for the cache keys
+        type: string
+        default: ''
+
+concurrency:
+  group: bench-campaign
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    if: ${{ !cancelled() && contains(inputs.suites, 'H') }}
+    uses: ./.github/workflows/suite-host.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      window: ${{ inputs.window }}
+      job_indexes: ${{ inputs.job_indexes }}
+
+  services:
+    needs: [host]
+    if: ${{ !cancelled() && contains(inputs.suites, 'S') }}
+    uses: ./.github/workflows/suite-services.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      window: ${{ inputs.window }}
+      job_indexes: ${{ inputs.job_indexes }}
+
+  docker:
+    needs: [services]
+    if: ${{ !cancelled() && contains(inputs.suites, 'D') }}
+    uses: ./.github/workflows/suite-docker.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      window: ${{ inputs.window }}
+      job_indexes: ${{ inputs.job_indexes }}
+
+  real:
+    needs: [docker]
+    if: ${{ !cancelled() && contains(inputs.suites, 'R') }}
+    uses: ./.github/workflows/suite-real.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      window: ${{ inputs.window }}
+      job_indexes: ${{ inputs.job_indexes }}
+
+  negative:
+    needs: [real]
+    if: ${{ !cancelled() && contains(inputs.suites, 'N') }}
+    uses: ./.github/workflows/suite-negative.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      window: ${{ inputs.window }}
+      job_indexes: ${{ inputs.job_indexes }}

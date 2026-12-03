@@ -1,0 +1,45 @@
+name: smoke
+
+# One job index for each cell. The suites run one after the other,
+# so the largest number of jobs at the same time is 8 (suite negative).
+# The cell postgres of suite S needs a pit release that has the services format of pit garage preset.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: bench-campaign
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    uses: ./.github/workflows/suite-host.yml
+    with:
+      campaign: smoke
+      window: '0'
+      job_indexes: '[1]'
+
+  services:
+    needs: [host]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/suite-services.yml
+    with:
+      campaign: smoke
+      window: '0'
+      job_indexes: '[1]'
+      only: postgres
+
+  negative:
+    needs: [services]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/suite-negative.yml
+    with:
+      campaign: smoke
+      window: '0'
+      job_indexes: '[1]'
+      check_indexes: '[1]'
