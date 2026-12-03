@@ -29,6 +29,17 @@ runs:
       uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
       with:
         version: ${{ steps.lock.outputs.pit_version }}
+    # bench.lock.json can name a pit commit. Then the job builds pit from that commit.
+    # Use it only until a pit release has the features. Remove the key then.
+    - name: Build pit from the pinned commit
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        commit=$(python3 -c 'import json; print(json.load(open("bench.lock.json")).get("pit_commit", ""))')
+        if [ -n "$commit" ]; then
+          GOBIN="$RUNNER_TEMP/pit-bin" go install "github.com/pitcrew-ci/pit/cmd/pit@$commit"
+          echo "$RUNNER_TEMP/pit-bin" >> "$GITHUB_PATH"
+        fi
     - name: Record runner facts
       shell: bash
       run: |

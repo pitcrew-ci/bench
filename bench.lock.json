@@ -2,5 +2,6 @@
   "pit_version": "0.1.2",
   "action_ref": "36760e8bae88de8bea750da2d49142fc41c66e20",
   "action_tag": "v0.1.0",
-  "runner_label": "ubuntu-24.04"
+  "runner_label": "ubuntu-24.04",
+  "pit_commit": "a47c4ddc3dabf39199f049fb3ad8ab6285787766"
 }
