@@ -1,0 +1,86 @@
+{
+ "campaign": "fx",
+ "window": 1,
+ "suite": "H",
+ "cell": "cell-echo",
+ "job_index": 1,
+ "seed": "fx|1|cell-echo|1",
+ "order": [
+  {
+   "block": 0,
+   "half": 1,
+   "position": 1,
+   "variant": "nosync",
+   "warmup": true
+  },
+  {
+   "block": 0,
+   "half": 1,
+   "position": 2,
+   "variant": "off",
+   "warmup": true
+  },
+  {
+   "block": 1,
+   "half": 1,
+   "position": 1,
+   "variant": "nosync",
+   "warmup": false
+  },
+  {
+   "block": 1,
+   "half": 1,
+   "position": 2,
+   "variant": "off",
+   "warmup": false
+  },
+  {
+   "block": 1,
+   "half": 2,
+   "position": 1,
+   "variant": "off",
+   "warmup": false
+  },
+  {
+   "block": 1,
+   "half": 2,
+   "position": 2,
+   "variant": "nosync",
+   "warmup": false
+  },
+  {
+   "block": 2,
+   "half": 1,
+   "position": 1,
+   "variant": "nosync",
+   "warmup": false
+  },
+  {
+   "block": 2,
+   "half": 1,
+   "position": 2,
+   "variant": "off",
+   "warmup": false
+  },
+  {
+   "block": 2,
+   "half": 2,
+   "position": 1,
+   "variant": "off",
+   "warmup": false
+  },
+  {
+   "block": 2,
+   "half": 2,
+   "position": 2,
+   "variant": "nosync",
+   "warmup": false
+  }
+ ],
+ "runner_label": "ubuntu-24.04",
+ "pit_version": "0.1.0",
+ "image_version": "20260101.1",
+ "run_id": "1001",
+ "fsync_rate_start": 236.58914444722384,
+ "fsync_rate_end": 255.06396637850793
+}
