@@ -1,0 +1,452 @@
+name: suite-services
+
+# Lane A: postgres, mariadb, valkey, elasticsearch, rabbitmq.
+# Lane B: mysql, redis, mongodb, opensearch.
+# Each job runs at most 4 matrix jobs. The 2 lanes give at most 8 jobs at the same time.
+# The preset entries are the output of "pit garage preset NAME --format services --no-command".
+# The command entries are the same output with the command key.
+# "bench check presets" compares them with pit.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      window:
+        type: string
+        required: true
+      job_indexes:
+        type: string
+        default: '[1,2,3,4,5]'
+      only:
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      window:
+        description: Window number
+        type: string
+        required: true
+      job_indexes:
+        description: JSON list of job indexes
+        type: string
+        default: '[1,2,3,4,5]'
+      only:
+        description: Run only this service (empty for all)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'postgres') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      postgres_off:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      postgres_preset:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+      postgres_command:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=2GB -c checkpoint_timeout=30min -c random_page_cost=1.1
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5434:5432"]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.postgres_off.id }}
+          BENCH_SVC_OFF_PORT: "5432"
+          BENCH_SVC_PRESET_ID: ${{ job.services.postgres_preset.id }}
+          BENCH_SVC_PRESET_PORT: "5433"
+          BENCH_SVC_COMMAND_ID: ${{ job.services.postgres_command.id }}
+          BENCH_SVC_COMMAND_PORT: "5434"
+        with:
+          cell: cells/S/s-postgres
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  mariadb:
+    needs: [postgres]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'mariadb') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      mariadb_off:
+        image: mariadb@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24   # mariadb:11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30
+      mariadb_preset:
+        image: mariadb@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24   # mariadb:11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ["3307:3306"]
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mariadb
+      mariadb_command:
+        image: mariadb@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24   # mariadb:11
+        command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ["3308:3306"]
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mariadb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.mariadb_off.id }}
+          BENCH_SVC_OFF_PORT: "3306"
+          BENCH_SVC_PRESET_ID: ${{ job.services.mariadb_preset.id }}
+          BENCH_SVC_PRESET_PORT: "3307"
+          BENCH_SVC_COMMAND_ID: ${{ job.services.mariadb_command.id }}
+          BENCH_SVC_COMMAND_PORT: "3308"
+        with:
+          cell: cells/S/s-mariadb
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  valkey:
+    needs: [mariadb]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'valkey') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      valkey_off:
+        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7   # valkey/valkey:8
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+      valkey_preset:
+        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7   # valkey/valkey:8
+        ports: ["6380:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=valkey
+      valkey_aof:
+        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7   # valkey/valkey:8
+        command: --appendonly yes --appendfsync always
+        ports: ["6381:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.valkey_off.id }}
+          BENCH_SVC_OFF_PORT: "6379"
+          BENCH_SVC_PRESET_ID: ${{ job.services.valkey_preset.id }}
+          BENCH_SVC_PRESET_PORT: "6380"
+          BENCH_SVC_AOF_ID: ${{ job.services.valkey_aof.id }}
+          BENCH_SVC_AOF_PORT: "6381"
+        with:
+          cell: cells/S/s-valkey
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  elasticsearch:
+    needs: [valkey]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'elasticsearch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      elasticsearch_off:
+        image: docker.elastic.co/elasticsearch/elasticsearch@sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d   # docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+        env:
+          ES_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
+          discovery.type: single-node
+          ingest.geoip.downloader.enabled: "false"
+          xpack.security.enabled: "false"
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30
+      elasticsearch_preset:
+        image: docker.elastic.co/elasticsearch/elasticsearch@sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d   # docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+        env:
+          ES_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
+          discovery.type: single-node
+          ingest.geoip.downloader.enabled: "false"
+          xpack.security.enabled: "false"
+        ports: ["9201:9200"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=elasticsearch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.elasticsearch_off.id }}
+          BENCH_SVC_OFF_PORT: "9200"
+          BENCH_SVC_PRESET_ID: ${{ job.services.elasticsearch_preset.id }}
+          BENCH_SVC_PRESET_PORT: "9201"
+        with:
+          cell: cells/S/s-elasticsearch
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  rabbitmq:
+    needs: [elasticsearch]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'rabbitmq') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      rabbitmq_off:
+        image: rabbitmq@sha256:081a2fa04e33290157429b45fd6ec58ac4ed4007d7851fdc33d9d18f626699d7   # rabbitmq:4
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 10s --health-retries 30
+      rabbitmq_tmpfs:
+        image: rabbitmq@sha256:081a2fa04e33290157429b45fd6ec58ac4ed4007d7851fdc33d9d18f626699d7   # rabbitmq:4
+        ports: ["5673:5672"]
+        options: >-
+          --tmpfs /var/lib/rabbitmq:rw,size=1g --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 10s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.rabbitmq_off.id }}
+          BENCH_SVC_OFF_PORT: "5672"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.rabbitmq_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "5673"
+        with:
+          cell: cells/S/s-rabbitmq
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  mysql:
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'mysql') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      mysql_off:
+        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30
+      mysql_preset:
+        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3307:3306"]
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mysql
+      mysql_command:
+        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3308:3306"]
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mysql
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.mysql_off.id }}
+          BENCH_SVC_OFF_PORT: "3306"
+          BENCH_SVC_PRESET_ID: ${{ job.services.mysql_preset.id }}
+          BENCH_SVC_PRESET_PORT: "3307"
+          BENCH_SVC_COMMAND_ID: ${{ job.services.mysql_command.id }}
+          BENCH_SVC_COMMAND_PORT: "3308"
+        with:
+          cell: cells/S/s-mysql
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  redis:
+    needs: [mysql]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'redis') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      redis_off:
+        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed   # redis:8
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+      redis_preset:
+        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed   # redis:8
+        ports: ["6380:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=redis
+      redis_aof:
+        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed   # redis:8
+        command: --appendonly yes --appendfsync always
+        ports: ["6381:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.redis_off.id }}
+          BENCH_SVC_OFF_PORT: "6379"
+          BENCH_SVC_PRESET_ID: ${{ job.services.redis_preset.id }}
+          BENCH_SVC_PRESET_PORT: "6380"
+          BENCH_SVC_AOF_ID: ${{ job.services.redis_aof.id }}
+          BENCH_SVC_AOF_PORT: "6381"
+        with:
+          cell: cells/S/s-redis
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  mongodb:
+    needs: [redis]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'mongodb') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      mongodb_off:
+        image: mongo@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa   # mongo:8
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval db.hello().ok" --health-interval 2s --health-timeout 5s --health-retries 30
+      mongodb_preset:
+        image: mongo@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa   # mongo:8
+        ports: ["27018:27017"]
+        options: >-
+          --tmpfs /data/db:rw,size=1g --health-cmd "mongosh --quiet --eval db.hello().ok" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mongodb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.mongodb_off.id }}
+          BENCH_SVC_OFF_PORT: "27017"
+          BENCH_SVC_PRESET_ID: ${{ job.services.mongodb_preset.id }}
+          BENCH_SVC_PRESET_PORT: "27018"
+        with:
+          cell: cells/S/s-mongodb
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  opensearch:
+    needs: [mongodb]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'opensearch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      opensearch_off:
+        image: opensearchproject/opensearch@sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf   # opensearchproject/opensearch:2.19.8
+        env:
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          DISABLE_SECURITY_PLUGIN: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
+          discovery.type: single-node
+          ingest.geoip.downloader.enabled: "false"
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30
+      opensearch_preset:
+        image: opensearchproject/opensearch@sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf   # opensearchproject/opensearch:2.19.8
+        env:
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          DISABLE_SECURITY_PLUGIN: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
+          discovery.type: single-node
+          ingest.geoip.downloader.enabled: "false"
+        ports: ["9201:9200"]
+        options: >-
+          --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=opensearch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.opensearch_off.id }}
+          BENCH_SVC_OFF_PORT: "9200"
+          BENCH_SVC_PRESET_ID: ${{ job.services.opensearch_preset.id }}
+          BENCH_SVC_PRESET_PORT: "9201"
+        with:
+          cell: cells/S/s-opensearch
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}

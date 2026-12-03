@@ -1,0 +1,16 @@
+{
+ "id": "s-rabbitmq",
+ "suite": "S",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": true,
+ "timeout_s": 900,
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "tmpfs"
+  }
+ ]
+}

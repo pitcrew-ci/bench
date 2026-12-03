@@ -4,6 +4,8 @@ import glob
 import json
 import os
 import re
+import shutil
+import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -100,8 +102,120 @@ def check_cells(root=ROOT):
     return errors
 
 
+def parse_services_text(text):
+    """Parse one service entry of the text that `pit garage preset --format services` prints.
+
+    Return a dict with image, command, env (dict) and options. The same
+    parser reads the entries of a workflow file.
+    """
+    entry = {"image": None, "command": None, "env": {}, "options": ""}
+    mode = None
+    options = []
+    base = None
+    for line in text.split("\n"):
+        if base is None and line.strip().startswith("image:"):
+            base = len(line) - len(line.lstrip())
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("note:"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        key, _, value = stripped.partition(":")
+        value = value.strip()
+        if indent == base and key in ("image", "command", "env", "ports", "options"):
+            mode = key
+            if key == "image":
+                image = value.split()[0].split("@")[0]
+                head, _, tail = image.rpartition("/")
+                entry["image"] = head + ("/" if head else "") + tail.split(":")[0]
+            elif key == "command":
+                entry["command"] = value
+            elif key == "options" and value not in (">-", ">", ""):
+                options.append(value)
+        elif mode == "env" and indent > base:
+            entry["env"][key.strip()] = value.strip('"')
+        elif mode == "options" and indent > base:
+            options.append(stripped)
+    entry["options"] = " ".join(options)
+    entry["tmpfs"] = re.findall(r"--tmpfs\s+([^:\s]+)", entry["options"])
+    return entry
+
+
+def workflow_service_blocks(path):
+    """Return {service key: block text} of the services sections in a workflow."""
+    with open(path, encoding="utf-8") as handle:
+        lines = handle.read().split("\n")
+    blocks = {}
+    current = None
+    in_services = False
+    for line in lines:
+        indent = len(line) - len(line.lstrip())
+        if line.strip() == "services:":
+            in_services = True
+            continue
+        if in_services and line.strip() and indent <= 4:
+            in_services = False
+        if in_services and indent == 6 and line.strip().endswith(":"):
+            current = line.strip()[:-1]
+            blocks[current] = []
+        elif in_services and current is not None and indent > 6:
+            blocks[current].append(line)
+    return {k: "\n".join(v) for k, v in blocks.items()}
+
+
+def pit_entry(pit, name, no_command):
+    cmd = [pit, "garage", "preset", name, "--format", "services"]
+    if no_command:
+        cmd.append("--no-command")
+    if name == "postgres":
+        cmd += ["--version", "17"]  # the image of images.lock.json; the data folder differs for 18
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError("%s failed: %s" % (" ".join(cmd), result.stderr.strip()))
+    text = result.stdout
+    start = text.index("services:")
+    body = "\n".join(text[start:].split("\n")[2:])
+    return parse_services_text(body)
+
+
+def check_presets(root=ROOT, pit=None):
+    """Compare each preset and command entry of suite S with the output of pit."""
+    errors = []
+    pit = pit or os.environ.get("PIT") or shutil.which("pit")
+    if not pit:
+        return ["no pit binary (set PIT or put pit on the PATH)"]
+    workflow = os.path.join(root, ".github", "workflows", "suite-services.yml")
+    blocks = workflow_service_blocks(workflow)
+    for path in sorted(glob.glob(os.path.join(root, "cells", "S", "*", "cell.json"))):
+        cell = _load(path)
+        name = cell["id"][2:]
+        variants = [v["id"] for v in cell["variants"]]
+        for variant, no_command in (("preset", True), ("command", False)):
+            if variant not in variants:
+                continue
+            key = "%s_%s" % (name, variant)
+            if key not in blocks:
+                errors.append("workflow has no service %s" % key)
+                continue
+            try:
+                want = pit_entry(pit, name, no_command)
+            except RuntimeError as err:
+                errors.append(str(err))
+                continue
+            got = parse_services_text(blocks[key])
+            if got["image"] != want["image"]:
+                errors.append("%s: image %s differs from pit %s" % (key, got["image"], want["image"]))
+            for k, v in want["env"].items():
+                if got["env"].get(k) != v:
+                    errors.append("%s: env %s differs from pit" % (key, k))
+            if sorted(got["tmpfs"]) != sorted(want["tmpfs"]):
+                errors.append("%s: --tmpfs folders differ from pit" % key)
+            if variant == "command" and got["command"] != want["command"]:
+                errors.append("%s: command differs from pit" % key)
+    return errors
+
+
 def run(which, root=ROOT):
-    funcs = {"pins": check_pins, "cells": check_cells}
+    funcs = {"pins": check_pins, "cells": check_cells, "presets": check_presets}
     errors = funcs[which](root)
     for e in errors:
         print("check %s: %s" % (which, e))

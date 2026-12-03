@@ -106,3 +106,65 @@ class CellsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FAKE_PIT = """#!/usr/bin/env python3
+import sys
+
+command = "" if "--no-command" in sys.argv else "    command: -c fsync=off"
+print("# note")
+print("services:")
+print("  postgres:")
+print("    image: postgres")
+if command:
+    print(command)
+print("    env:")
+print("      POSTGRES_PASSWORD: postgres")
+print("    ports:")
+print('      - "5432:5432"')
+print('    options: --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "x"')
+print("note: n")
+"""
+
+WORKFLOW = """\
+jobs:
+  postgres:
+    services:
+      postgres_preset:
+        image: postgres@%s
+        env:
+          POSTGRES_PASSWORD: %s
+        ports: ["5433:5432"]
+        options: >-
+          --tmpfs %s:rw,size=1g --health-cmd "x"
+      postgres_command:
+        image: postgres@%s
+        command: -c fsync=off
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "x"
+"""
+
+
+class PresetsTest(unittest.TestCase):
+    def run_check(self, password="postgres", folder="/var/lib/postgresql"):
+        import stat
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pit = os.path.join(tmp, "pit")
+            with open(pit, "w") as handle:
+                handle.write(FAKE_PIT)
+            os.chmod(pit, os.stat(pit).st_mode | stat.S_IXUSR)
+            write(tmp, "cells/S/s-postgres/cell.json", json.dumps({"id": "s-postgres", "suite": "S", "variants": [{"id": "off"}, {"id": "preset"}, {"id": "command"}]}))
+            write(tmp, ".github/workflows/suite-services.yml", WORKFLOW % (DIGEST, password, folder, DIGEST))
+            return check.check_presets(tmp, pit)
+
+    def test_equal(self):
+        self.assertEqual(self.run_check(), [])
+
+    def test_env_differs(self):
+        self.assertTrue(any("env POSTGRES_PASSWORD" in e for e in self.run_check(password="other")))
+
+    def test_tmpfs_differs(self):
+        self.assertTrue(any("--tmpfs" in e for e in self.run_check(folder="/data")))

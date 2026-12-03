@@ -1,3 +1,8 @@
 # Settings of actionlint.
 # Add an ignore pattern here only with the reason in a comment.
-paths: {}
+paths:
+  .github/workflows/suite-services.yml:
+    ignore:
+      # GitHub documents jobs.<job_id>.services.<service_id>.command for github.com.
+      # The schema of actionlint 1.7.12 does not know the key yet.
+      - 'unexpected key "command" for "services" section.*'

@@ -110,7 +110,7 @@ def build_parser():
     p.set_defaults(func=cmd_render)
 
     p = sub.add_parser("check", help="Check pins and cells.")
-    p.add_argument("what", choices=["pins", "cells"])
+    p.add_argument("what", choices=["pins", "cells", "presets"])
     p.set_defaults(func=cmd_check)
 
     for name, text in STUBS.items():

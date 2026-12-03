@@ -74,3 +74,27 @@ jobs:
       campaign: ci
       window: "0"
       job_indexes: '[1]'
+
+  presets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the pit version
+        id: lock
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("bench.lock.json"))["pit_version"])')
+          echo "pit_version=$version" >> "$GITHUB_OUTPUT"
+      - uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
+        with:
+          version: ${{ steps.lock.outputs.pit_version }}
+      - name: Compare the entries with pit
+        run: |
+          # A pit release before the services format cannot run this check.
+          if pit garage preset postgres --format services >/dev/null 2>&1; then
+            python3 -m bench check presets
+          else
+            echo "::warning::pit ${{ steps.lock.outputs.pit_version }} has no services format. The preset check is skipped."
+          fi
