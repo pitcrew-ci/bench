@@ -42,7 +42,8 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(code, 0)
         found = 0
         for name in sorted(os.listdir(os.path.join(self.out, "work", "runs"))):
-            text = open(os.path.join(self.out, "work", "runs", name, "env.txt")).read()
+            with open(os.path.join(self.out, "work", "runs", name, "env.txt")) as handle:
+                text = handle.read()
             if name.endswith("-off"):
                 self.assertEqual(text, "")
                 found += 1

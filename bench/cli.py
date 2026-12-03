@@ -7,8 +7,6 @@ import sys
 from bench import order as order_mod
 
 STUBS = {
-    "aggregate": "Aggregate the artifacts of a campaign.",
-    "stats": "Compute the statistics of a campaign.",
     "render": "Render the documentation pages.",
     "check": "Check pins and cells.",
 }
@@ -39,6 +37,27 @@ def cmd_run(args):
     )
 
 
+def cmd_aggregate(args):
+    from bench import aggregate
+
+    aggregate.aggregate(args.in_dir, args.campaign, args.out, args.archive)
+    return 0
+
+
+def cmd_stats(args):
+    import json
+    import os
+
+    from bench import stats
+
+    kinds = {}
+    if args.cells and os.path.exists(args.cells):
+        with open(args.cells, encoding="utf-8") as handle:
+            kinds = {c["id"]: c["kind"] for c in json.load(handle)}
+    stats.write_summary(args.samples, args.out, kinds, args.resamples, args.seed)
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="bench", description="PitCrew bench harness")
     sub = parser.add_subparsers(dest="command", metavar="command")
@@ -58,6 +77,21 @@ def build_parser():
     p.add_argument("--local", action="store_true")
     p.add_argument("--keep-runs", action="store_true", dest="keep_runs")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("aggregate", help="Aggregate the artifacts of a campaign.")
+    p.add_argument("--in", required=True, dest="in_dir")
+    p.add_argument("--campaign", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--archive", default=None, help="raw archive for the SHA-256 sum")
+    p.set_defaults(func=cmd_aggregate)
+
+    p = sub.add_parser("stats", help="Compute the statistics of a campaign.")
+    p.add_argument("--samples", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--cells", default="cells/cells.json")
+    p.add_argument("--resamples", type=int, default=10000)
+    p.add_argument("--seed", type=int, default=20261203)
+    p.set_defaults(func=cmd_stats)
 
     for name, text in STUBS.items():
         p = sub.add_parser(name, help=text, description=text)
