@@ -1,0 +1,11 @@
+{
+  "postgres": {"image": "postgres", "tag": "17", "digest": "sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9"},
+  "mysql": {"image": "mysql", "tag": "8.4", "digest": "sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5"},
+  "mariadb": {"image": "mariadb", "tag": "11", "digest": "sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24"},
+  "redis": {"image": "redis", "tag": "8", "digest": "sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed"},
+  "valkey": {"image": "valkey/valkey", "tag": "8", "digest": "sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7"},
+  "mongodb": {"image": "mongo", "tag": "8", "digest": "sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa"},
+  "elasticsearch": {"image": "docker.elastic.co/elasticsearch/elasticsearch", "tag": "8.19.26", "digest": "sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d"},
+  "opensearch": {"image": "opensearchproject/opensearch", "tag": "2.19.8", "digest": "sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf"},
+  "rabbitmq": {"image": "rabbitmq", "tag": "4", "digest": "sha256:081a2fa04e33290157429b45fd6ec58ac4ed4007d7851fdc33d9d18f626699d7"}
+}

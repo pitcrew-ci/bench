@@ -1,0 +1,677 @@
+[
+ {
+  "id": "h-sqlite",
+  "suite": "H",
+  "title": "SQLite file, autocommit inserts",
+  "variants": [
+   "off",
+   "nosync"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "gain"
+  },
+  "page": "index"
+ },
+ {
+  "id": "h-files",
+  "suite": "H",
+  "title": "Small files, one fsync for each file",
+  "variants": [
+   "off",
+   "nosync",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "gain",
+   "tmpfs": "gain"
+  },
+  "page": "index"
+ },
+ {
+  "id": "h-pg-host",
+  "suite": "H",
+  "title": "PostgreSQL from the runner image, pgbench and DDL loop",
+  "variants": [
+   "off",
+   "nosync",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "gain",
+   "tmpfs": "gain"
+  },
+  "page": "index"
+ },
+ {
+  "id": "s-postgres",
+  "suite": "S",
+  "title": "PostgreSQL 17 services container",
+  "variants": [
+   "off",
+   "preset",
+   "command"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain",
+   "command": "gain"
+  },
+  "page": "services",
+  "state": "planned"
+ },
+ {
+  "id": "s-mysql",
+  "suite": "S",
+  "title": "MySQL 8.4 services container",
+  "variants": [
+   "off",
+   "preset",
+   "command"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain",
+   "command": "gain"
+  },
+  "page": "services",
+  "state": "planned"
+ },
+ {
+  "id": "s-mariadb",
+  "suite": "S",
+  "title": "MariaDB 11 services container",
+  "variants": [
+   "off",
+   "preset",
+   "command"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain",
+   "command": "gain"
+  },
+  "page": "services",
+  "state": "planned"
+ },
+ {
+  "id": "s-redis",
+  "suite": "S",
+  "title": "Redis 8 services container",
+  "variants": [
+   "off",
+   "preset",
+   "aof"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "no clear difference",
+   "aof": "gain"
+  },
+  "page": "services",
+  "state": "planned",
+  "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on."
+ },
+ {
+  "id": "s-valkey",
+  "suite": "S",
+  "title": "Valkey 8 services container",
+  "variants": [
+   "off",
+   "preset",
+   "aof"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "no clear difference",
+   "aof": "gain"
+  },
+  "page": "services",
+  "state": "planned",
+  "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on."
+ },
+ {
+  "id": "s-mongodb",
+  "suite": "S",
+  "title": "MongoDB 8 services container",
+  "variants": [
+   "off",
+   "preset"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain"
+  },
+  "page": "services",
+  "state": "planned",
+  "note": "Expected gain comes from tmpfs."
+ },
+ {
+  "id": "s-elasticsearch",
+  "suite": "S",
+  "title": "Elasticsearch 8 services container",
+  "variants": [
+   "off",
+   "preset"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain"
+  },
+  "page": "services",
+  "state": "planned",
+  "note": "Expected gain is small."
+ },
+ {
+  "id": "s-opensearch",
+  "suite": "S",
+  "title": "OpenSearch 2 services container",
+  "variants": [
+   "off",
+   "preset"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain"
+  },
+  "page": "services",
+  "state": "planned",
+  "note": "Expected gain is small."
+ },
+ {
+  "id": "s-rabbitmq",
+  "suite": "S",
+  "title": "RabbitMQ 4 services container",
+  "variants": [
+   "off",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "gain"
+  },
+  "page": "services",
+  "state": "planned",
+  "note": "RabbitMQ has no pit preset. The tmpfs entry is written by hand."
+ },
+ {
+  "id": "d-compose-pg-redis",
+  "suite": "D",
+  "title": "docker compose: PostgreSQL and Redis",
+  "variants": [
+   "off",
+   "preset",
+   "volumes-tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain",
+   "volumes-tmpfs": "gain"
+  },
+  "page": "docker",
+  "state": "planned"
+ },
+ {
+  "id": "d-compose-mysql-es",
+  "suite": "D",
+  "title": "docker compose: MySQL and Elasticsearch",
+  "variants": [
+   "off",
+   "preset",
+   "volumes-tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset": "gain",
+   "volumes-tmpfs": "gain"
+  },
+  "page": "docker",
+  "state": "planned"
+ },
+ {
+  "id": "d-tc-go",
+  "suite": "D",
+  "title": "Testcontainers for Go: PostgreSQL and MySQL",
+  "variants": [
+   "off",
+   "preset-code",
+   "volumes-tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset-code": "gain",
+   "volumes-tmpfs": "gain"
+  },
+  "page": "docker",
+  "state": "planned",
+  "note": "Gain for PostgreSQL can be small if the module sets fsync=off already (to check)."
+ },
+ {
+  "id": "d-tc-java",
+  "suite": "D",
+  "title": "Testcontainers for Java: PostgreSQL and MySQL",
+  "variants": [
+   "off",
+   "preset-code",
+   "volumes-tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset-code": "gain",
+   "volumes-tmpfs": "gain"
+  },
+  "page": "docker",
+  "state": "planned",
+  "note": "Gain for PostgreSQL can be small if the module sets fsync=off already (to check)."
+ },
+ {
+  "id": "d-tc-python",
+  "suite": "D",
+  "title": "testcontainers-python: PostgreSQL and MongoDB",
+  "variants": [
+   "off",
+   "preset-code",
+   "volumes-tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "preset-code": "gain",
+   "volumes-tmpfs": "gain"
+  },
+  "page": "docker",
+  "state": "planned"
+ },
+ {
+  "id": "r-rails",
+  "suite": "R",
+  "title": "Rails, Active Record tests",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "gain"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "r-wagtail",
+  "suite": "R",
+  "title": "Wagtail",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "gain"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "r-gorm",
+  "suite": "R",
+  "title": "GORM",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "gain"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "r-keystone",
+  "suite": "R",
+  "title": "Keystone",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "gain"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "r-spring",
+  "suite": "R",
+  "title": "Spring Data Relational",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "gain"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "r-laravel",
+  "suite": "R",
+  "title": "Laravel, database integration tests",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "gain"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "r-sqlalchemy",
+  "suite": "R",
+  "title": "SQLAlchemy",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "gain"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "r-nest-install",
+  "suite": "R",
+  "title": "NestJS: npm ci and build",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "no clear difference"
+  },
+  "page": "real-world",
+  "state": "planned"
+ },
+ {
+  "id": "n-cpu-go",
+  "suite": "N",
+  "title": "CPU-bound build: go build",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "No gain"
+  },
+  "page": "limits",
+  "advice": "pit removes disk waits only. Use the count mode to see the sync time first.",
+  "state": "planned"
+ },
+ {
+  "id": "n-cpu-rust",
+  "suite": "N",
+  "title": "CPU-bound build: cargo build --release",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "No gain"
+  },
+  "page": "limits",
+  "advice": "pit removes disk waits only. Use the count mode to see the sync time first.",
+  "state": "planned"
+ },
+ {
+  "id": "n-npm",
+  "suite": "N",
+  "title": "Package install: npm ci",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "No gain"
+  },
+  "page": "limits",
+  "advice": "npm makes few sync calls.",
+  "state": "planned"
+ },
+ {
+  "id": "n-apt",
+  "suite": "N",
+  "title": "apt-get install under sudo",
+  "variants": [
+   "off",
+   "nosync"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "No gain"
+  },
+  "page": "limits",
+  "advice": "The result differs in a container job that runs as root.",
+  "state": "planned"
+ },
+ {
+  "id": "n-docker-build",
+  "suite": "N",
+  "title": "docker build with 30 small RUN layers",
+  "variants": [
+   "off",
+   "nosync"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "No gain"
+  },
+  "page": "limits",
+  "advice": "nosync cannot reach the Docker daemon.",
+  "state": "planned"
+ },
+ {
+  "id": "n-in-memory",
+  "suite": "N",
+  "title": "Workloads that are in memory already",
+  "variants": [
+   "off",
+   "pit"
+  ],
+  "kind": "timed",
+  "expected": {
+   "pit": "No gain"
+  },
+  "page": "limits",
+  "advice": "Nothing is left to remove.",
+  "state": "planned"
+ },
+ {
+  "id": "n-static",
+  "suite": "N",
+  "title": "Static Go program that calls fsync 2,000 times",
+  "variants": [
+   "off",
+   "nosync",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "No gain",
+   "tmpfs": "gain"
+  },
+  "page": "limits",
+  "advice": "Use tmpfs for static programs.",
+  "state": "planned"
+ },
+ {
+  "id": "n-sudo",
+  "suite": "N",
+  "title": "The h-sqlite workload under sudo",
+  "variants": [
+   "off",
+   "nosync"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "No gain"
+  },
+  "page": "limits",
+  "advice": "sudo removes LD_PRELOAD.",
+  "state": "planned"
+ },
+ {
+  "id": "n-container-job",
+  "suite": "N",
+  "title": "Container job with no sudo",
+  "variants": [
+   "check"
+  ],
+  "kind": "check",
+  "expected": {
+   "check": "Works as designed"
+  },
+  "page": "limits",
+  "advice": "Run as root in the container, or accept nosync only.",
+  "state": "planned"
+ },
+ {
+  "id": "n-musl",
+  "suite": "N",
+  "title": "glibc and musl library mix",
+  "variants": [
+   "glibc-lib-in-musl-program",
+   "musl-lib-in-glibc-program",
+   "container-job-alpine"
+  ],
+  "kind": "check",
+  "expected": {
+   "glibc-lib-in-musl-program": "Breaks",
+   "musl-lib-in-glibc-program": "No gain",
+   "container-job-alpine": "Works as designed"
+  },
+  "page": "limits",
+  "advice": "Set nosync: off for jobs that start musl programs on a glibc runner.",
+  "state": "planned"
+ },
+ {
+  "id": "n-crash",
+  "suite": "N",
+  "title": "Durability test with dm-flakey",
+  "variants": [
+   "off",
+   "nosync"
+  ],
+  "kind": "check",
+  "expected": {
+   "off": "Works as designed",
+   "nosync": "Breaks"
+  },
+  "page": "limits",
+  "advice": "Use the durable profile for crash tests and for nightly runs.",
+  "state": "planned"
+ },
+ {
+  "id": "n-odirect",
+  "suite": "N",
+  "title": "O_DIRECT writes",
+  "variants": [
+   "fio",
+   "mysql-odirect-tmpfs"
+  ],
+  "kind": "check",
+  "expected": {
+   "fio": "Smaller gain",
+   "mysql-odirect-tmpfs": "Not measured"
+  },
+  "page": "limits",
+  "advice": "Do not set O_DIRECT with the preset.",
+  "state": "planned"
+ },
+ {
+  "id": "n-tmpfs-small",
+  "suite": "N",
+  "title": "tmpfs smaller than the data",
+  "variants": [
+   "check"
+  ],
+  "kind": "check",
+  "expected": {
+   "check": "Breaks"
+  },
+  "page": "limits",
+  "advice": "Set a size with a margin.",
+  "state": "planned"
+ },
+ {
+  "id": "n-tmpfs-oom",
+  "suite": "N",
+  "title": "tmpfs larger than the memory limit",
+  "variants": [
+   "check"
+  ],
+  "kind": "check",
+  "expected": {
+   "check": "Breaks"
+  },
+  "page": "limits",
+  "advice": "tmpfs data uses RAM. Keep the size below the free memory.",
+  "state": "planned"
+ },
+ {
+  "id": "n-fork-guard",
+  "suite": "N",
+  "title": "Pull request from a fork",
+  "variants": [
+   "check"
+  ],
+  "kind": "check",
+  "expected": {
+   "check": "Works as designed"
+  },
+  "page": "limits",
+  "advice": "This is a safety rule, not an error.",
+  "state": "planned"
+ },
+ {
+  "id": "n-macos",
+  "suite": "N",
+  "title": "macOS runner",
+  "variants": [
+   "none"
+  ],
+  "kind": "placeholder",
+  "expected": {
+   "none": "Not measured"
+  },
+  "page": "limits",
+  "advice": "A separate work stream."
+ },
+ {
+  "id": "n-windows",
+  "suite": "N",
+  "title": "Windows runner",
+  "variants": [
+   "none"
+  ],
+  "kind": "placeholder",
+  "expected": {
+   "none": "Not supported"
+  },
+  "page": "limits",
+  "advice": "Not supported in this version."
+ }
+]
