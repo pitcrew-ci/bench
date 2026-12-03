@@ -1,0 +1,8 @@
+{
+  "id": "cell-echo", "suite": "H", "kind": "timed",
+  "blocks": 2, "warmup": true, "timeout_s": 30,
+  "variants": [
+    {"id": "off"},
+    {"id": "nosync", "nosync": "skip"}
+  ]
+}

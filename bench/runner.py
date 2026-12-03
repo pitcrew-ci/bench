@@ -1,0 +1,275 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Run one cell in one job."""
+import glob
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+from bench import fsyncrate, order, otlp, pitenv
+
+VERSION = "0.1.0"
+SYNC_KINDS = (
+    "fsync",
+    "fdatasync",
+    "sync",
+    "syncfs",
+    "msync",
+    "sync_file_range",
+    "open_sync",
+)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def warn(text):
+    print("bench: warning: " + text, file=sys.stderr)
+
+
+def load_lock():
+    with open(os.path.join(ROOT, "bench.lock.json"), encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def count_nosync_calls(directory):
+    """Sum the calls of all record files below directory."""
+    total = 0
+    for rec in glob.glob(os.path.join(directory, "**", "*.rec"), recursive=True):
+        with open(rec, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                parts = line.split()
+                if len(parts) == 3 and parts[0] in SYNC_KINDS and parts[1].isdigit():
+                    total += int(parts[1])
+    return total
+
+
+def has_records(directory):
+    return bool(glob.glob(os.path.join(directory, "**", "*.rec"), recursive=True))
+
+
+def _sudo(args, local):
+    """Run a command with sudo -n. A local run goes on after a failure."""
+    result = subprocess.run(["sudo", "-n"] + args, capture_output=True, text=True)
+    if result.returncode != 0:
+        if local:
+            warn("sudo -n %s failed; the run goes on" % " ".join(args))
+            return False
+        raise RuntimeError("sudo -n %s failed: %s" % (" ".join(args), result.stderr.strip()))
+    return True
+
+
+def _run_hook(path, env, timeout=None, cwd=None):
+    """Run a hook script. Return (exit_code, timed_out)."""
+    proc = subprocess.Popen(["bash", path], env=env, cwd=cwd, start_new_session=True)
+    try:
+        return proc.wait(timeout=timeout), False
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+        return 124, True
+
+
+def _mount_tmpfs(pit_bin, specs, work, base, local):
+    """Mount the tmpfs of a variant with pit. Return the mount points."""
+    if not specs:
+        return []
+    github_env = os.path.join(work, "tmpfs.env")
+    open(github_env, "w", encoding="utf-8").close()
+    env = pitenv.base_env(work, github_env)
+    dirs = []
+    cmd = [pit_bin, "undercut", "--profile", "fast", "--nosync", "off"]
+    for spec in specs:
+        spec = spec.replace("{work}", work)
+        directory = spec.rsplit(":", 1)[0]
+        os.makedirs(os.path.dirname(directory), exist_ok=True)
+        dirs.append(directory)
+        cmd += ["--tmpfs", spec]
+    result = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    sys.stderr.write(result.stderr)
+    if result.returncode != 0:
+        if local:
+            warn("tmpfs mount failed; the run goes on")
+        else:
+            raise RuntimeError("pit undercut --tmpfs failed")
+    return dirs
+
+
+def _build_schedule(variants, blocks, warmup, seed_text):
+    items = []
+    if warmup:
+        warm = order.mirrored(variants, 1, seed_text + "|warmup")[: len(variants)]
+        for item in warm:
+            items.append(dict(item, block=0, half=1, warmup=True))
+    for item in order.mirrored(variants, blocks, seed_text):
+        items.append(dict(item, warmup=False))
+    return items
+
+
+def run_cell(
+    cell_dir,
+    out_dir,
+    campaign,
+    window,
+    job_index,
+    local=False,
+    keep_runs=False,
+    fsync_seconds=5,
+    pit_bin=None,
+):
+    """Run all variants of a cell. Return 0 on success and 1 on a harness error."""
+    cell_dir = os.path.abspath(cell_dir)
+    out_dir = os.path.abspath(out_dir)
+    with open(os.path.join(cell_dir, "cell.json"), encoding="utf-8") as handle:
+        cell = json.load(handle)
+    variants = cell["variants"]
+    if variants[0]["id"] != "off":
+        print("bench: the first variant must be off", file=sys.stderr)
+        return 1
+    if "libnosync" in os.environ.get("LD_PRELOAD", ""):
+        print("bench: the harness must not run with libnosync", file=sys.stderr)
+        return 1
+    lock = load_lock()
+    pit_bin = pit_bin or shutil.which("pit")
+    if not pit_bin:
+        print("bench: no pit binary on the PATH", file=sys.stderr)
+        return 1
+
+    os.makedirs(out_dir, exist_ok=True)
+    work = os.path.join(out_dir, "work")
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    needs_nosync = any(v.get("nosync") for v in variants)
+    captured = {}
+    if needs_nosync:
+        try:
+            captured = pitenv.capture(pit_bin, work)
+        except pitenv.PitEnvError as err:
+            print("bench: " + str(err), file=sys.stderr)
+            return 1
+
+    seed_text = order.seed(campaign, window, cell["id"], job_index)
+    names = [v["id"] for v in variants]
+    by_id = {v["id"]: v for v in variants}
+    schedule = _build_schedule(names, cell.get("blocks", 1), cell.get("warmup", True), seed_text)
+    expect_fail = set(cell.get("expect_fail", []))
+
+    rate_start = fsyncrate.measure(out_dir, fsync_seconds)
+    resource = {
+        "service.name": "pitcrew-bench",
+        "service.version": VERSION,
+        "pitcrew.bench.pit_version": lock["pit_version"],
+        "pitcrew.bench.runner_label": lock["runner_label"],
+        "pitcrew.bench.fsync_rate": rate_start,
+    }
+    spans_path = os.path.join(out_dir, "bench.otlp.jsonl")
+    if os.path.exists(spans_path):
+        os.unlink(spans_path)
+    base = dict(os.environ)
+    status_code = 0
+
+    for seq, item in enumerate(schedule, start=1):
+        variant = by_id[item["variant"]]
+        run_dir = os.path.join(work, "runs", "%03d-%s" % (seq, variant["id"]))
+        os.makedirs(run_dir)
+        if variant.get("nosync"):
+            os.makedirs(os.path.join(run_dir, "nosync"))
+        env = pitenv.run_env(base, variant, captured, run_dir)
+        env.update(
+            {
+                "BENCH_VARIANT": variant["id"],
+                "BENCH_CELL_DIR": cell_dir,
+                "BENCH_WORK": work,
+                "BENCH_RUN_DIR": run_dir,
+            }
+        )
+        hooks = {h: os.path.join(cell_dir, h + ".sh") for h in ("up", "run", "down", "verify")}
+        exit_code = 0
+        mounts = []
+        start_ns = end_ns = time.time_ns()
+        try:
+            if os.path.exists(hooks["up"]):
+                exit_code, _ = _run_hook(hooks["up"], env, cwd=run_dir)
+            if exit_code == 0:
+                subprocess.run(["sync"], check=False)
+                _sudo(["sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], local)
+                mounts = _mount_tmpfs(pit_bin, variant.get("tmpfs"), work, base, local)
+                start_ns = time.time_ns()
+                t0 = time.monotonic()
+                exit_code, _ = _run_hook(hooks["run"], env, timeout=cell.get("timeout_s", 300), cwd=run_dir)
+                end_ns = start_ns + int((time.monotonic() - t0) * 1e9)
+                if exit_code == 0 and os.path.exists(hooks["verify"]):
+                    exit_code, _ = _run_hook(hooks["verify"], env, cwd=run_dir)
+        except RuntimeError as err:
+            print("bench: " + str(err), file=sys.stderr)
+            status_code = 1
+            exit_code = exit_code or 1
+        finally:
+            for directory in reversed(mounts):
+                _sudo(["umount", directory], True)
+            if os.path.exists(hooks["down"]):
+                _run_hook(hooks["down"], env, cwd=run_dir)
+
+        leak = variant["id"] == "off" and has_records(run_dir)
+        if exit_code == 0:
+            status = "ok"
+        elif variant["id"] in expect_fail:
+            status = "expected_fail"
+        else:
+            status = "failed"
+        attributes = {
+            "pitcrew.bench.campaign": campaign,
+            "pitcrew.bench.window": int(window),
+            "pitcrew.bench.suite": cell["suite"],
+            "pitcrew.bench.cell": cell["id"],
+            "pitcrew.bench.variant": variant["id"],
+            "pitcrew.bench.job_index": int(job_index),
+            "pitcrew.bench.block": item["block"],
+            "pitcrew.bench.half": item["half"],
+            "pitcrew.bench.position": item["position"],
+            "pitcrew.bench.warmup": item["warmup"],
+            "pitcrew.bench.status": status,
+            "pitcrew.bench.exit_code": exit_code,
+            "pitcrew.bench.nosync_calls": count_nosync_calls(run_dir),
+        }
+        size_file = os.path.join(run_dir, "data_bytes.txt")
+        if os.path.exists(size_file):
+            try:
+                attributes["pitcrew.bench.data_bytes"] = int(open(size_file).read().strip())
+            except ValueError:
+                pass
+        otlp.write_run(
+            spans_path,
+            resource,
+            {"start_ns": start_ns, "end_ns": end_ns, "attributes": attributes, "ok": status != "failed"},
+        )
+        if not keep_runs:
+            shutil.rmtree(run_dir, ignore_errors=True)
+        if leak:
+            print("bench: nosync record in an off run", file=sys.stderr)
+            status_code = 1
+            break
+
+    rate_end = fsyncrate.measure(out_dir, fsync_seconds)
+    job = {
+        "campaign": campaign,
+        "window": int(window),
+        "suite": cell["suite"],
+        "cell": cell["id"],
+        "job_index": int(job_index),
+        "seed": seed_text,
+        "order": schedule,
+        "runner_label": lock["runner_label"],
+        "pit_version": lock["pit_version"],
+        "image_version": os.environ.get("ImageVersion", "local"),
+        "run_id": os.environ.get("GITHUB_RUN_ID", "local"),
+        "fsync_rate_start": rate_start,
+        "fsync_rate_end": rate_end,
+    }
+    with open(os.path.join(out_dir, "job.json"), "w", encoding="utf-8") as handle:
+        json.dump(job, handle, indent=1)
+        handle.write("\n")
+    if not keep_runs:
+        shutil.rmtree(work, ignore_errors=True)
+    return status_code
