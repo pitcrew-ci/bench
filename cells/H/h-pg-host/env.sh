@@ -9,5 +9,5 @@ export PGHOST="${BENCH_RUN_DIR:-}"
 export PGUSER=bench
 # Sizes. The smoke run on a runner checks them again.
 export BENCH_PG_SCALE="${BENCH_PG_SCALE:-10}"
-export BENCH_PG_TRANSACTIONS="${BENCH_PG_TRANSACTIONS:-20000}"
-export BENCH_PG_TABLES="${BENCH_PG_TABLES:-200}"
+export BENCH_PG_TRANSACTIONS="${BENCH_PG_TRANSACTIONS:-30000}"
+export BENCH_PG_TABLES="${BENCH_PG_TABLES:-300}"

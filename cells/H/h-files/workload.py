@@ -3,7 +3,7 @@
 import os
 import sys
 
-FILES = int(os.environ.get("BENCH_FILES_COUNT", "30000"))
+FILES = int(os.environ.get("BENCH_FILES_COUNT", "20000"))
 SIZE = 4096
 DATA = os.path.join(os.environ["BENCH_WORK"], "data")
 
