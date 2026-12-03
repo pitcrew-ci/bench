@@ -4,7 +4,7 @@ import os
 import sqlite3
 import sys
 
-INSERTS = int(os.environ.get("BENCH_SQLITE_INSERTS", "10000"))
+INSERTS = int(os.environ.get("BENCH_SQLITE_INSERTS", "20000"))
 PATH = os.path.join(os.environ["BENCH_RUN_DIR"], "bench.db")
 
 
