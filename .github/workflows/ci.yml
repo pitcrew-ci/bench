@@ -67,3 +67,10 @@ jobs:
         run: |
           python3 -m bench render --cells cells/cells.json --results results --out docs/generated/benchmarks
           git diff --exit-code docs/generated
+
+  smoke:
+    uses: ./.github/workflows/suite-host.yml
+    with:
+      campaign: ci
+      window: "0"
+      job_indexes: '[1]'

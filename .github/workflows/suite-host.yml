@@ -1,0 +1,63 @@
+name: suite-host
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      window:
+        type: string
+        required: true
+      job_indexes:
+        type: string
+        default: '[1,2,3,4,5]'
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      window:
+        description: Window number
+        type: string
+        required: true
+      job_indexes:
+        description: JSON list of job indexes
+        type: string
+        default: '[1,2,3,4,5]'
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/H/h-sqlite
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/H/h-files
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/H/h-pg-host
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}

@@ -168,6 +168,13 @@ def run_cell(
         os.unlink(spans_path)
     base = dict(os.environ)
     status_code = 0
+    prepare = os.path.join(cell_dir, "prepare.sh")
+    if os.path.exists(prepare):
+        prep_env = dict(base)
+        prep_env.update({"BENCH_CELL_DIR": cell_dir, "BENCH_WORK": work, "BENCH_VARIANT": "prepare"})
+        if _run_hook(prepare, prep_env, cwd=work)[0] != 0:
+            print("bench: prepare.sh failed", file=sys.stderr)
+            return 1
 
     for seq, item in enumerate(schedule, start=1):
         variant = by_id[item["variant"]]
@@ -189,12 +196,13 @@ def run_cell(
         mounts = []
         start_ns = end_ns = time.time_ns()
         try:
+            # The tmpfs mounts come before up.sh, so that up.sh can fill them.
+            mounts = _mount_tmpfs(pit_bin, variant.get("tmpfs"), work, base, local)
             if os.path.exists(hooks["up"]):
                 exit_code, _ = _run_hook(hooks["up"], env, cwd=run_dir)
             if exit_code == 0:
                 subprocess.run(["sync"], check=False)
                 _sudo(["sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], local)
-                mounts = _mount_tmpfs(pit_bin, variant.get("tmpfs"), work, base, local)
                 start_ns = time.time_ns()
                 t0 = time.monotonic()
                 exit_code, _ = _run_hook(hooks["run"], env, timeout=cell.get("timeout_s", 300), cwd=run_dir)

@@ -1,0 +1,80 @@
+name: bench cell
+description: Install pit, record runner facts, run one bench cell, and upload the raw files.
+inputs:
+  cell:
+    description: Path of the cell folder, for example cells/H/h-sqlite.
+    required: true
+  campaign:
+    description: Campaign name.
+    required: true
+  window:
+    description: Window number.
+    required: true
+  job-index:
+    description: Job index in the window.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Read the pit version
+      id: lock
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        version=$(python3 -c 'import json; print(json.load(open("bench.lock.json"))["pit_version"])')
+        echo "pit_version=$version" >> "$GITHUB_OUTPUT"
+    # The action SHA is literal here. A composite action cannot read a JSON
+    # file in a uses line. "bench check pins" compares it with bench.lock.json.
+    - name: Install pit
+      uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
+      with:
+        version: ${{ steps.lock.outputs.pit_version }}
+    - name: Record runner facts
+      shell: bash
+      run: |
+        rm -rf "$RUNNER_TEMP/pitcrew"
+        pit telemetry --disk-test
+    - name: Run the cell
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        CELL: ${{ inputs.cell }}
+        CAMPAIGN: ${{ inputs.campaign }}
+        WINDOW: ${{ inputs.window }}
+        JOB_INDEX: ${{ inputs.job-index }}
+      run: |
+        out="$RUNNER_TEMP/bench-out-$(basename "$CELL")"
+        python3 -m bench run --cell "$CELL" --out "$out" \
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+    - name: Copy the pit results file
+      if: always()
+      shell: bash
+      env:
+        CELL: ${{ inputs.cell }}
+      run: |
+        out="$RUNNER_TEMP/bench-out-$(basename "$CELL")"
+        mkdir -p "$out"
+        if [ -f "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" ]; then
+          cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$out/pit.otlp.jsonl"
+        fi
+    - name: Name the artifact
+      id: names
+      if: always()
+      shell: bash
+      env:
+        CELL: ${{ inputs.cell }}
+        CAMPAIGN: ${{ inputs.campaign }}
+        WINDOW: ${{ inputs.window }}
+        JOB_INDEX: ${{ inputs.job-index }}
+      run: |
+        id=$(basename "$CELL")
+        echo "name=bench-${CAMPAIGN}-w${WINDOW}-${id}-${JOB_INDEX}" >> "$GITHUB_OUTPUT"
+        echo "path=$RUNNER_TEMP/bench-out-${id}/*.json*" >> "$GITHUB_OUTPUT"
+    - name: Upload the raw files
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.names.outputs.name }}
+        path: ${{ steps.names.outputs.path }}
+        retention-days: 30
+        if-no-files-found: warn
