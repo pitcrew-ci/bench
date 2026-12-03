@@ -2,4 +2,4 @@
 # shellcheck source=/dev/null
 source "$BENCH_CELL_DIR/../common/hooks.sh"
 data_dir
-cp -a "$BENCH_WORK/template/." "$BENCH_WORK/data/"
+cp -R "$BENCH_WORK/template/." "$BENCH_WORK/data/"
