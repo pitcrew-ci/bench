@@ -17,45 +17,45 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `h-files` | H | Small files, one fsync for each file | this page | nosync: gain; tmpfs: gain | Not measured; Not measured |
 | `h-pg-host` | H | PostgreSQL from the runner image, pgbench and DDL loop | this page | nosync: gain; tmpfs: gain | Not measured; Not measured |
 | `h-pg-commit` | H | PostgreSQL from the runner image, one INSERT in each transaction (commit bound) | this page | nosync: gain; tmpfs: gain | Not measured; Not measured |
-| `s-postgres` | S | PostgreSQL 17 services container | [services](services/) | preset: gain; command: gain | Not measured; Not measured |
-| `s-mysql` | S | MySQL 8.4 services container | [services](services/) | preset: gain; command: gain | Not measured; Not measured |
-| `s-mariadb` | S | MariaDB 11 services container | [services](services/) | preset: gain; command: gain | Not measured; Not measured |
-| `s-redis` | S | Redis 8 services container | [services](services/) | preset: no clear difference; aof: gain | Not measured; Not measured |
-| `s-valkey` | S | Valkey 8 services container | [services](services/) | preset: no clear difference; aof: gain | Not measured; Not measured |
-| `s-mongodb` | S | MongoDB 8 services container | [services](services/) | preset: gain | Not measured |
-| `s-elasticsearch` | S | Elasticsearch 8 services container | [services](services/) | preset: gain | Not measured |
-| `s-opensearch` | S | OpenSearch 2 services container | [services](services/) | preset: gain | Not measured |
-| `s-rabbitmq` | S | RabbitMQ 4 services container | [services](services/) | tmpfs: gain | Not measured |
-| `d-compose-pg-redis` | D | docker compose: PostgreSQL and Redis | [docker](docker/) | preset: gain; volumes-tmpfs: gain | Not measured; Not measured |
-| `d-compose-mysql-es` | D | docker compose: MySQL and Elasticsearch | [docker](docker/) | preset: gain; volumes-tmpfs: gain | Not measured; Not measured |
-| `d-tc-go` | D | Testcontainers for Go: PostgreSQL and MySQL | [docker](docker/) | preset-code: gain; volumes-tmpfs: gain | Not measured; Not measured |
-| `d-tc-java` | D | Testcontainers for Java: PostgreSQL and MySQL | [docker](docker/) | preset-code: gain; volumes-tmpfs: gain | Not measured; Not measured |
-| `d-tc-python` | D | testcontainers-python: PostgreSQL and MongoDB | [docker](docker/) | preset-code: gain; volumes-tmpfs: gain | Not measured; Not measured |
-| `r-rails` | R | Rails, Active Record tests | [real-world](real-world/) | pit: gain | Not measured |
-| `r-wagtail` | R | Wagtail | [real-world](real-world/) | pit: gain | Not measured |
-| `r-gorm` | R | GORM | [real-world](real-world/) | pit: gain | Not measured |
-| `r-keystone` | R | Keystone | [real-world](real-world/) | pit: gain | Not measured |
-| `r-spring` | R | Spring Data Relational | [real-world](real-world/) | pit: gain | Not measured |
-| `r-laravel` | R | Laravel, database integration tests | [real-world](real-world/) | pit: gain | Not measured |
-| `r-sqlalchemy` | R | SQLAlchemy | [real-world](real-world/) | pit: gain | Not measured |
-| `r-nest-install` | R | NestJS: npm ci and build | [real-world](real-world/) | pit: no clear difference | Not measured |
-| `n-cpu-go` | N | CPU-bound build: go build | [limits](limits/) | pit: No gain | Not measured |
-| `n-cpu-rust` | N | CPU-bound build: cargo build --release | [limits](limits/) | pit: No gain | Not measured |
-| `n-npm` | N | Package install: npm ci | [limits](limits/) | pit: No gain | Not measured |
-| `n-apt` | N | apt-get install under sudo | [limits](limits/) | nosync: No gain | Not measured |
-| `n-docker-build` | N | docker build with 30 small RUN layers | [limits](limits/) | nosync: No gain | Not measured |
-| `n-in-memory` | N | Workloads that are in memory already | [limits](limits/) | pit: No gain | Not measured |
-| `n-static` | N | Static Go program that calls fsync 2,000 times | [limits](limits/) | nosync: No gain; tmpfs: gain | Not measured; Not measured |
-| `n-sudo` | N | The h-sqlite workload under sudo | [limits](limits/) | nosync: No gain | Not measured |
-| `n-container-job` | N | Container job with no sudo | [limits](limits/) | check: Works as designed | Not measured |
-| `n-musl` | N | glibc and musl library mix | [limits](limits/) | glibc-lib-in-musl-program: Breaks; musl-lib-in-glibc-program: No gain; container-job-alpine: Works as designed | Not measured; Not measured; Not measured |
-| `n-crash` | N | Durability test with dm-flakey | [limits](limits/) | off: Works as designed; nosync: Breaks | Not measured; Not measured |
-| `n-odirect` | N | O_DIRECT writes | [limits](limits/) | fio: Smaller gain; mysql-odirect-tmpfs: Not measured | Not measured; Not measured |
-| `n-tmpfs-small` | N | tmpfs smaller than the data | [limits](limits/) | check: Breaks | Not measured |
-| `n-tmpfs-oom` | N | tmpfs larger than the memory limit | [limits](limits/) | check: Breaks | Not measured |
-| `n-fork-guard` | N | Pull request from a fork | [limits](limits/) | check: Works as designed | Not measured |
-| `n-macos` | N | macOS runner | [limits](limits/) | none: Not measured | Not measured |
-| `n-windows` | N | Windows runner | [limits](limits/) | none: Not supported | Not measured |
+| `s-postgres` | S | PostgreSQL 17 services container | [services](/benchmarks/services/) | preset: gain; command: gain | Not measured; Not measured |
+| `s-mysql` | S | MySQL 8.4 services container | [services](/benchmarks/services/) | preset: gain; command: gain | Not measured; Not measured |
+| `s-mariadb` | S | MariaDB 11 services container | [services](/benchmarks/services/) | preset: gain; command: gain | Not measured; Not measured |
+| `s-redis` | S | Redis 8 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: gain | Not measured; Not measured |
+| `s-valkey` | S | Valkey 8 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: gain | Not measured; Not measured |
+| `s-mongodb` | S | MongoDB 8 services container | [services](/benchmarks/services/) | preset: gain | Not measured |
+| `s-elasticsearch` | S | Elasticsearch 8 services container | [services](/benchmarks/services/) | preset: gain | Not measured |
+| `s-opensearch` | S | OpenSearch 2 services container | [services](/benchmarks/services/) | preset: gain | Not measured |
+| `s-rabbitmq` | S | RabbitMQ 4 services container | [services](/benchmarks/services/) | tmpfs: gain | Not measured |
+| `d-compose-pg-redis` | D | docker compose: PostgreSQL and Redis | [docker](/benchmarks/docker/) | preset: gain; volumes-tmpfs: gain | Not measured; Not measured |
+| `d-compose-mysql-es` | D | docker compose: MySQL and Elasticsearch | [docker](/benchmarks/docker/) | preset: gain; volumes-tmpfs: gain | Not measured; Not measured |
+| `d-tc-go` | D | Testcontainers for Go: PostgreSQL and MySQL | [docker](/benchmarks/docker/) | preset-code: gain; volumes-tmpfs: gain | Not measured; Not measured |
+| `d-tc-java` | D | Testcontainers for Java: PostgreSQL and MySQL | [docker](/benchmarks/docker/) | preset-code: gain; volumes-tmpfs: gain | Not measured; Not measured |
+| `d-tc-python` | D | testcontainers-python: PostgreSQL and MongoDB | [docker](/benchmarks/docker/) | preset-code: gain; volumes-tmpfs: gain | Not measured; Not measured |
+| `r-rails` | R | Rails, Active Record tests | [real-world](/benchmarks/real-world/) | pit: gain | Not measured |
+| `r-wagtail` | R | Wagtail | [real-world](/benchmarks/real-world/) | pit: gain | Not measured |
+| `r-gorm` | R | GORM | [real-world](/benchmarks/real-world/) | pit: gain | Not measured |
+| `r-keystone` | R | Keystone | [real-world](/benchmarks/real-world/) | pit: gain | Not measured |
+| `r-spring` | R | Spring Data Relational | [real-world](/benchmarks/real-world/) | pit: gain | Not measured |
+| `r-laravel` | R | Laravel, database integration tests | [real-world](/benchmarks/real-world/) | pit: gain | Not measured |
+| `r-sqlalchemy` | R | SQLAlchemy | [real-world](/benchmarks/real-world/) | pit: gain | Not measured |
+| `r-nest-install` | R | NestJS: npm ci and build | [real-world](/benchmarks/real-world/) | pit: no clear difference | Not measured |
+| `n-cpu-go` | N | CPU-bound build: go build | [limits](/benchmarks/limits/) | pit: No gain | Not measured |
+| `n-cpu-rust` | N | CPU-bound build: cargo build --release | [limits](/benchmarks/limits/) | pit: No gain | Not measured |
+| `n-npm` | N | Package install: npm ci | [limits](/benchmarks/limits/) | pit: No gain | Not measured |
+| `n-apt` | N | apt-get install under sudo | [limits](/benchmarks/limits/) | nosync: No gain | Not measured |
+| `n-docker-build` | N | docker build with 30 small RUN layers | [limits](/benchmarks/limits/) | nosync: No gain | Not measured |
+| `n-in-memory` | N | Workloads that are in memory already | [limits](/benchmarks/limits/) | pit: No gain | Not measured |
+| `n-static` | N | Static Go program that calls fsync 2,000 times | [limits](/benchmarks/limits/) | nosync: No gain; tmpfs: gain | Not measured; Not measured |
+| `n-sudo` | N | The h-sqlite workload under sudo | [limits](/benchmarks/limits/) | nosync: No gain | Not measured |
+| `n-container-job` | N | Container job with no sudo | [limits](/benchmarks/limits/) | check: Works as designed | Not measured |
+| `n-musl` | N | glibc and musl library mix | [limits](/benchmarks/limits/) | glibc-lib-in-musl-program: Breaks; musl-lib-in-glibc-program: No gain; container-job-alpine: Works as designed | Not measured; Not measured; Not measured |
+| `n-crash` | N | Durability test with dm-flakey | [limits](/benchmarks/limits/) | off: Works as designed; nosync: Breaks | Not measured; Not measured |
+| `n-odirect` | N | O_DIRECT writes | [limits](/benchmarks/limits/) | fio: Smaller gain; mysql-odirect-tmpfs: Not measured | Not measured; Not measured |
+| `n-tmpfs-small` | N | tmpfs smaller than the data | [limits](/benchmarks/limits/) | check: Breaks | Not measured |
+| `n-tmpfs-oom` | N | tmpfs larger than the memory limit | [limits](/benchmarks/limits/) | check: Breaks | Not measured |
+| `n-fork-guard` | N | Pull request from a fork | [limits](/benchmarks/limits/) | check: Works as designed | Not measured |
+| `n-macos` | N | macOS runner | [limits](/benchmarks/limits/) | none: Not measured | Not measured |
+| `n-windows` | N | Windows runner | [limits](/benchmarks/limits/) | none: Not supported | Not measured |
 
 ## Host programs (suite H)
 

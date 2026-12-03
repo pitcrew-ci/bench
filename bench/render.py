@@ -187,7 +187,7 @@ def render_index(cells, results):
     out += [_status_line(results), "", TRANSFER, "", "## All cells", ""]
     out += ["| Cell | Suite | Title | Page | Expected | Result |", "| --- | --- | --- | --- | --- | --- |"]
     for c in cells:
-        page = "this page" if c["page"] == "index" else "[%s](%s/)" % (c["page"], c["page"])
+        page = "this page" if c["page"] == "index" else "[%s](/benchmarks/%s/)" % (c["page"], c["page"])
         words = []
         for v in c["variants"]:
             if v == "off" and c["kind"] == "timed":
