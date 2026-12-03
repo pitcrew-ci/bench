@@ -77,8 +77,7 @@
    "preset": "gain",
    "command": "gain"
   },
-  "page": "services",
-  "state": "planned"
+  "page": "services"
  },
  {
   "id": "s-mysql",
@@ -94,8 +93,7 @@
    "preset": "gain",
    "command": "gain"
   },
-  "page": "services",
-  "state": "planned"
+  "page": "services"
  },
  {
   "id": "s-mariadb",
@@ -111,8 +109,7 @@
    "preset": "gain",
    "command": "gain"
   },
-  "page": "services",
-  "state": "planned"
+  "page": "services"
  },
  {
   "id": "s-redis",
@@ -129,7 +126,6 @@
    "aof": "gain"
   },
   "page": "services",
-  "state": "planned",
   "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on."
  },
  {
@@ -147,7 +143,6 @@
    "aof": "gain"
   },
   "page": "services",
-  "state": "planned",
   "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on."
  },
  {
@@ -163,7 +158,6 @@
    "preset": "gain"
   },
   "page": "services",
-  "state": "planned",
   "note": "Expected gain comes from tmpfs."
  },
  {
@@ -179,7 +173,6 @@
    "preset": "gain"
   },
   "page": "services",
-  "state": "planned",
   "note": "Expected gain is small."
  },
  {
@@ -195,7 +188,6 @@
    "preset": "gain"
   },
   "page": "services",
-  "state": "planned",
   "note": "Expected gain is small."
  },
  {
@@ -211,7 +203,6 @@
    "tmpfs": "gain"
   },
   "page": "services",
-  "state": "planned",
   "note": "RabbitMQ has no pit preset. The tmpfs entry is written by hand."
  },
  {
@@ -228,8 +219,7 @@
    "preset": "gain",
    "volumes-tmpfs": "gain"
   },
-  "page": "docker",
-  "state": "planned"
+  "page": "docker"
  },
  {
   "id": "d-compose-mysql-es",
@@ -245,8 +235,7 @@
    "preset": "gain",
    "volumes-tmpfs": "gain"
   },
-  "page": "docker",
-  "state": "planned"
+  "page": "docker"
  },
  {
   "id": "d-tc-go",
@@ -263,8 +252,7 @@
    "volumes-tmpfs": "gain"
   },
   "page": "docker",
-  "state": "planned",
-  "note": "Gain for PostgreSQL can be small if the module sets fsync=off already (to check)."
+  "note": "Testcontainers for Go. The default command of the PostgreSQL module is not checked against the module source in this version."
  },
  {
   "id": "d-tc-java",
@@ -281,8 +269,7 @@
    "volumes-tmpfs": "gain"
   },
   "page": "docker",
-  "state": "planned",
-  "note": "Gain for PostgreSQL can be small if the module sets fsync=off already (to check)."
+  "note": "Testcontainers for Java. The default command of the PostgreSQL module is not checked against the module source in this version."
  },
  {
   "id": "d-tc-python",
@@ -299,7 +286,7 @@
    "volumes-tmpfs": "gain"
   },
   "page": "docker",
-  "state": "planned"
+  "note": "testcontainers-python."
  },
  {
   "id": "r-rails",

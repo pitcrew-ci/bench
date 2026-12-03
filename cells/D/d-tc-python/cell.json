@@ -1,0 +1,9 @@
+{
+  "id": "d-tc-python", "suite": "D", "kind": "timed",
+  "blocks": 1, "warmup": true, "timeout_s": 900,
+  "variants": [
+    {"id": "off"},
+    {"id": "preset-code"},
+    {"id": "volumes-tmpfs", "volumes_tmpfs": true}
+  ]
+}

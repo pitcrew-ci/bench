@@ -1,0 +1,54 @@
+name: suite-docker
+
+# One job for each cell and job index. At most 8 jobs run at the same time.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      window:
+        type: string
+        required: true
+      job_indexes:
+        type: string
+        default: '[1,2,3,4,5]'
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      window:
+        description: Window number
+        type: string
+        required: true
+      job_indexes:
+        description: JSON list of job indexes
+        type: string
+        default: '[1,2,3,4,5]'
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        cell: [d-compose-pg-redis, d-compose-mysql-es, d-tc-go, d-tc-java, d-tc-python]
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/D/${{ matrix.cell }}
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}

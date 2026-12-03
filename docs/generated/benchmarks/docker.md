@@ -24,5 +24,6 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 
 ## Notes
 
-- `d-tc-go`: Gain for PostgreSQL can be small if the module sets fsync=off already (to check).
-- `d-tc-java`: Gain for PostgreSQL can be small if the module sets fsync=off already (to check).
+- `d-tc-go`: Testcontainers for Go. The default command of the PostgreSQL module is not checked against the module source in this version.
+- `d-tc-java`: Testcontainers for Java. The default command of the PostgreSQL module is not checked against the module source in this version.
+- `d-tc-python`: testcontainers-python.

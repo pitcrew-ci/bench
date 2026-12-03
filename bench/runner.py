@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-from bench import fsyncrate, order, otlp, pitenv
+from bench import dockervol, fsyncrate, order, otlp, pitenv
 
 VERSION = "0.1.0"
 SYNC_KINDS = (
@@ -257,7 +257,14 @@ def run_cell(
         if stale:
             print("bench: a tmpfs of an earlier run is still mounted: " + ", ".join(stale), file=sys.stderr)
             return 1
+        volumes_on = False
         try:
+            if variant.get("volumes_tmpfs"):
+                if local:
+                    warn("volumes_tmpfs needs root and restarts Docker; skipped in a local run")
+                else:
+                    dockervol.enable()
+                    volumes_on = True
             # The tmpfs mounts come before up.sh, so that up.sh can fill them.
             mounts = _mount_tmpfs(pit_bin, variant.get("tmpfs"), work, base, local)
             if os.path.exists(hooks["up"]):
@@ -299,6 +306,13 @@ def run_cell(
                 exit_code = exit_code or 98
         if os.path.exists(hooks["down"]):
             _run_hook(hooks["down"], env, cwd=run_dir)
+        if volumes_on:
+            try:
+                dockervol.disable()
+            except RuntimeError as err:
+                print("bench: " + str(err), file=sys.stderr)
+                status_code = 1
+                exit_code = exit_code or 99
 
         leak = variant["id"] == "off" and has_records(run_dir)
         if exit_code == 0:
