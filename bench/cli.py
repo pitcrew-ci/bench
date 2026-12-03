@@ -34,6 +34,30 @@ def cmd_run(args):
     )
 
 
+def cmd_qualify(args):
+    """Run the gate of one cell: the prepare step and some runs of the off variant."""
+    import os
+
+    from bench import otlp, runner
+
+    out = os.path.abspath(args.out)
+    code = runner.run_cell(
+        args.cell, out, "qualify", "0", "1", local=args.local, only_variants=["off"], blocks=args.runs
+    )
+    lines = ["| Run | Seconds | Status |", "| --- | --- | --- |"]
+    spans = os.path.join(out, "bench.otlp.jsonl")
+    rows = otlp.read_runs(spans) if os.path.exists(spans) else []
+    for number, row in enumerate(rows, start=1):
+        lines.append("| %d | %.1f | %s |" % (number, row["duration_s"], row.get("status", "")))
+    text = "\n".join(lines) + "\n"
+    print(text)
+    if args.summary:
+        with open(args.summary, "a", encoding="utf-8") as handle:
+            handle.write("## Gate of " + os.path.basename(args.cell) + "\n\n" + text)
+    bad = [r for r in rows if r.get("status") != "ok"]
+    return 1 if code or bad or len(rows) < args.runs else 0
+
+
 def cmd_aggregate(args):
     from bench import aggregate
 
@@ -88,6 +112,14 @@ def build_parser():
     p.add_argument("--keep-runs", action="store_true", dest="keep_runs")
     p.set_defaults(func=cmd_run)
 
+    p = sub.add_parser("qualify", help="Run the gate of one cell of suite R.")
+    p.add_argument("--cell", required=True)
+    p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--out", default="out/qualify")
+    p.add_argument("--summary", default=None)
+    p.add_argument("--local", action="store_true")
+    p.set_defaults(func=cmd_qualify)
+
     p = sub.add_parser("aggregate", help="Aggregate the artifacts of a campaign.")
     p.add_argument("--in", required=True, dest="in_dir")
     p.add_argument("--campaign", required=True)
@@ -110,7 +142,7 @@ def build_parser():
     p.set_defaults(func=cmd_render)
 
     p = sub.add_parser("check", help="Check pins and cells.")
-    p.add_argument("what", choices=["pins", "cells", "presets"])
+    p.add_argument("what", choices=["pins", "cells", "presets", "upstreams"])
     p.set_defaults(func=cmd_check)
 
     for name, text in STUBS.items():

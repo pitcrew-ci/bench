@@ -1,0 +1,22 @@
+{
+ "id": "r-spring",
+ "suite": "R",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "spring-projects/spring-data-relational",
+  "sha": "10365de3fe505f63f9df00ddf3c7d5dfc39f0170",
+  "license": "Apache-2.0"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit",
+   "volumes_tmpfs": true
+  }
+ ]
+}

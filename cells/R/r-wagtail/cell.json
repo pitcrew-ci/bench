@@ -1,0 +1,21 @@
+{
+ "id": "r-wagtail",
+ "suite": "R",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "wagtail/wagtail",
+  "sha": "bf14d6cb3fecb54a67d0602a8942f2e044b3c71b",
+  "license": "BSD-3-Clause"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit"
+  }
+ ]
+}

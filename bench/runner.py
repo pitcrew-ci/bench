@@ -174,6 +174,8 @@ def run_cell(
     keep_runs=False,
     fsync_seconds=5,
     pit_bin=None,
+    only_variants=None,
+    blocks=None,
 ):
     """Run all variants of a cell. Return 0 on success and 1 on a harness error."""
     cell_dir = os.path.abspath(cell_dir)
@@ -181,6 +183,8 @@ def run_cell(
     with open(os.path.join(cell_dir, "cell.json"), encoding="utf-8") as handle:
         cell = json.load(handle)
     variants = cell["variants"]
+    if only_variants:
+        variants = [v for v in variants if v["id"] in only_variants]
     if variants[0]["id"] != "off":
         print("bench: the first variant must be off", file=sys.stderr)
         return 1
@@ -209,7 +213,8 @@ def run_cell(
     seed_text = order.seed(campaign, window, cell["id"], job_index)
     names = [v["id"] for v in variants]
     by_id = {v["id"]: v for v in variants}
-    schedule = _build_schedule(names, cell.get("blocks", 1), cell.get("warmup", True), seed_text)
+    warmup = cell.get("warmup", True) and not only_variants
+    schedule = _build_schedule(names, blocks or cell.get("blocks", 1), warmup, seed_text)
     expect_fail = set(cell.get("expect_fail", []))
 
     rate_start = fsyncrate.measure(out_dir, fsync_seconds)

@@ -1,0 +1,22 @@
+{
+ "id": "r-nest-install",
+ "suite": "R",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "nestjs/nest",
+  "sha": "1d4240ead2bfd5535ed7b16c62303db80cc0eeaa",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit",
+   "nosync": "skip"
+  }
+ ]
+}

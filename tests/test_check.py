@@ -168,3 +168,31 @@ class PresetsTest(unittest.TestCase):
 
     def test_tmpfs_differs(self):
         self.assertTrue(any("--tmpfs" in e for e in self.run_check(folder="/data")))
+
+
+class UpstreamsTest(unittest.TestCase):
+    TABLE = (
+        "| Cell | Project | Pin | SPDX license | Checked | State |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"
+        "| `r-x` | `o/x` | `%s` | MIT | 2026-12-03 | ready |\n\n"
+        "## Fallbacks\n\n| `r-x` | `o/y` | `%s` | MIT | d | s |\n"
+    )
+
+    def root(self, tmp, sha=SHA, lic="MIT", table_sha=SHA):
+        write(tmp, "UPSTREAMS.md", self.TABLE % (table_sha, "d" * 40))
+        spec = {"id": "r-x", "upstream": {"repo": "o/x", "sha": sha, "license": lic}}
+        write(tmp, "cells/R/r-x/cell.json", json.dumps(spec))
+
+    def test_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.root(tmp)
+            self.assertEqual(check.check_upstreams(tmp), [])
+
+    def test_mismatch_license_and_short_pin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.root(tmp, sha="abc", lic="GPL-3.0-only", table_sha="abc")
+            errors = check.check_upstreams(tmp)
+            self.assertEqual(len(errors), 3)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.root(tmp, table_sha="e" * 40)
+            self.assertIn("differs", check.check_upstreams(tmp)[0])

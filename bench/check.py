@@ -214,8 +214,62 @@ def check_presets(root=ROOT, pit=None):
     return errors
 
 
+ALLOWED_LICENSES = {
+    "MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "PostgreSQL", "MPL-2.0",
+}
+
+
+def parse_upstreams(text):
+    """Return the first table rows of UPSTREAMS.md as a dict of cell to (repo, sha, license)."""
+    rows = {}
+    section = None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+            continue
+        if section is not None or not line.startswith("| `"):
+            continue
+        cols = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if len(cols) >= 4:
+            rows[cols[0]] = (cols[1], cols[2], cols[3])
+    return rows
+
+
+def check_upstreams(root=ROOT):
+    errors = []
+    with open(os.path.join(root, "UPSTREAMS.md"), encoding="utf-8") as handle:
+        table = parse_upstreams(handle.read())
+    seen = set()
+    for path in sorted(glob.glob(os.path.join(root, "cells", "R", "*", "cell.json"))):
+        spec = _load(path)
+        cid = spec["id"]
+        seen.add(cid)
+        up = spec.get("upstream")
+        if not up:
+            errors.append("cell %s has no upstream block" % cid)
+            continue
+        if not re.fullmatch(r"[0-9a-f]{40}", up.get("sha", "")):
+            errors.append("cell %s: the pin is not a 40 digit commit" % cid)
+        if up.get("license") not in ALLOWED_LICENSES:
+            errors.append("cell %s: the license %s is not on the allow list" % (cid, up.get("license")))
+        row = table.get(cid)
+        if row is None:
+            errors.append("cell %s is not in UPSTREAMS.md" % cid)
+        elif row != (up.get("repo"), up.get("sha"), up.get("license")):
+            errors.append("cell %s: UPSTREAMS.md differs from cell.json" % cid)
+    for cid in table:
+        if cid not in seen:
+            errors.append("UPSTREAMS.md lists %s but the cell has no folder" % cid)
+    return errors
+
+
 def run(which, root=ROOT):
-    funcs = {"pins": check_pins, "cells": check_cells, "presets": check_presets}
+    funcs = {
+        "pins": check_pins,
+        "cells": check_cells,
+        "presets": check_presets,
+        "upstreams": check_upstreams,
+    }
     errors = funcs[which](root)
     for e in errors:
         print("check %s: %s" % (which, e))

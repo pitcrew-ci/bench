@@ -1,0 +1,29 @@
+name: qualify
+
+# The qualification gate of one cell of suite R: prepare, then 5 off runs.
+# The job summary has the time and the status of each run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cell:
+        description: Cell ID, for example r-rails
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the gate
+        env:
+          CELL: ${{ inputs.cell }}
+        run: |
+          python3 -m bench qualify --cell "cells/R/$CELL" --runs 5 --summary "$GITHUB_STEP_SUMMARY"

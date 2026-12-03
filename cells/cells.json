@@ -300,8 +300,7 @@
   "expected": {
    "pit": "gain"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "r-wagtail",
@@ -315,8 +314,7 @@
   "expected": {
    "pit": "gain"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "r-gorm",
@@ -330,8 +328,7 @@
   "expected": {
    "pit": "gain"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "r-keystone",
@@ -345,8 +342,7 @@
   "expected": {
    "pit": "gain"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "r-spring",
@@ -360,8 +356,7 @@
   "expected": {
    "pit": "gain"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "r-laravel",
@@ -375,8 +370,7 @@
   "expected": {
    "pit": "gain"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "r-sqlalchemy",
@@ -390,8 +384,7 @@
   "expected": {
    "pit": "gain"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "r-nest-install",
@@ -405,8 +398,7 @@
   "expected": {
    "pit": "no clear difference"
   },
-  "page": "real-world",
-  "state": "planned"
+  "page": "real-world"
  },
  {
   "id": "n-cpu-go",

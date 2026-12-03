@@ -6,3 +6,7 @@ paths:
       # GitHub documents jobs.<job_id>.services.<service_id>.command for github.com.
       # The schema of actionlint 1.7.12 does not know the key yet.
       - 'unexpected key "command" for "services" section.*'
+  .github/workflows/suite-real.yml:
+    ignore:
+      # Same reason as suite-services.yml.
+      - 'unexpected key "command" for "services" section.*'

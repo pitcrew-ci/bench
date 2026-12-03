@@ -1,0 +1,21 @@
+{
+ "id": "r-rails",
+ "suite": "R",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "rails/rails",
+  "sha": "403b5c9172106173de2764e5c0d4d67c494b5c1e",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit"
+  }
+ ]
+}

@@ -1,0 +1,316 @@
+name: suite-real
+
+# Two lanes. Lane A: r-rails, r-wagtail, r-keystone, r-sqlalchemy.
+# Lane B: r-gorm, r-spring, r-laravel, r-nest-install.
+# Each job runs at most 4 matrix jobs. The 2 lanes give at most 8 jobs at the same time.
+# The pit entry of a services job is the command entry of pit garage preset.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      window:
+        type: string
+        required: true
+      job_indexes:
+        type: string
+        default: '[1,2,3,4,5]'
+      only:
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      window:
+        description: Window number
+        type: string
+        required: true
+      job_indexes:
+        description: JSON list of job indexes
+        type: string
+        default: '[1,2,3,4,5]'
+      only:
+        description: Run only this cell (empty for all)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  r-rails:
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-rails') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      pg_off:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      pg_pit:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=2GB -c checkpoint_timeout=30min -c random_page_cost=1.1
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.pg_off.id }}
+          BENCH_SVC_OFF_PORT: "5432"
+          BENCH_SVC_PIT_ID: ${{ job.services.pg_pit.id }}
+          BENCH_SVC_PIT_PORT: "5433"
+        with:
+          cell: cells/R/r-rails
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  r-wagtail:
+    needs: [r-rails]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-wagtail') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      pg_off:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      pg_pit:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=2GB -c checkpoint_timeout=30min -c random_page_cost=1.1
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.pg_off.id }}
+          BENCH_SVC_OFF_PORT: "5432"
+          BENCH_SVC_PIT_ID: ${{ job.services.pg_pit.id }}
+          BENCH_SVC_PIT_PORT: "5433"
+        with:
+          cell: cells/R/r-wagtail
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  r-keystone:
+    needs: [r-wagtail]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-keystone') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      pg_off:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      pg_pit:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=2GB -c checkpoint_timeout=30min -c random_page_cost=1.1
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.pg_off.id }}
+          BENCH_SVC_OFF_PORT: "5432"
+          BENCH_SVC_PIT_ID: ${{ job.services.pg_pit.id }}
+          BENCH_SVC_PIT_PORT: "5433"
+        with:
+          cell: cells/R/r-keystone
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  r-sqlalchemy:
+    needs: [r-keystone]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-sqlalchemy') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      pg_off:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      pg_pit:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=2GB -c checkpoint_timeout=30min -c random_page_cost=1.1
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.pg_off.id }}
+          BENCH_SVC_OFF_PORT: "5432"
+          BENCH_SVC_PIT_ID: ${{ job.services.pg_pit.id }}
+          BENCH_SVC_PIT_PORT: "5433"
+        with:
+          cell: cells/R/r-sqlalchemy
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  r-gorm:
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-gorm') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/R/r-gorm
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  r-spring:
+    needs: [r-gorm]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-spring') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/R/r-spring
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  r-laravel:
+    needs: [r-spring]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-laravel') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      mysql_off:
+        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30
+      mysql_pit:
+        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3307:3306"]
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mysql
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.mysql_off.id }}
+          BENCH_SVC_OFF_PORT: "3306"
+          BENCH_SVC_PIT_ID: ${{ job.services.mysql_pit.id }}
+          BENCH_SVC_PIT_PORT: "3307"
+        with:
+          cell: cells/R/r-laravel
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  r-nest-install:
+    needs: [r-laravel]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-nest-install') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/R/r-nest-install
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}

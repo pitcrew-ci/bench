@@ -1,0 +1,21 @@
+{
+ "id": "r-gorm",
+ "suite": "R",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "go-gorm/gorm",
+  "sha": "ead4e04ba7c6a49654649131e587133b1d9f3eca",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit"
+  }
+ ]
+}

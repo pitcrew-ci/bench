@@ -1,0 +1,21 @@
+{
+ "id": "r-laravel",
+ "suite": "R",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "laravel/framework",
+  "sha": "1b57d01aa866b042a75683bd9ef3517008c632fc",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit"
+  }
+ ]
+}

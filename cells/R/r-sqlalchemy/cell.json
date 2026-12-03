@@ -1,0 +1,21 @@
+{
+ "id": "r-sqlalchemy",
+ "suite": "R",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "sqlalchemy/sqlalchemy",
+  "sha": "3aeaa68b50c695ea57644758df5c99f8ca027dd9",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit"
+  }
+ ]
+}
