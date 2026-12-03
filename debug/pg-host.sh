@@ -148,6 +148,50 @@ direct)
     done
   done
   ;;
+mountpoint)
+  # The harness makes only the parent folder. pit makes the mount point.
+  mkdir -p "$BASE/mp"
+  (cd "$ROOT" && python3 -c '
+import shutil, subprocess, sys
+from bench import pitenv
+work = sys.argv[1]
+open(work + "/tmpfs.env", "w").close()
+r = subprocess.run([shutil.which("pit"), "undercut", "--profile", "fast", "--nosync", "off",
+                    "--tmpfs", work + "/data:64m"], env=pitenv.base_env(work, work + "/tmpfs.env"))
+print("pit exit code:", r.returncode)' "$BASE/mp")
+  echo "mounted:    $(stat -c '%U:%G %a' "$BASE/mp/data") $(findmnt -n -o FSTYPE -T "$BASE/mp/data")"
+  sudo umount "$BASE/mp/data"
+  echo "after umount: $(stat -c '%U:%G %a' "$BASE/mp/data") $(findmnt -n -o FSTYPE -T "$BASE/mp/data")"
+  if mkdir "$BASE/mp/data/pg" 2>/dev/null; then echo "the runner user can write: yes"; else echo "the runner user can write: NO"; fi
+  if rmdir "$BASE/mp/data"; then echo "the runner user can remove the empty mount point: yes"; fi
+  ;;
+insert)
+  # One INSERT in each transaction: less CPU time for each commit.
+  PRE=$(pit_preload)
+  printf 'INSERT INTO bench_ins (v) VALUES (:client_id);\n' >"$BASE/insert.sql"
+  for rep in 1 2; do
+    for v in off nosync tmpfs; do
+      name="insert-$v-$rep"
+      mkdir -p "$BASE/$name/data"
+      envs=(DBG=1)
+      [ "$v" = nosync ] && envs=("LD_PRELOAD=$PRE" NOSYNC_MODE=skip "NOSYNC_DIR=$BASE/$name/rec")
+      if [ "$v" = tmpfs ]; then
+        sudo mount -t tmpfs -o size=1g,mode=1777 tmpfs "$BASE/$name/data"
+      fi
+      start_pg "$name" "${envs[@]}"
+      "$PGBIN/psql" -d bench -q -c "CREATE TABLE bench_ins (id bigserial PRIMARY KEY, v int)"
+      sync
+      sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+      t0=$(now_ms)
+      tps=$("$PGBIN/pgbench" -d bench -n -f "$BASE/insert.sql" -c 1 -j 1 -t 30000 2>/dev/null | grep -E "^tps")
+      t1=$(now_ms)
+      echo "== insert variant=$v rep=$rep data_fstype=$(findmnt -n -o FSTYPE -T "$PGDATA_DIR") insert_30000tx_ms=$((t1 - t0)) $tps"
+      stop_pg
+      if [ "$v" = tmpfs ]; then sudo umount "$BASE/$name/data"; fi
+      clean "$name"
+    done
+  done
+  ;;
 strace)
   command -v strace >/dev/null || sudo apt-get install -y -q strace >/dev/null 2>&1
   strace -V | head -1
@@ -190,7 +234,8 @@ records)
   PRE=$(pit_preload)
   git clone -q --depth 1 --branch v0.1.0 https://github.com/pitcrew-ci/libnosync "$BASE/libnosync"
   (cd "$BASE/libnosync" && python3 - <<'PY'
-p = "src/nosync_common.h"
+import os
+p = "src/nosync_common.h" if os.path.exists("src/nosync_common.h") else "src/nosync.c"
 s = open(p).read()
 old = '''	const char *d = getenv("NOSYNC_DIR");
 	recdir = (d && d[0]) ? d : NULL;'''
@@ -221,7 +266,7 @@ PY
 harness)
   kind="${2:?kind}"
   out="$BASE/harness-$kind"
-  [ "$kind" = downfirst ] && export BENCH_DEBUG_DOWN_FIRST=1
+  [ "$kind" = fixed ] && export BENCH_DEBUG_STOP_HOOK=1
   (cd "$ROOT" && python3 -m bench run --cell cells/H/h-pg-host --out "$out" \
     --campaign debug --window 0 --job-index 1)
   echo "harness exit code: $?"

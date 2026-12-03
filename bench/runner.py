@@ -214,14 +214,26 @@ def run_cell(
             status_code = 1
             exit_code = exit_code or 1
         finally:
-            # DEBUG (branch debug/pg-host): BENCH_DEBUG_DOWN_FIRST=1 runs
-            # down.sh before the umount.
-            down_first = os.environ.get("BENCH_DEBUG_DOWN_FIRST") == "1"
-            if down_first and os.path.exists(hooks["down"]):
-                _run_hook(hooks["down"], env, cwd=run_dir)
+            # DEBUG (branch debug/pg-host): the proposed fix.
+            # BENCH_DEBUG_STOP_HOOK=1: run stop.sh before the umount, make a
+            # failed umount a failed run, and remove the mount point.
+            fixed = os.environ.get("BENCH_DEBUG_STOP_HOOK") == "1"
+            stop = os.path.join(cell_dir, "stop.sh")
+            if fixed and os.path.exists(stop):
+                _run_hook(stop, env, cwd=run_dir)
             for directory in reversed(mounts):
-                _sudo(["umount", directory], True)
-            if not down_first and os.path.exists(hooks["down"]):
+                unmounted = _sudo(["umount", directory], True)
+                if fixed and not unmounted:
+                    exit_code = exit_code or 1
+                    status_code = 1
+                if fixed and unmounted:
+                    # pit makes the mount point as root. Remove it, so that
+                    # the next run makes its own folder.
+                    try:
+                        os.rmdir(directory)
+                    except OSError as err:
+                        warn("rmdir %s: %s" % (directory, err))
+            if os.path.exists(hooks["down"]):
                 _run_hook(hooks["down"], env, cwd=run_dir)
 
         leak = variant["id"] == "off" and has_records(run_dir)

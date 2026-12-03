@@ -26,21 +26,15 @@ jobs:
         uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
         with:
           version: ${{ steps.lock.outputs.pit_version }}
-      - name: Part 1 and 2, runner facts and raw sync latency
-        if: always()
-        run: bash debug/pg-host.sh facts
-      - name: Part 3, direct runs without the harness
-        if: always()
-        run: bash debug/pg-host.sh direct
-      - name: Part 4, strace of the server
-        if: always()
-        run: bash debug/pg-host.sh strace
-      - name: Part 5, records with the released and the patched library
+      - name: Run 2, records with the released and the patched library
         if: always()
         run: bash debug/pg-host.sh records
-      - name: Part 6, harness as on main
+      - name: Run 2, one INSERT in each transaction
         if: always()
-        run: bash debug/pg-host.sh harness main
-      - name: Part 7, harness with down.sh before umount
+        run: bash debug/pg-host.sh insert
+      - name: Run 2, owner of the mount point that pit makes
         if: always()
-        run: bash debug/pg-host.sh harness downfirst
+        run: bash debug/pg-host.sh mountpoint
+      - name: Run 2, harness with the proposed fix
+        if: always()
+        run: bash debug/pg-host.sh harness fixed
