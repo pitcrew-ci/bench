@@ -85,7 +85,8 @@ class AggregateTest(unittest.TestCase):
     def test_manifest_has_versions(self):
         aggregate.aggregate(self.inp, "fx", self.out)
         manifest = self.load("MANIFEST.json")
-        self.assertEqual(manifest["pit_version"], "0.1.0")
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bench.lock.json")) as handle:
+            self.assertEqual(manifest["pit_version"], json.load(handle)["pit_version"])
         self.assertEqual(manifest["workflow_run_ids"], ["1001", "1002"])
 
 

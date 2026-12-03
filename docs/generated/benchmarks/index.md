@@ -16,6 +16,7 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `h-sqlite` | H | SQLite file, autocommit inserts | this page | nosync: gain | Not measured |
 | `h-files` | H | Small files, one fsync for each file | this page | nosync: gain; tmpfs: gain | Not measured; Not measured |
 | `h-pg-host` | H | PostgreSQL from the runner image, pgbench and DDL loop | this page | nosync: gain; tmpfs: gain | Not measured; Not measured |
+| `h-pg-commit` | H | PostgreSQL from the runner image, one INSERT in each transaction (commit bound) | this page | nosync: gain; tmpfs: gain | Not measured; Not measured |
 | `s-postgres` | S | PostgreSQL 17 services container | [services](services/) | preset: gain; command: gain | Not measured; Not measured |
 | `s-mysql` | S | MySQL 8.4 services container | [services](services/) | preset: gain; command: gain | Not measured; Not measured |
 | `s-mariadb` | S | MariaDB 11 services container | [services](services/) | preset: gain; command: gain | Not measured; Not measured |
@@ -65,3 +66,5 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | Small files, one fsync for each file (`h-files`) | tmpfs | gain | - | - | - | - | - | - | - | Not measured | not measured |
 | PostgreSQL from the runner image, pgbench and DDL loop (`h-pg-host`) | nosync | gain | - | - | - | - | - | - | - | Not measured | not measured |
 | PostgreSQL from the runner image, pgbench and DDL loop (`h-pg-host`) | tmpfs | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| PostgreSQL from the runner image, one INSERT in each transaction (commit bound) (`h-pg-commit`) | nosync | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| PostgreSQL from the runner image, one INSERT in each transaction (commit bound) (`h-pg-commit`) | tmpfs | gain | - | - | - | - | - | - | - | Not measured | not measured |

@@ -20,6 +20,7 @@ The harness writes one span for each run. The span name is
 | `pitcrew.bench.status` | string | `ok`, `failed` or `expected_fail`. |
 | `pitcrew.bench.exit_code` | int | The exit code of `run.sh`. |
 | `pitcrew.bench.nosync_calls` | int | The sum of the calls in the nosync record files of the run. |
+| `pitcrew.bench.data_fstype` | string | File system type of the `data` folder of the work folder after `up.sh` (`ext4`, `tmpfs`, ...), or `none`. |
 | `pitcrew.bench.data_bytes` | int | The size of the data folder after the run, if the cell sets it. |
 
 ## Resource attributes

@@ -43,7 +43,25 @@
    "nosync": "gain",
    "tmpfs": "gain"
   },
-  "page": "index"
+  "page": "index",
+  "note": "TPC-B workload. Most of the time is CPU time, so a smaller gain is expected. libnosync v0.1.0 loses the records of PostgreSQL server processes (nosync_calls is too low); the timing is not affected."
+ },
+ {
+  "id": "h-pg-commit",
+  "suite": "H",
+  "title": "PostgreSQL from the runner image, one INSERT in each transaction (commit bound)",
+  "variants": [
+   "off",
+   "nosync",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "gain",
+   "tmpfs": "gain"
+  },
+  "page": "index",
+  "note": "libnosync v0.1.0 loses the records of PostgreSQL server processes (nosync_calls is too low); the timing is not affected."
  },
  {
   "id": "s-postgres",

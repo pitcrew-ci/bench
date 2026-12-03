@@ -1,0 +1,9 @@
+{
+  "id": "h-pg-commit", "suite": "H", "kind": "timed",
+  "blocks": 2, "warmup": true, "timeout_s": 600,
+  "variants": [
+    {"id": "off"},
+    {"id": "nosync", "nosync": "skip"},
+    {"id": "tmpfs", "tmpfs": ["{work}/data:1g"]}
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "pit_version": "0.1.0",
+  "pit_version": "0.1.2",
   "action_ref": "36760e8bae88de8bea750da2d49142fc41c66e20",
   "action_tag": "v0.1.0",
   "runner_label": "ubuntu-24.04"

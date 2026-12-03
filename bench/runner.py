@@ -7,6 +7,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 from bench import fsyncrate, order, otlp, pitenv
@@ -61,14 +62,70 @@ def _sudo(args, local):
 
 
 def _run_hook(path, env, timeout=None, cwd=None):
-    """Run a hook script. Return (exit_code, timed_out)."""
+    """Run a hook script. Return (exit_code, timed_out).
+
+    The wait blocks. A timer kills the process group at the timeout. Thus the
+    run time has no polling step.
+    """
     proc = subprocess.Popen(["bash", path], env=env, cwd=cwd, start_new_session=True)
-    try:
-        return proc.wait(timeout=timeout), False
-    except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait()
+    state = {"timed_out": False}
+    timer = None
+    if timeout is not None:
+
+        def kill():
+            state["timed_out"] = True
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+        timer = threading.Timer(timeout, kill)
+        timer.daemon = True
+        timer.start()
+    code = proc.wait()
+    if timer is not None:
+        timer.cancel()
+    if state["timed_out"]:
         return 124, True
+    return code, False
+
+
+def mount_fstype(path, mountinfo="/proc/self/mountinfo"):
+    """Return the file system type of the mount that holds path, or None."""
+    path = os.path.realpath(path)
+    best = (-1, None)
+    try:
+        with open(mountinfo, encoding="utf-8") as handle:
+            for line in handle:
+                left, _, right = line.partition(" - ")
+                fields = left.split()
+                if len(fields) < 5 or not right:
+                    continue
+                point = fields[4].replace("\\040", " ")
+                if path == point or path.startswith(point.rstrip("/") + "/"):
+                    if len(point) > best[0]:
+                        best = (len(point), right.split()[0])
+    except OSError:
+        return None
+    return best[1]
+
+
+def tmpfs_mounts_below(directory, mountinfo="/proc/self/mountinfo"):
+    """Return the tmpfs mount points below directory."""
+    directory = os.path.realpath(directory)
+    found = []
+    try:
+        with open(mountinfo, encoding="utf-8") as handle:
+            for line in handle:
+                left, _, right = line.partition(" - ")
+                fields = left.split()
+                if len(fields) < 5 or not right:
+                    continue
+                if right.split()[0] == "tmpfs" and fields[4].startswith(directory + "/"):
+                    found.append(fields[4])
+    except OSError:
+        pass
+    return found
 
 
 def _mount_tmpfs(pit_bin, specs, work, base, local):
@@ -191,33 +248,57 @@ def run_cell(
                 "BENCH_RUN_DIR": run_dir,
             }
         )
-        hooks = {h: os.path.join(cell_dir, h + ".sh") for h in ("up", "run", "down", "verify")}
+        hooks = {h: os.path.join(cell_dir, h + ".sh") for h in ("up", "run", "stop", "down", "verify")}
         exit_code = 0
         mounts = []
+        fstype = None
         start_ns = end_ns = time.time_ns()
+        stale = tmpfs_mounts_below(work)
+        if stale:
+            print("bench: a tmpfs of an earlier run is still mounted: " + ", ".join(stale), file=sys.stderr)
+            return 1
         try:
             # The tmpfs mounts come before up.sh, so that up.sh can fill them.
             mounts = _mount_tmpfs(pit_bin, variant.get("tmpfs"), work, base, local)
             if os.path.exists(hooks["up"]):
                 exit_code, _ = _run_hook(hooks["up"], env, cwd=run_dir)
+            data_dir = os.path.join(work, "data")
+            if os.path.isdir(data_dir):
+                fstype = mount_fstype(data_dir)
+                if fstype == "tmpfs" and not variant.get("tmpfs") and exit_code == 0:
+                    print("bench: the data folder is on tmpfs in a variant with no tmpfs", file=sys.stderr)
+                    exit_code = 97
+                    status_code = 1
             if exit_code == 0:
                 subprocess.run(["sync"], check=False)
                 _sudo(["sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], local)
                 start_ns = time.time_ns()
-                t0 = time.monotonic()
+                t0 = time.monotonic_ns()
                 exit_code, _ = _run_hook(hooks["run"], env, timeout=cell.get("timeout_s", 300), cwd=run_dir)
-                end_ns = start_ns + int((time.monotonic() - t0) * 1e9)
+                end_ns = start_ns + (time.monotonic_ns() - t0)
                 if exit_code == 0 and os.path.exists(hooks["verify"]):
                     exit_code, _ = _run_hook(hooks["verify"], env, cwd=run_dir)
         except RuntimeError as err:
             print("bench: " + str(err), file=sys.stderr)
             status_code = 1
             exit_code = exit_code or 1
-        finally:
-            for directory in reversed(mounts):
-                _sudo(["umount", directory], True)
-            if os.path.exists(hooks["down"]):
-                _run_hook(hooks["down"], env, cwd=run_dir)
+        # Stop the service first, then unmount, then clean up.
+        if os.path.exists(hooks["stop"]):
+            _run_hook(hooks["stop"], env, cwd=run_dir)
+        for directory in reversed(mounts):
+            try:
+                _sudo(["umount", directory], local)
+                if os.path.isdir(directory):
+                    try:
+                        os.rmdir(directory)
+                    except OSError:
+                        pass
+            except RuntimeError as err:
+                print("bench: " + str(err), file=sys.stderr)
+                status_code = 1
+                exit_code = exit_code or 98
+        if os.path.exists(hooks["down"]):
+            _run_hook(hooks["down"], env, cwd=run_dir)
 
         leak = variant["id"] == "off" and has_records(run_dir)
         if exit_code == 0:
@@ -240,6 +321,7 @@ def run_cell(
             "pitcrew.bench.status": status,
             "pitcrew.bench.exit_code": exit_code,
             "pitcrew.bench.nosync_calls": count_nosync_calls(run_dir),
+            "pitcrew.bench.data_fstype": fstype or "none",
         }
         size_file = os.path.join(run_dir, "data_bytes.txt")
         if os.path.exists(size_file):

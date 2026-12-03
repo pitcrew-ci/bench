@@ -61,3 +61,9 @@ jobs:
           campaign: ${{ inputs.campaign }}
           window: ${{ inputs.window }}
           job-index: ${{ matrix.job_index }}
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/H/h-pg-commit
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
