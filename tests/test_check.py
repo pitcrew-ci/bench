@@ -63,8 +63,12 @@ class PinsTest(unittest.TestCase):
         self.assertTrue(any("bench.lock.json" in e for e in self.errors(bad)))
 
     def test_image_outside_services_is_not_checked(self):
-        text = GOOD + "  b:\n    container:\n      image: alpine:3\n"
+        text = GOOD + "  b:\n    steps:\n      - with:\n          image: alpine:3\n"
         self.assertEqual(self.errors(text), [])
+
+    def test_container_image_needs_a_digest(self):
+        text = GOOD + "  b:\n    container:\n      image: alpine:3\n"
+        self.assertTrue(any("no digest" in e for e in self.errors(text)))
 
 
 class CellsTest(unittest.TestCase):

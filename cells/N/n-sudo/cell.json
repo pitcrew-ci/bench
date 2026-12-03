@@ -1,0 +1,17 @@
+{
+ "id": "n-sudo",
+ "suite": "N",
+ "kind": "timed",
+ "blocks": 2,
+ "warmup": true,
+ "timeout_s": 300,
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "nosync",
+   "nosync": "skip"
+  }
+ ]
+}

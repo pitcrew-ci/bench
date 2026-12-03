@@ -1,0 +1,17 @@
+{
+ "id": "n-odirect",
+ "suite": "N",
+ "kind": "check",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 600,
+ "variants": [
+  {
+   "id": "fio",
+   "nosync": "skip"
+  },
+  {
+   "id": "mysql-odirect-tmpfs"
+  }
+ ]
+}

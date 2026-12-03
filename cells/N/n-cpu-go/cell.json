@@ -1,0 +1,25 @@
+{
+ "id": "n-cpu-go",
+ "suite": "N",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 1200,
+ "upstream": {
+  "repo": "gohugoio/hugo",
+  "sha": "e665d9eef946c8e6cd67356efff6013a3bb750b7",
+  "license": "Apache-2.0"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit",
+   "nosync": "skip",
+   "tmpfs": [
+    "{work}/data:3g"
+   ]
+  }
+ ]
+}

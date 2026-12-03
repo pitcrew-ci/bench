@@ -1,0 +1,17 @@
+{
+ "id": "n-apt",
+ "suite": "N",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 900,
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "nosync",
+   "nosync": "skip"
+  }
+ ]
+}

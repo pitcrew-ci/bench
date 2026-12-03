@@ -1,0 +1,25 @@
+{
+ "id": "n-cpu-rust",
+ "suite": "N",
+ "kind": "timed",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 1200,
+ "upstream": {
+  "repo": "BurntSushi/ripgrep",
+  "sha": "669cb4c755db20b26c3af3d923c042ae224c7496",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit",
+   "nosync": "skip",
+   "tmpfs": [
+    "{work}/data:3g"
+   ]
+  }
+ ]
+}

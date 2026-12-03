@@ -7,5 +7,7 @@
   "mongodb": {"image": "mongo", "tag": "8", "digest": "sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa"},
   "elasticsearch": {"image": "docker.elastic.co/elasticsearch/elasticsearch", "tag": "8.19.26", "digest": "sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d"},
   "opensearch": {"image": "opensearchproject/opensearch", "tag": "2.19.8", "digest": "sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf"},
-  "rabbitmq": {"image": "rabbitmq", "tag": "4", "digest": "sha256:081a2fa04e33290157429b45fd6ec58ac4ed4007d7851fdc33d9d18f626699d7"}
+  "rabbitmq": {"image": "rabbitmq", "tag": "4", "digest": "sha256:081a2fa04e33290157429b45fd6ec58ac4ed4007d7851fdc33d9d18f626699d7"},
+  "debian": {"image": "debian", "tag": "12", "digest": "sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75"},
+  "alpine": {"image": "alpine", "tag": "3.22", "digest": "sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"}
 }

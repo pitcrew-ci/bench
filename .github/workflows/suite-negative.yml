@@ -1,0 +1,111 @@
+name: suite-negative
+
+# Suite N shows the limits of pit.
+# Job timed: at most 6 jobs at the same time. Job checks: at most 2.
+# Job container waits for both, so the workflow has 8 jobs or fewer at the same time.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      window:
+        type: string
+        required: true
+      job_indexes:
+        type: string
+        default: '[1,2,3,4,5]'
+      check_indexes:
+        type: string
+        default: '[1,2,3]'
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      window:
+        description: Window number
+        type: string
+        required: true
+      job_indexes:
+        description: JSON list of job indexes of the timed cells
+        type: string
+        default: '[1,2,3,4,5]'
+      check_indexes:
+        description: JSON list of job indexes of the check cells
+        type: string
+        default: '[1,2,3]'
+
+permissions:
+  contents: read
+
+jobs:
+  timed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        cell: [n-cpu-go, n-cpu-rust, n-apt, n-docker-build, n-in-memory, n-static, n-sudo]
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/N/${{ matrix.cell }}
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        cell: [n-musl, n-crash, n-odirect, n-tmpfs-small, n-tmpfs-oom, n-fork-guard]
+        job_index: ${{ fromJSON(inputs.check_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/N/${{ matrix.cell }}
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+
+  container:
+    needs: [timed, checks]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The job runs as root in a container that has no sudo program.
+    container:
+      image: debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75   # debian:12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        job_index: ${{ fromJSON(inputs.check_indexes) }}
+    steps:
+      - name: Install the tools of the container
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq ca-certificates curl git python3 tar xz-utils > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/N/n-container-job
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}

@@ -1,0 +1,20 @@
+{
+ "id": "n-crash",
+ "suite": "N",
+ "kind": "check",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 300,
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "nosync",
+   "nosync": "skip"
+  }
+ ],
+ "expect_fail": [
+  "nosync"
+ ]
+}

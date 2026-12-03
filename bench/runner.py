@@ -52,7 +52,9 @@ def has_records(directory):
 
 def _sudo(args, local):
     """Run a command with sudo -n. A local run goes on after a failure."""
-    result = subprocess.run(["sudo", "-n"] + args, capture_output=True, text=True)
+    # A container job runs as root and has no sudo program.
+    prefix = [] if os.geteuid() == 0 and not shutil.which("sudo") else ["sudo", "-n"]
+    result = subprocess.run(prefix + args, capture_output=True, text=True)
     if result.returncode != 0:
         if local:
             warn("sudo -n %s failed; the run goes on" % " ".join(args))
@@ -185,7 +187,7 @@ def run_cell(
     variants = cell["variants"]
     if only_variants:
         variants = [v for v in variants if v["id"] in only_variants]
-    if variants[0]["id"] != "off":
+    if cell.get("kind") != "check" and variants[0]["id"] != "off":
         print("bench: the first variant must be off", file=sys.stderr)
         return 1
     if "libnosync" in os.environ.get("LD_PRELOAD", ""):
@@ -283,7 +285,7 @@ def run_cell(
                     status_code = 1
             if exit_code == 0:
                 subprocess.run(["sync"], check=False)
-                _sudo(["sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], local)
+                _sudo(["sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], local or cell.get("kind") == "check")
                 start_ns = time.time_ns()
                 t0 = time.monotonic_ns()
                 exit_code, _ = _run_hook(hooks["run"], env, timeout=cell.get("timeout_s", 300), cwd=run_dir)
@@ -319,7 +321,7 @@ def run_cell(
                 status_code = 1
                 exit_code = exit_code or 99
 
-        leak = variant["id"] == "off" and has_records(run_dir)
+        leak = variant["id"] == "off" and not variant.get("nosync") and has_records(run_dir)
         if exit_code == 0:
             status = "ok"
         elif variant["id"] in expect_fail:

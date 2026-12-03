@@ -16,6 +16,8 @@ on a local host.
 | `r-laravel` | `laravel/framework` | `1b57d01aa866b042a75683bd9ef3517008c632fc` | MIT | 2026-12-03 | ready |
 | `r-sqlalchemy` | `sqlalchemy/sqlalchemy` | `3aeaa68b50c695ea57644758df5c99f8ca027dd9` | MIT | 2026-12-03 | ready |
 | `r-nest-install` | `nestjs/nest` | `1d4240ead2bfd5535ed7b16c62303db80cc0eeaa` | MIT | 2026-12-03 | ready |
+| `n-cpu-go` | `gohugoio/hugo` | `e665d9eef946c8e6cd67356efff6013a3bb750b7` | Apache-2.0 | 2026-12-03 | ready |
+| `n-cpu-rust` | `BurntSushi/ripgrep` | `669cb4c755db20b26c3af3d923c042ae224c7496` | MIT | 2026-12-03 | ready |
 
 ## Fallbacks
 
@@ -31,6 +33,8 @@ A cell that fails the gate uses its fallback.
 The cells `r-rails`, `r-laravel`, `r-sqlalchemy` and `r-nest-install`
 have no fallback. The bench removes such a cell if it fails the gate.
 At least five cells must pass.
+
+The project `BurntSushi/ripgrep` has the license `Unlicense OR MIT`. The cell uses the MIT option.
 
 ## License allow list
 

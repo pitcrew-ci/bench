@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)(?:\s*#\s*(\S+))?")
 IMAGE = re.compile(r"^(\s*)image:\s*(\S+)")
-SERVICES = re.compile(r"^(\s*)services:\s*$")
+SERVICES = re.compile(r"^(\s*)(?:services|container):\s*$")
 
 
 def _load(path):
@@ -87,7 +87,7 @@ def check_cells(root=ROOT):
             continue
         path = folders.get(cid)
         if path is None:
-            if c.get("state") == "planned":
+            if c.get("state") == "planned" or c.get("alias"):
                 continue
             errors.append("cell %s has no folder with cell.json" % cid)
             continue
@@ -240,8 +240,10 @@ def check_upstreams(root=ROOT):
     with open(os.path.join(root, "UPSTREAMS.md"), encoding="utf-8") as handle:
         table = parse_upstreams(handle.read())
     seen = set()
-    for path in sorted(glob.glob(os.path.join(root, "cells", "R", "*", "cell.json"))):
+    for path in sorted(glob.glob(os.path.join(root, "cells", "*", "*", "cell.json"))):
         spec = _load(path)
+        if spec.get("suite") != "R" and "upstream" not in spec:
+            continue
         cid = spec["id"]
         seen.add(cid)
         up = spec.get("upstream")

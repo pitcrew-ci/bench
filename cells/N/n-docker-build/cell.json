@@ -1,0 +1,17 @@
+{
+ "id": "n-docker-build",
+ "suite": "N",
+ "kind": "timed",
+ "blocks": 2,
+ "warmup": true,
+ "timeout_s": 600,
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "nosync",
+   "nosync": "skip"
+  }
+ ]
+}

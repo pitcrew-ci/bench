@@ -413,8 +413,7 @@
    "pit": "No gain"
   },
   "page": "limits",
-  "advice": "pit removes disk waits only. Use the count mode to see the sync time first.",
-  "state": "planned"
+  "advice": "pit removes disk waits only. Use the count mode to see the sync time first."
  },
  {
   "id": "n-cpu-rust",
@@ -429,8 +428,7 @@
    "pit": "No gain"
   },
   "page": "limits",
-  "advice": "pit removes disk waits only. Use the count mode to see the sync time first.",
-  "state": "planned"
+  "advice": "pit removes disk waits only. Use the count mode to see the sync time first."
  },
  {
   "id": "n-npm",
@@ -446,7 +444,7 @@
   },
   "page": "limits",
   "advice": "npm makes few sync calls.",
-  "state": "planned"
+  "alias": "r-nest-install"
  },
  {
   "id": "n-apt",
@@ -461,8 +459,7 @@
    "nosync": "No gain"
   },
   "page": "limits",
-  "advice": "The result differs in a container job that runs as root.",
-  "state": "planned"
+  "advice": "The result differs in a container job that runs as root."
  },
  {
   "id": "n-docker-build",
@@ -477,8 +474,7 @@
    "nosync": "No gain"
   },
   "page": "limits",
-  "advice": "nosync cannot reach the Docker daemon.",
-  "state": "planned"
+  "advice": "nosync cannot reach the Docker daemon."
  },
  {
   "id": "n-in-memory",
@@ -493,8 +489,7 @@
    "pit": "No gain"
   },
   "page": "limits",
-  "advice": "Nothing is left to remove.",
-  "state": "planned"
+  "advice": "Nothing is left to remove."
  },
  {
   "id": "n-static",
@@ -511,8 +506,7 @@
    "tmpfs": "gain"
   },
   "page": "limits",
-  "advice": "Use tmpfs for static programs.",
-  "state": "planned"
+  "advice": "Use tmpfs for static programs."
  },
  {
   "id": "n-sudo",
@@ -527,8 +521,7 @@
    "nosync": "No gain"
   },
   "page": "limits",
-  "advice": "sudo removes LD_PRELOAD.",
-  "state": "planned"
+  "advice": "sudo removes LD_PRELOAD."
  },
  {
   "id": "n-container-job",
@@ -542,8 +535,7 @@
    "check": "Works as designed"
   },
   "page": "limits",
-  "advice": "Run as root in the container, or accept nosync only.",
-  "state": "planned"
+  "advice": "Run as root in the container, or accept nosync only."
  },
  {
   "id": "n-musl",
@@ -561,8 +553,7 @@
    "container-job-alpine": "Works as designed"
   },
   "page": "limits",
-  "advice": "Set nosync: off for jobs that start musl programs on a glibc runner.",
-  "state": "planned"
+  "advice": "Set nosync: off for jobs that start musl programs on a glibc runner."
  },
  {
   "id": "n-crash",
@@ -578,8 +569,7 @@
    "nosync": "Breaks"
   },
   "page": "limits",
-  "advice": "Use the durable profile for crash tests and for nightly runs.",
-  "state": "planned"
+  "advice": "Use the durable profile for crash tests and for nightly runs."
  },
  {
   "id": "n-odirect",
@@ -595,8 +585,7 @@
    "mysql-odirect-tmpfs": "Not measured"
   },
   "page": "limits",
-  "advice": "Do not set O_DIRECT with the preset.",
-  "state": "planned"
+  "advice": "Do not set O_DIRECT with the preset."
  },
  {
   "id": "n-tmpfs-small",
@@ -610,8 +599,7 @@
    "check": "Breaks"
   },
   "page": "limits",
-  "advice": "Set a size with a margin.",
-  "state": "planned"
+  "advice": "Set a size with a margin."
  },
  {
   "id": "n-tmpfs-oom",
@@ -625,8 +613,7 @@
    "check": "Breaks"
   },
   "page": "limits",
-  "advice": "tmpfs data uses RAM. Keep the size below the free memory.",
-  "state": "planned"
+  "advice": "tmpfs data uses RAM. Keep the size below the free memory."
  },
  {
   "id": "n-fork-guard",
@@ -640,8 +627,7 @@
    "check": "Works as designed"
   },
   "page": "limits",
-  "advice": "This is a safety rule, not an error.",
-  "state": "planned"
+  "advice": "This is a safety rule, not an error."
  },
  {
   "id": "n-macos",

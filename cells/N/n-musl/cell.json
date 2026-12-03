@@ -1,0 +1,20 @@
+{
+ "id": "n-musl",
+ "suite": "N",
+ "kind": "check",
+ "blocks": 1,
+ "warmup": false,
+ "timeout_s": 600,
+ "variants": [
+  {
+   "id": "glibc-lib-in-musl-program",
+   "nosync": "skip"
+  },
+  {
+   "id": "musl-lib-in-glibc-program"
+  },
+  {
+   "id": "container-job-alpine"
+  }
+ ]
+}

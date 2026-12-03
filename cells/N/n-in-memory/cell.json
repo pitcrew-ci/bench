@@ -1,0 +1,20 @@
+{
+ "id": "n-in-memory",
+ "suite": "N",
+ "kind": "timed",
+ "blocks": 2,
+ "warmup": true,
+ "timeout_s": 300,
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "pit",
+   "nosync": "skip",
+   "tmpfs": [
+    "{work}/data:64m"
+   ]
+  }
+ ]
+}
