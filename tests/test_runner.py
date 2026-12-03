@@ -68,7 +68,8 @@ class RunnerTest(unittest.TestCase):
         self.run_cell()
         import json
 
-        job = json.load(open(os.path.join(self.out, "job.json")))
+        with open(os.path.join(self.out, "job.json")) as handle:
+            job = json.load(handle)
         self.assertGreater(job["fsync_rate_start"], 0)
         self.assertEqual(job["cell"], "cell-echo")
 

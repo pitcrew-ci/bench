@@ -236,7 +236,8 @@ def run_cell(
         size_file = os.path.join(run_dir, "data_bytes.txt")
         if os.path.exists(size_file):
             try:
-                attributes["pitcrew.bench.data_bytes"] = int(open(size_file).read().strip())
+                with open(size_file, encoding="utf-8") as handle:
+                    attributes["pitcrew.bench.data_bytes"] = int(handle.read().strip())
             except ValueError:
                 pass
         otlp.write_run(

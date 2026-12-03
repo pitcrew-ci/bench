@@ -6,10 +6,7 @@ import sys
 
 from bench import order as order_mod
 
-STUBS = {
-    "render": "Render the documentation pages.",
-    "check": "Check pins and cells.",
-}
+STUBS = {}
 
 
 def not_implemented(args):
@@ -58,6 +55,19 @@ def cmd_stats(args):
     return 0
 
 
+def cmd_render(args):
+    from bench import render
+
+    render.render_all(args.cells, args.results, args.out)
+    return 0
+
+
+def cmd_check(args):
+    from bench import check
+
+    return check.run(args.what)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="bench", description="PitCrew bench harness")
     sub = parser.add_subparsers(dest="command", metavar="command")
@@ -92,6 +102,16 @@ def build_parser():
     p.add_argument("--resamples", type=int, default=10000)
     p.add_argument("--seed", type=int, default=20261203)
     p.set_defaults(func=cmd_stats)
+
+    p = sub.add_parser("render", help="Render the documentation pages.")
+    p.add_argument("--cells", default="cells/cells.json")
+    p.add_argument("--results", default="results")
+    p.add_argument("--out", default="docs/generated/benchmarks")
+    p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser("check", help="Check pins and cells.")
+    p.add_argument("what", choices=["pins", "cells"])
+    p.set_defaults(func=cmd_check)
 
     for name, text in STUBS.items():
         p = sub.add_parser(name, help=text, description=text)

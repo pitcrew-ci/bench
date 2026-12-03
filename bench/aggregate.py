@@ -153,7 +153,8 @@ def aggregate(in_dir, campaign, out_dir, archive=None):
     with open(os.path.join(out_dir, "runners.json"), "w", encoding="utf-8") as handle:
         json.dump(runner_facts(snapshots, rates, image_versions), handle, indent=1)
         handle.write("\n")
-    lock = json.load(open(os.path.join(ROOT, "bench.lock.json"), encoding="utf-8"))
+    with open(os.path.join(ROOT, "bench.lock.json"), encoding="utf-8") as handle:
+        lock = json.load(handle)
     manifest = {
         "campaign": campaign,
         "generated_at": stamp,
@@ -162,6 +163,7 @@ def aggregate(in_dir, campaign, out_dir, archive=None):
         "workflow_run_ids": sorted(run_ids),
         "bench_commit": _git_head(),
         "pit_version": lock["pit_version"],
+        "runner_label": lock["runner_label"],
         "action_tag": lock["action_tag"],
         "action_ref": lock["action_ref"],
         "archive_sha256": None,
