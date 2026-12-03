@@ -56,6 +56,17 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `n-fork-guard` | N | Pull request from a fork | [limits](/benchmarks/limits/) | check: Works as designed | Not measured |
 | `n-macos` | N | macOS runner | [limits](/benchmarks/limits/) | none: Not measured | Not measured |
 | `n-windows` | N | Windows runner | [limits](/benchmarks/limits/) | none: Not supported | Not measured |
+| `t1-setup-go` | T | Setup time of setup-go: tool-cache hit (off) and miss | [toolchains](/benchmarks/toolchains/) | miss: Slower than a tool-cache hit; curl: Not measured before the run | Not measured; Not measured |
+| `t1-setup-python` | T | Setup time of setup-python: tool-cache hit (off) and miss | [toolchains](/benchmarks/toolchains/) | miss: Slower than a tool-cache hit | Not measured |
+| `t1-setup-node` | T | Setup time of setup-node: tool-cache hit (off) and miss | [toolchains](/benchmarks/toolchains/) | miss: Slower than a tool-cache hit; curl: Not measured before the run | Not measured; Not measured |
+| `t1-setup-java` | T | Setup time of setup-java: tool-cache hit (off) and miss | [toolchains](/benchmarks/toolchains/) | miss: Slower than a tool-cache hit | Not measured |
+| `t2-cpython-tests` | T | CPython with PGO and LTO: tests of a pure Python project | [toolchains](/benchmarks/toolchains/) | custom: Not measured before the run | Not measured |
+| `t2-pyperformance` | T | CPython with PGO and LTO: three pyperformance benchmarks | [toolchains](/benchmarks/toolchains/) | custom: Not measured before the run | Not measured |
+| `t3-installers-cold` | T | pip against uv, empty cache | [toolchains](/benchmarks/toolchains/) | uv: Gain | Not measured |
+| `t3-installers-warm` | T | pip against uv, full cache | [toolchains](/benchmarks/toolchains/) | uv: Gain | Not measured |
+| `t4-go-cold` | T | Go caches on tmpfs, empty caches | [toolchains](/benchmarks/toolchains/) | tmpfs: Not measured before the run | Not measured |
+| `t4-go-warm` | T | Go caches on tmpfs, full caches | [toolchains](/benchmarks/toolchains/) | tmpfs: Not measured before the run | Not measured |
+| `t5-linker` | T | Linker: default ld against mold, Rust program | [toolchains](/benchmarks/toolchains/) | mold: Not measured before the run | Not measured |
 
 ## Host programs (suite H)
 

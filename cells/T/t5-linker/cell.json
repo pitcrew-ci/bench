@@ -1,0 +1,21 @@
+{
+ "id": "t5-linker",
+ "suite": "T",
+ "kind": "timed",
+ "blocks": 2,
+ "warmup": true,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "BurntSushi/ripgrep",
+  "sha": "669cb4c755db20b26c3af3d923c042ae224c7496",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "mold"
+  }
+ ]
+}

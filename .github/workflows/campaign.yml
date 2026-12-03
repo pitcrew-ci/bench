@@ -7,6 +7,7 @@ name: campaign
 #   docker: 8 (max-parallel 8)
 #   real: 8 (2 lanes, 4 jobs each)
 #   negative: 8 (timed 6 and checks 2; the container job waits for both)
+#   toolchain: 8 (suite T, off by default; add the letter T to suites)
 # The suites wait for each other (needs), so the campaign has 8 jobs or fewer at the same time.
 # The input salt is part of each cache key. No cell uses a cache now, so no cell reads it.
 
@@ -84,6 +85,15 @@ jobs:
     needs: [real]
     if: ${{ !cancelled() && contains(inputs.suites, 'N') }}
     uses: ./.github/workflows/suite-negative.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      window: ${{ inputs.window }}
+      job_indexes: ${{ inputs.job_indexes }}
+
+  toolchain:
+    needs: [negative]
+    if: ${{ !cancelled() && contains(inputs.suites, 'T') }}
+    uses: ./.github/workflows/suite-toolchain.yml
     with:
       campaign: ${{ inputs.campaign }}
       window: ${{ inputs.window }}

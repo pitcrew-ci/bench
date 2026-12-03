@@ -1,0 +1,21 @@
+{
+ "id": "t2-cpython-tests",
+ "suite": "T",
+ "kind": "timed",
+ "blocks": 2,
+ "warmup": true,
+ "timeout_s": 1200,
+ "upstream": {
+  "repo": "sqlalchemy/sqlalchemy",
+  "sha": "3aeaa68b50c695ea57644758df5c99f8ca027dd9",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "custom"
+  }
+ ]
+}

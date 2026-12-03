@@ -656,5 +656,167 @@
   },
   "page": "limits",
   "advice": "Not supported in this version."
+ },
+ {
+  "id": "t1-setup-go",
+  "suite": "T",
+  "title": "Setup time of setup-go: tool-cache hit (off) and miss",
+  "variants": [
+   "off",
+   "miss",
+   "curl"
+  ],
+  "kind": "timed",
+  "expected": {
+   "miss": "Slower than a tool-cache hit",
+   "curl": "Not measured before the run"
+  },
+  "page": "toolchains",
+  "workflow_only": true
+ },
+ {
+  "id": "t1-setup-python",
+  "suite": "T",
+  "title": "Setup time of setup-python: tool-cache hit (off) and miss",
+  "variants": [
+   "off",
+   "miss"
+  ],
+  "kind": "timed",
+  "expected": {
+   "miss": "Slower than a tool-cache hit"
+  },
+  "page": "toolchains",
+  "workflow_only": true
+ },
+ {
+  "id": "t1-setup-node",
+  "suite": "T",
+  "title": "Setup time of setup-node: tool-cache hit (off) and miss",
+  "variants": [
+   "off",
+   "miss",
+   "curl"
+  ],
+  "kind": "timed",
+  "expected": {
+   "miss": "Slower than a tool-cache hit",
+   "curl": "Not measured before the run"
+  },
+  "page": "toolchains",
+  "workflow_only": true
+ },
+ {
+  "id": "t1-setup-java",
+  "suite": "T",
+  "title": "Setup time of setup-java: tool-cache hit (off) and miss",
+  "variants": [
+   "off",
+   "miss"
+  ],
+  "kind": "timed",
+  "expected": {
+   "miss": "Slower than a tool-cache hit"
+  },
+  "page": "toolchains",
+  "workflow_only": true
+ },
+ {
+  "id": "t2-cpython-tests",
+  "suite": "T",
+  "title": "CPython with PGO and LTO: tests of a pure Python project",
+  "variants": [
+   "off",
+   "custom"
+  ],
+  "kind": "timed",
+  "expected": {
+   "custom": "Not measured before the run"
+  },
+  "page": "toolchains"
+ },
+ {
+  "id": "t2-pyperformance",
+  "suite": "T",
+  "title": "CPython with PGO and LTO: three pyperformance benchmarks",
+  "variants": [
+   "off",
+   "custom"
+  ],
+  "kind": "timed",
+  "expected": {
+   "custom": "Not measured before the run"
+  },
+  "page": "toolchains"
+ },
+ {
+  "id": "t3-installers-cold",
+  "suite": "T",
+  "title": "pip against uv, empty cache",
+  "variants": [
+   "off",
+   "uv"
+  ],
+  "kind": "timed",
+  "expected": {
+   "uv": "Gain"
+  },
+  "page": "toolchains"
+ },
+ {
+  "id": "t3-installers-warm",
+  "suite": "T",
+  "title": "pip against uv, full cache",
+  "variants": [
+   "off",
+   "uv"
+  ],
+  "kind": "timed",
+  "expected": {
+   "uv": "Gain"
+  },
+  "page": "toolchains"
+ },
+ {
+  "id": "t4-go-cold",
+  "suite": "T",
+  "title": "Go caches on tmpfs, empty caches",
+  "variants": [
+   "off",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "Not measured before the run"
+  },
+  "page": "toolchains"
+ },
+ {
+  "id": "t4-go-warm",
+  "suite": "T",
+  "title": "Go caches on tmpfs, full caches",
+  "variants": [
+   "off",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "Not measured before the run"
+  },
+  "page": "toolchains"
+ },
+ {
+  "id": "t5-linker",
+  "suite": "T",
+  "title": "Linker: default ld against mold, Rust program",
+  "variants": [
+   "off",
+   "mold"
+  ],
+  "kind": "timed",
+  "expected": {
+   "mold": "Not measured before the run"
+  },
+  "page": "toolchains"
  }
 ]

@@ -1,0 +1,24 @@
+{
+ "id": "t4-go-cold",
+ "suite": "T",
+ "kind": "timed",
+ "blocks": 2,
+ "warmup": true,
+ "timeout_s": 900,
+ "upstream": {
+  "repo": "go-gorm/gorm",
+  "sha": "ead4e04ba7c6a49654649131e587133b1d9f3eca",
+  "license": "MIT"
+ },
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "tmpfs",
+   "tmpfs": [
+    "{work}/data:4g"
+   ]
+  }
+ ]
+}

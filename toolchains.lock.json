@@ -1,0 +1,22 @@
+{
+  "python": {
+    "version": "3.13.18",
+    "url": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tar.xz",
+    "sha256": "abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68"
+  },
+  "go_miss": {
+    "version": "1.21.13",
+    "url": "https://go.dev/dl/go1.21.13.linux-amd64.tar.gz",
+    "sha256": "502fc16d5910562461e6a6631fb6377de2322aad7304bf2bcd23500ba9dab4a7"
+  },
+  "node_miss": {
+    "version": "18.20.8",
+    "url": "https://nodejs.org/dist/v18.20.8/node-v18.20.8-linux-x64.tar.xz",
+    "sha256": "5467ee62d6af1411d46b6a10e3fb5cacc92734dbcef465fea14e7b90993001c9"
+  },
+  "python_miss": "3.11.9",
+  "java_miss": "17.0.9",
+  "uv": "0.13.12",
+  "pytest": "9.2.0",
+  "pyperformance": "1.14.0"
+}

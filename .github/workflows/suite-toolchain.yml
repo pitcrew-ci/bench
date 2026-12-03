@@ -1,0 +1,348 @@
+name: suite-toolchain
+
+# Suite T: the toolchain experiment. Job t1 runs the setup steps one after the other.
+# Job t2-build builds a CPython and runs at the same time as t1 (6 jobs at most).
+# Job t2 runs after both (8 jobs at most). Job tools runs after t2 (8 jobs at most).
+# The custom CPython is an artifact of the run. It lives one day. It is not published.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      window:
+        type: string
+        required: true
+      job_indexes:
+        type: string
+        default: '[1,2,3,4,5]'
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      window:
+        description: Window number
+        type: string
+        required: true
+      job_indexes:
+        description: JSON list of job indexes
+        type: string
+        default: '[1,2,3,4,5]'
+
+permissions:
+  contents: read
+
+jobs:
+  t1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    env:
+      CAMPAIGN: ${{ inputs.campaign }}
+      WINDOW: ${{ inputs.window }}
+      JOB_INDEX: ${{ matrix.job_index }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the lock file
+        id: lock
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          lock = json.load(open("toolchains.lock.json"))
+          print("go_miss=" + lock["go_miss"]["version"])
+          print("go_url=" + lock["go_miss"]["url"])
+          print("go_sha=" + lock["go_miss"]["sha256"])
+          print("node_miss=" + lock["node_miss"]["version"])
+          print("node_url=" + lock["node_miss"]["url"])
+          print("node_sha=" + lock["node_miss"]["sha256"])
+          print("python_miss=" + lock["python_miss"])
+          print("java_miss=" + lock["java_miss"])
+          PY
+      - name: Find the Go version of the tool cache
+        id: hit
+        run: echo "go=$(find "$RUNNER_TOOL_CACHE/go" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -n 1)" >> "$GITHUB_OUTPUT"
+      - name: Install pit and record runner facts
+        uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
+        with:
+          version: 0.1.2
+      - name: Record runner facts
+        run: |
+          rm -rf "$RUNNER_TEMP/pitcrew"
+          pit telemetry --disk-test
+      - name: Mark the start
+        id: m_t1_setup_go_off
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.hit.outputs.go }}
+      - name: Record t1-setup-go off
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-go"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-go --variant off --start-ns "${{ steps.m_t1_setup_go_off.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_go_miss
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.lock.outputs.go_miss }}
+      - name: Record t1-setup-go miss
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-go"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-go --variant miss --start-ns "${{ steps.m_t1_setup_go_miss.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_go_curl
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - name: Download the official archive and check the sum
+        run: |
+          curl -fsSL "${{ steps.lock.outputs.go_url }}" -o "$RUNNER_TEMP/go.archive"
+          echo "${{ steps.lock.outputs.go_sha }}  $RUNNER_TEMP/go.archive" | sha256sum -c -
+      - name: Record t1-setup-go curl
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-go"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-go --variant curl --start-ns "${{ steps.m_t1_setup_go_curl.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_python_off
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Record t1-setup-python off
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-python"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-python --variant off --start-ns "${{ steps.m_t1_setup_python_off.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_python_miss
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.lock.outputs.python_miss }}
+      - name: Record t1-setup-python miss
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-python"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-python --variant miss --start-ns "${{ steps.m_t1_setup_python_miss.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_node_off
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+      - name: Record t1-setup-node off
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-node"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-node --variant off --start-ns "${{ steps.m_t1_setup_node_off.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_node_miss
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.lock.outputs.node_miss }}
+      - name: Record t1-setup-node miss
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-node"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-node --variant miss --start-ns "${{ steps.m_t1_setup_node_miss.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_node_curl
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - name: Download the official archive and check the sum
+        run: |
+          curl -fsSL "${{ steps.lock.outputs.node_url }}" -o "$RUNNER_TEMP/node.archive"
+          echo "${{ steps.lock.outputs.node_sha }}  $RUNNER_TEMP/node.archive" | sha256sum -c -
+      - name: Record t1-setup-node curl
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-node"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-node --variant curl --start-ns "${{ steps.m_t1_setup_node_curl.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_java_off
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Record t1-setup-java off
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-java"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-java --variant off --start-ns "${{ steps.m_t1_setup_java_off.outputs.t }}"
+      - name: Mark the start
+        id: m_t1_setup_java_miss
+        run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ steps.lock.outputs.java_miss }}
+      - name: Record t1-setup-java miss
+        run: >-
+          python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-java"
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+          --cell t1-setup-java --variant miss --start-ns "${{ steps.m_t1_setup_java_miss.outputs.t }}"
+      - name: Copy the runner facts of t1-setup-go
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench-out-t1-setup-go"
+          cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$RUNNER_TEMP/bench-out-t1-setup-go/pit.otlp.jsonl" || true
+      - name: Name the artifact of t1-setup-go
+        if: always()
+        id: name_t1_setup_go
+        run: echo "name=bench-${CAMPAIGN}-w${WINDOW}-t1-setup-go-${JOB_INDEX}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ steps.name_t1_setup_go.outputs.name }}
+          path: ${{ runner.temp }}/bench-out-t1-setup-go/*.json*
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Copy the runner facts of t1-setup-python
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench-out-t1-setup-python"
+          cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$RUNNER_TEMP/bench-out-t1-setup-python/pit.otlp.jsonl" || true
+      - name: Name the artifact of t1-setup-python
+        if: always()
+        id: name_t1_setup_python
+        run: echo "name=bench-${CAMPAIGN}-w${WINDOW}-t1-setup-python-${JOB_INDEX}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ steps.name_t1_setup_python.outputs.name }}
+          path: ${{ runner.temp }}/bench-out-t1-setup-python/*.json*
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Copy the runner facts of t1-setup-node
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench-out-t1-setup-node"
+          cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$RUNNER_TEMP/bench-out-t1-setup-node/pit.otlp.jsonl" || true
+      - name: Name the artifact of t1-setup-node
+        if: always()
+        id: name_t1_setup_node
+        run: echo "name=bench-${CAMPAIGN}-w${WINDOW}-t1-setup-node-${JOB_INDEX}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ steps.name_t1_setup_node.outputs.name }}
+          path: ${{ runner.temp }}/bench-out-t1-setup-node/*.json*
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Copy the runner facts of t1-setup-java
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/bench-out-t1-setup-java"
+          cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$RUNNER_TEMP/bench-out-t1-setup-java/pit.otlp.jsonl" || true
+      - name: Name the artifact of t1-setup-java
+        if: always()
+        id: name_t1_setup_java
+        run: echo "name=bench-${CAMPAIGN}-w${WINDOW}-t1-setup-java-${JOB_INDEX}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ steps.name_t1_setup_java.outputs.name }}
+          path: ${{ runner.temp }}/bench-out-t1-setup-java/*.json*
+          retention-days: 30
+          if-no-files-found: warn
+
+  t2-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the build packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libssl-dev zlib1g-dev libbz2-dev libreadline-dev \
+            libsqlite3-dev libffi-dev liblzma-dev uuid-dev libncurses-dev libgdbm-dev tk-dev
+      - name: Build CPython with PGO and LTO
+        run: |
+          url=$(python3 -c 'import json; print(json.load(open("toolchains.lock.json"))["python"]["url"])')
+          sha=$(python3 -c 'import json; print(json.load(open("toolchains.lock.json"))["python"]["sha256"])')
+          curl -fsSL "$url" -o "$RUNNER_TEMP/python.tar.xz"
+          echo "$sha  $RUNNER_TEMP/python.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/pysrc"
+          tar -xf "$RUNNER_TEMP/python.tar.xz" -C "$RUNNER_TEMP/pysrc" --strip-components=1
+          cd "$RUNNER_TEMP/pysrc"
+          ./configure --prefix="$RUNNER_TEMP/custom-python" --enable-optimizations --with-lto
+          make -j"$(nproc)"
+          make install
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/custom-python.tar.gz" custom-python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: custom-python
+          path: ${{ runner.temp }}/custom-python.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  t2:
+    needs: [t1, t2-build]
+    if: ${{ !cancelled() && needs.t2-build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        cell: [t2-cpython-tests, t2-pyperformance]
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the Python version
+        id: lock
+        run: echo "python=$(python3 -c 'import json; print(json.load(open("toolchains.lock.json"))["python"]["version"])')" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: custom-python
+          path: ${{ runner.temp }}
+      - name: Unpack the custom CPython
+        run: tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/custom-python.tar.gz"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.lock.outputs.python }}
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_PY_CUSTOM: ${{ runner.temp }}/custom-python
+        with:
+          cell: cells/T/${{ matrix.cell }}
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+
+  tools:
+    needs: [t2]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        cell: [t3-installers-cold, t3-installers-warm, t4-go-cold, t4-go-warm, t5-linker]
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/T/${{ matrix.cell }}
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}

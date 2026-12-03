@@ -81,7 +81,7 @@ class RenderNoDataTest(unittest.TestCase):
     def test_all_pages_exist(self):
         self.assertEqual(
             sorted(self.pages),
-            ["docker.md", "index.md", "limits.md", "method.md", "real-world.md", "runners.md", "services.md"],
+            ["docker.md", "index.md", "limits.md", "method.md", "real-world.md", "runners.md", "services.md", "toolchains.md"],
         )
 
 
@@ -108,6 +108,37 @@ class RenderWithDataTest(unittest.TestCase):
             self.assertIn("2026-12-10", row)
             other = [l for l in pages["index.md"].split("\n") if "`h-files`" in l and "| nosync |" in l]
             self.assertIn("Not measured", other[0])
+
+
+class ToolchainOutcomeTest(unittest.TestCase):
+    class FakeResults:
+        def __init__(self, entries):
+            self.entries = entries
+
+        def entry(self, cell, variant):
+            return self.entries.get((cell, variant))
+
+    def cells(self):
+        return [{"id": "t2-x", "page": "toolchains"}]
+
+    def entry(self, saved, low, off=100.0):
+        return {"saved_s": {"median": saved, "ci": [low, saved + 1]}, "off": {"p50": off}}
+
+    def test_no_data(self):
+        lines = render.toolchain_outcome(self.cells(), self.FakeResults({}))
+        self.assertIn("No decision", lines[0])
+
+    def test_rule_met(self):
+        res = self.FakeResults({("t2-x", "custom"): self.entry(15.0, 5.0)})
+        text = "\n".join(render.toolchain_outcome(self.cells(), res))
+        self.assertIn("the rule is met", text)
+
+    def test_rule_not_met_for_small_gain_or_interval_with_zero(self):
+        for saved, low in ((5.0, 2.0), (15.0, -1.0)):
+            res = self.FakeResults({("t2-x", "custom"): self.entry(saved, low)})
+            text = "\n".join(render.toolchain_outcome(self.cells(), res))
+            self.assertIn("the rule is not met", text)
+            self.assertIn("Option c: the rule is not met", text)
 
 
 if __name__ == "__main__":

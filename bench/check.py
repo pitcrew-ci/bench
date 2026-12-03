@@ -87,7 +87,7 @@ def check_cells(root=ROOT):
             continue
         path = folders.get(cid)
         if path is None:
-            if c.get("state") == "planned" or c.get("alias"):
+            if c.get("state") == "planned" or c.get("alias") or c.get("workflow_only"):
                 continue
             errors.append("cell %s has no folder with cell.json" % cid)
             continue

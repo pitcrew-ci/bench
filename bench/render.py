@@ -20,6 +20,7 @@ PAGES = {
     "services": ("services: containers", "Results of the services: container cells."),
     "docker": ("Docker setups", "Results of the docker compose and Testcontainers cells."),
     "real-world": ("Real upstream projects", "Results of the cells that run the test suites of upstream projects."),
+    "toolchains": ("Toolchains", "Experiment on tuned and custom toolchains, with the decision rule and the outcome."),
     "limits": ("Limits", "Cases where pit gives no gain, a smaller gain, or breaks a job."),
     "runners": ("Runners", "Facts about the runners that the bench used."),
     "method": ("Method", "How the bench measures and how it computes the results."),
@@ -233,6 +234,71 @@ def render_suite_page(name, cells, results):
     return "\n".join(out)
 
 
+TOOLCHAIN_RULE = """\
+The experiment decides between three options.
+
+- **a**: tune the official toolchains.
+- **b**: serve a verified mirror of the official toolchain files.
+- **c**: build and offer own optimized toolchains.
+
+The decision rule: option c needs a custom build that gives more than
+10 % on a real workload. The 95 % interval of the saved time must
+exclude 0. No custom toolchain file from this experiment is published
+or offered for download.
+
+The step times of `t1-*` cells come from workflow steps in a fixed
+order. The step overhead of the runner is in each number.
+"""
+
+
+def toolchain_outcome(cells, results):
+    """Return the lines of the outcome section. Only measured numbers count."""
+    lines = []
+    met = []
+    seen = False
+    for c in cells:
+        if c["page"] != "toolchains" or not c["id"].startswith("t2-"):
+            continue
+        e = results.entry(c["id"], "custom")
+        if e is None or e.get("kind") == "check":
+            continue
+        seen = True
+        low = e["saved_s"]["ci"][0] if e["saved_s"].get("ci") else None
+        share = None
+        if e["off"]["p50"]:
+            share = e["saved_s"]["median"] / e["off"]["p50"]
+        ok = low is not None and low > 0 and share is not None and share > 0.10
+        lines.append("- `%s`: saved share of the median %s; interval of the saved time %s; the rule is %s." % (
+            c["id"], "-" if share is None else "%.1f %%" % (100 * share), _interval(e["saved_s"]), "met" if ok else "not met"))
+        if ok:
+            met.append(c["id"])
+    if not seen:
+        return ["The bench has no measured result for the custom CPython. %s. No decision." % NOT_MEASURED]
+    lines.append("")
+    if met:
+        lines.append("Option c: the rule is met by %s." % ", ".join("`%s`" % m for m in met))
+    else:
+        lines.append("Option c: the rule is not met. No custom build gives more than 10 % with an interval that excludes 0.")
+    return lines
+
+
+def render_toolchains(cells, results):
+    out = _front("toolchains")
+    out += [_status_line(results), "", TRANSFER, "", "## Decision rule", "", TOOLCHAIN_RULE, ""]
+    out += timed_header()
+    notes = []
+    for c in cells:
+        if c["page"] != "toolchains":
+            continue
+        out += timed_rows(c, results)
+        if c.get("note"):
+            notes.append("- `%s`: %s" % (c["id"], c["note"]))
+    if notes:
+        out += ["", "## Notes", ""] + notes
+    out += ["", "## Outcome", ""] + toolchain_outcome(cells, results) + [""]
+    return "\n".join(out)
+
+
 def render_limits(cells, results):
     out = _front("limits")
     out += [_status_line(results), "", TRANSFER, ""]
@@ -367,6 +433,7 @@ def render_all(cells_path, results_dir, out_dir):
         "services.md": render_suite_page("services", cells, results),
         "docker.md": render_suite_page("docker", cells, results),
         "real-world.md": render_suite_page("real-world", cells, results),
+        "toolchains.md": render_toolchains(cells, results),
         "limits.md": render_limits(cells, results),
         "runners.md": render_runners(results),
         "method.md": render_method(),

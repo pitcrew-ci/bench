@@ -1,0 +1,16 @@
+{
+ "id": "t2-pyperformance",
+ "suite": "T",
+ "kind": "timed",
+ "blocks": 2,
+ "warmup": true,
+ "timeout_s": 1200,
+ "variants": [
+  {
+   "id": "off"
+  },
+  {
+   "id": "custom"
+  }
+ ]
+}

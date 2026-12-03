@@ -58,6 +58,16 @@ def cmd_qualify(args):
     return 1 if code or bad or len(rows) < args.runs else 0
 
 
+def cmd_step_span(args):
+    from bench import runner, stepspan
+
+    stepspan.record(
+        args.out, args.campaign, args.window, args.job_index, args.suite, args.cell, args.variant,
+        args.start_ns, args.end_ns, args.status, runner.load_lock(),
+    )
+    return 0
+
+
 def cmd_aggregate(args):
     from bench import aggregate
 
@@ -119,6 +129,19 @@ def build_parser():
     p.add_argument("--summary", default=None)
     p.add_argument("--local", action="store_true")
     p.set_defaults(func=cmd_qualify)
+
+    p = sub.add_parser("step-span", help="Record the wall time of a workflow step.")
+    p.add_argument("--out", required=True)
+    p.add_argument("--campaign", required=True)
+    p.add_argument("--window", type=int, required=True)
+    p.add_argument("--job-index", type=int, required=True, dest="job_index")
+    p.add_argument("--suite", default="T")
+    p.add_argument("--cell", required=True)
+    p.add_argument("--variant", required=True)
+    p.add_argument("--start-ns", type=int, required=True, dest="start_ns")
+    p.add_argument("--end-ns", type=int, default=None, dest="end_ns")
+    p.add_argument("--status", default="ok", choices=["ok", "failed"])
+    p.set_defaults(func=cmd_step_span)
 
     p = sub.add_parser("aggregate", help="Aggregate the artifacts of a campaign.")
     p.add_argument("--in", required=True, dest="in_dir")
