@@ -214,9 +214,14 @@ def run_cell(
             status_code = 1
             exit_code = exit_code or 1
         finally:
+            # DEBUG (branch debug/pg-host): BENCH_DEBUG_DOWN_FIRST=1 runs
+            # down.sh before the umount.
+            down_first = os.environ.get("BENCH_DEBUG_DOWN_FIRST") == "1"
+            if down_first and os.path.exists(hooks["down"]):
+                _run_hook(hooks["down"], env, cwd=run_dir)
             for directory in reversed(mounts):
                 _sudo(["umount", directory], True)
-            if os.path.exists(hooks["down"]):
+            if not down_first and os.path.exists(hooks["down"]):
                 _run_hook(hooks["down"], env, cwd=run_dir)
 
         leak = variant["id"] == "off" and has_records(run_dir)

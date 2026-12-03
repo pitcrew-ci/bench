@@ -1,0 +1,46 @@
+name: debug-pg-host
+
+# A temporary workflow of the branch debug/pg-host. It prints evidence
+# for the diagnosis of the cell h-pg-host. It is not part of the bench.
+on:
+  push:
+    branches: [debug/pg-host]
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the pit version
+        id: lock
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("bench.lock.json"))["pit_version"])')
+          echo "pit_version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install pit
+        uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
+        with:
+          version: ${{ steps.lock.outputs.pit_version }}
+      - name: Part 1 and 2, runner facts and raw sync latency
+        if: always()
+        run: bash debug/pg-host.sh facts
+      - name: Part 3, direct runs without the harness
+        if: always()
+        run: bash debug/pg-host.sh direct
+      - name: Part 4, strace of the server
+        if: always()
+        run: bash debug/pg-host.sh strace
+      - name: Part 5, records with the released and the patched library
+        if: always()
+        run: bash debug/pg-host.sh records
+      - name: Part 6, harness as on main
+        if: always()
+        run: bash debug/pg-host.sh harness main
+      - name: Part 7, harness with down.sh before umount
+        if: always()
+        run: bash debug/pg-host.sh harness downfirst
