@@ -13,7 +13,8 @@ node_prep() {
   fi
   if wl_on typeorm-tsc || wl_on typeorm-lint || wl_on starts; then
     fetch_pin typeorm/typeorm 9ea8577f42311e970e7b7078a1eb636f13af0107 "$TYPEORM"
-    (cd "$TYPEORM" && "${q[@]}" npm ci --loglevel=error >/dev/null)
+    # --ignore-scripts: an old native dev dependency (better-sqlite3) does not build on Node 22.
+    (cd "$TYPEORM" && "${q[@]}" npm ci --ignore-scripts --loglevel=error >/dev/null)
   fi
 }
 

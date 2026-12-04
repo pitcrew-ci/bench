@@ -34,7 +34,7 @@ check
 note "verify nm_files=$(find "$NM" -type f | wc -l) nm_mb=$(du -sm "$NM" | cut -f1) npm_cache_mb=$(du -sm "$NPM_DIR" | cut -f1)"
 timed "$E" off save_ms cachectl save "$KEY-npm" "$NPM_DIR" | tee "$WORK/save-npm.log"
 timed "$E" nm save_ms cachectl save "$KEY-nm" "$NM" | tee "$WORK/save-nm.log"
-note "verify sizes npm=$(grep -o 'Cache Size: [^ ]* [A-Z]*' "$WORK/save-npm.log" | tr ' ' '_') nm=$(grep -o 'Cache Size: [^ ]* [A-Z]*' "$WORK/save-nm.log" | tr ' ' '_')"
+note "verify archive_bytes npm=$(grep -oE 'Sent [0-9]+ of [0-9]+ \(100' "$WORK/save-npm.log" | awk '{print $2}' | tail -1) nm=$(grep -oE 'Sent [0-9]+ of [0-9]+ \(100' "$WORK/save-nm.log" | awk '{print $2}' | tail -1)"
 
 shape() {
   # shape <variant>: the restore, the install if needed, and the check. Emits the parts.

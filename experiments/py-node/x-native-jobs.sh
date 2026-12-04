@@ -5,12 +5,12 @@
 # JOBS=max, npm_config_jobs=max), jobs-ccache (jobs + ccache with a folder that an
 # earlier build filled, as after a restore).
 # Workloads (X_WL): classic-level (node-gyp, leveldb and snappy, many C++ files),
-# better-sqlite3 (node-gyp, one large C file), lxml (pip, setuptools, from the sdist).
+# sqlite3 (prebuild-install, then node-gyp; the SQLite amalgamation is one large C file), lxml (pip, setuptools, from the sdist).
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 E=x-native-jobs
-X_WL="${X_WL:-classic-level better-sqlite3 lxml}"
+X_WL="${X_WL:-classic-level sqlite3 lxml}"
 unset MAKEFLAGS CMAKE_BUILD_PARALLEL_LEVEL JOBS npm_config_jobs CC CXX
 pn_facts
 N=$(nproc)
@@ -48,7 +48,7 @@ w_npm() {
     npm_config_build_from_source=true npm install --no-audit --no-fund --loglevel=error "$1" >/dev/null)
 }
 w_classic_level() { w_npm classic-level@3.0.0 && (cd "$WORK/np" && node -e "require('classic-level')"); }
-w_better_sqlite3() { w_npm better-sqlite3@13.2.0 && (cd "$WORK/np" && node -e "new (require('better-sqlite3'))(':memory:')"); }
+w_sqlite3() { w_npm sqlite3@6.0.1 && (cd "$WORK/np" && node -e "new (require('sqlite3').Database)(':memory:')"); }
 w_lxml() {
   rm -rf "$WORK/lx"
   python3 -m venv "$WORK/lx"

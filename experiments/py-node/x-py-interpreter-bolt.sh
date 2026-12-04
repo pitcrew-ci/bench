@@ -5,7 +5,7 @@
 # pbs and pbs-v3 (python-build-standalone 3.12 install_only, x86_64 and x86_64_v3; these
 # builds use PGO, LTO and, on x86_64 Linux, BOLT). The patch versions differ; see the notes.
 # Workloads (X_WL): black-tests (the black test suite, pure Python, pytest -n auto) and
-# mypy (mypy from source without mypyc, a type check of black, one process).
+# mypy (mypy from source without mypyc, a type check of the mypy package itself, one process).
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
@@ -42,7 +42,7 @@ for v in "${VARS[@]}"; do
   py="${PYS[$v]}"
   ve="$WORK/ve-$v"
   "$py" -m venv "$ve"
-  (cd "$SRC" && "$ve/bin/pip" install -q -e ".[d]" pytest==9.2.0 pytest-xdist==3.8.0)
+  (cd "$SRC" && "$ve/bin/pip" install -q -e ".[d]" pytest==8.4.2 pytest-xdist==3.8.0)
   "$ve/bin/pip" install -q --no-binary mypy mypy==2.4.1
   # Facts that show the build: version, configure options, shared libpython, BOLT sections.
   ver=$("$ve/bin/python" -c 'import sys;print(sys.version.split()[0])')
@@ -60,8 +60,9 @@ done
 
 w_black_tests() { (cd "$SRC" && "$1/bin/python" -m pytest tests --run-optional no_jupyter --numprocesses auto -p no:cacheprovider -q >"$WORK/black-$2.log" 2>&1); }
 w_mypy() {
-  # A type check of black with an empty cache; the exit code is the count of type errors, not a failure.
-  (cd "$SRC" && "$1/bin/python" -m mypy --cache-dir=/dev/null --ignore-missing-imports src/black src/blib2to3 >"$WORK/mypy-$2.log" 2>&1) || [ -s "$WORK/mypy-$2.log" ]
+  # A type check of the installed mypy package with an empty cache. A non-zero exit code
+  # means type errors, not a failure, when mypy printed its summary line.
+  (cd "$WORK" && "$1/bin/python" -m mypy --cache-dir=/dev/null --ignore-missing-imports -p mypy >"$WORK/mypy-$2.log" 2>&1) || grep -qE '^(Found|Success)' "$WORK/mypy-$2.log"
 }
 
 for r in $(seq 1 "$X_ROUNDS"); do

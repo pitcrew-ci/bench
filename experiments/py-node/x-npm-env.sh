@@ -44,7 +44,8 @@ for v in off quiet offline; do
   log=$( (cd "$WORK/helmet" && env $(venv "$v") npm ci --loglevel=http 2>&1) || true)
   # shellcheck disable=SC2046
   cfg=$(cd "$WORK/helmet" && env $(venv "$v") npm config get audit fund progress prefer-offline | tr '\n' ',')
-  note "verify $v audit_requests=$(grep -c 'audits' <<<"$log") http_lines=$(grep -c 'http fetch' <<<"$log") config=$cfg"
+  note "verify $v audit_requests=$(grep -cE 'advisories|audits' <<<"$log" || true) http_lines=$(grep -c 'http fetch' <<<"$log" || true) config=$cfg"
+  note "verify $v first_http=$(grep -m1 'http fetch' <<<"$log" | tr ' ' '_' || true)"
 done
 
 for r in $(seq 1 "$X_ROUNDS"); do

@@ -15,7 +15,9 @@ source "$(dirname "$0")/lib.sh"
 E=x-pytest-xdist-pgtpl
 X_WL="${X_WL:-sqlalchemy wagtail}"
 SA_TESTS="${X_SA_TESTS:-test/sql test/base test/engine}"
-WT_TESTS="${X_WT_TESTS:-wagtail/tests}"
+# test_hook in test_audit_log.py is a plain function that asks for a fixture that does not exist;
+# it errors in each variant, so it is deselected.
+WT_TESTS="${X_WT_TESTS:-wagtail/tests --deselect wagtail/tests/test_audit_log.py::test_hook}"
 PY="${X_PY:-python3}"
 pn_facts
 
@@ -34,7 +36,7 @@ curl -fsSL -o "$WORK/checksums.txt" "https://github.com/pitcrew-ci/pit/releases/
 mkdir -p "$WORK/pitbin"
 tar -C "$WORK/pitbin" -xzf "$WORK/pit.tgz" pit
 PIT="$WORK/pitbin/pit"
-note "facts pit=$("$PIT" --version 2>&1 | head -1 | tr ' ' '_')"
+note "facts pit=$("$PIT" version 2>&1 | head -1 | tr ' ' '_')"
 
 summary_of() {
   # The last pytest summary line and the xdist worker count line of a log.
@@ -74,7 +76,7 @@ wt_prep() {
   (cd "$WORK/wt" && "$WORK/wt-ve/bin/pip" install -q -e ".[testing]" "psycopg[binary]==3.3.9" pytest==9.2.0 pytest-xdist==3.8.0 pytest-django==4.14.0)
 }
 wt_reset() {
-  "$PIT" garage pg-template drop "$X_TPL" >/dev/null 2>&1 || true
+  "$PIT" garage pg-template drop --template "$X_TPL" >/dev/null 2>&1 || true
   psql_q "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname LIKE 'x3%' AND pid <> pg_backend_pid()" >/dev/null
   for d in $(psql_q "SELECT datname FROM pg_database WHERE datname LIKE 'x3%' OR datname LIKE 'test_x3%'"); do psql_q "DROP DATABASE \"$d\"" >/dev/null; done
 }
@@ -85,9 +87,9 @@ wt_run() {
     xdist) args+=(-n 4) ;;
     pgtpl)
       args=(-p no:cacheprovider -q -n 4 -p x3a_pgtpl)
-      DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/postgres" "$PIT" garage pg-template create "$X_TPL" \
-        --migrate "DATABASE_NAME=\$PGDATABASE $WORK/wt-ve/bin/python -m django migrate --noinput >/dev/null" >"$WORK/wt-tpl.log" 2>&1
-      DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/postgres" "$PIT" garage pg-template clone "$X_TPL" --count 4 >>"$WORK/wt-tpl.log" 2>&1
+      DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/postgres" "$PIT" garage pg-template create --template "$X_TPL" \
+        --migrate "DATABASE_NAME=\$PGDATABASE $WORK/wt-ve/bin/python -m django migrate --noinput >/dev/null" >"$WORK/wt-tpl.log" 2>&1 || { cat "$WORK/wt-tpl.log"; return 1; }
+      DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/postgres" "$PIT" garage pg-template clone --template "$X_TPL" --count 4 >>"$WORK/wt-tpl.log" 2>&1 || { cat "$WORK/wt-tpl.log"; return 1; }
       ;;
   esac
   # shellcheck disable=SC2086
@@ -112,6 +114,7 @@ for r in $(seq 1 "$X_ROUNDS"); do
       wt_reset
       timed "$E" "$v" wagtail_ms wt_run "$v" || tail -5 "$WORK/wt-$v.log"
       if [ "$r" -eq 1 ]; then
+        note "verify wagtail $v head=$(head -3 "$WORK/wt-$v.log" | tr '\n' '|' | tr ' ' '_' | cut -c1-200)"
         note "verify wagtail $v result=$(summary_of "$WORK/wt-$v.log") dbs=$(psql_q "SELECT string_agg(datname, ',') FROM pg_database WHERE datname LIKE '%x3%'")"
         if [ "$v" = pgtpl ]; then note "verify pgtpl_log $(tr '\n' ' ' <"$WORK/wt-tpl.log" | tr -s ' ' | tr ' ' '_' | cut -c1-400)"; fi
       fi

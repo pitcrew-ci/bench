@@ -17,7 +17,8 @@ unset COVERAGE_CORE PYTHONPATH
 pn_facts
 SRC="$WORK/black"
 fetch_pin psf/black 258e7dbf348bc23cb70b8cdf693481c04634ebcc "$SRC"
-PKGS=(coverage==7.18.0 pytest==9.2.0 pytest-xdist==3.8.0 pytest-cov==7.1.0)
+# pytest 8: pytest-cov 7.1 reads config.inicfg, which pytest 9 deprecates, and black makes warnings errors.
+PKGS=(coverage==7.18.0 pytest==8.4.2 pytest-xdist==3.8.0 pytest-cov==7.1.0)
 
 # Line coverage only: the coverage settings of the project without branch = true.
 printf '[run]\nrelative_files = True\nbranch = False\n[report]\nomit =\n    src/blib2to3/*\n    tests/data/*\n    */site-packages/*\n    .tox/*\n' >"$WORK/line.rc"
@@ -55,7 +56,7 @@ verify() {
   rm -f "$WORK/dbg-$v.txt"
   if [ "$v" != nocov ]; then
     COVERAGE_DEBUG=sys COVERAGE_DEBUG_FILE="$WORK/dbg-$v.txt" run_v "$ve" "$v" || true
-    core=$(grep -hoE '^ *core: *[A-Za-z]+' "$WORK/dbg-$v.txt" | awk '{print $2}' | sort | uniq -c | tr -s ' ' | tr ' ' '_' | paste -sd, -)
+    core=$(grep -hoE '^ *core: *[A-Za-z]+' "$WORK/dbg-$v.txt" | awk '{print $2}' | sort | uniq -c | tr -s ' ' | tr ' ' '_' | paste -sd, - || true)
     run_v "$ve" "$v" || true
     tot=$(cd "$SRC" && "$ve/bin/python" -m coverage json -q -o - 2>/dev/null | jq -r '.totals | "lines=\(.covered_lines)/\(.num_statements)_branches=\(.covered_branches)/\(.num_branches)"' || echo none)
   fi
