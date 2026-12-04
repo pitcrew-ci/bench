@@ -270,7 +270,7 @@ jobs:
       X_OUT: ${{ github.workspace }}/kc-results.txt
     services:
       db:
-        image: ${{ matrix.image }}
+        image: ${{ matrix.image }}  # pins: experiments/keep-checks/plan.py
         command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
@@ -314,7 +314,7 @@ jobs:
       X_OUT: ${{ github.workspace }}/kc-results.txt
     services:
       db:
-        image: ${{ matrix.image }}
+        image: ${{ matrix.image }}  # pins: experiments/keep-checks/plan.py
         credentials:
           username: ${{ matrix.user && github.actor || '' }}
           password: ${{ matrix.user && secrets.GITHUB_TOKEN || '' }}
