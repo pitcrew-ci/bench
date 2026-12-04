@@ -45,7 +45,7 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `n-apt` | N | apt-get install under sudo | [limits](/benchmarks/limits/) | nosync: No gain | Not measured |
 | `n-docker-build` | N | docker build with 30 small RUN layers | [limits](/benchmarks/limits/) | nosync: No gain | Not measured |
 | `n-in-memory` | N | Workloads that are in memory already | [limits](/benchmarks/limits/) | pit: No gain | Not measured |
-| `n-static` | N | Static Go program that calls fsync 2,000 times | [limits](/benchmarks/limits/) | nosync: No gain; tmpfs: gain | Not measured; Not measured |
+| `n-static` | N | Static Go program that calls fsync many times | [limits](/benchmarks/limits/) | nosync: No gain; tmpfs: gain | Not measured; Not measured |
 | `n-sudo` | N | The h-sqlite workload under sudo | [limits](/benchmarks/limits/) | nosync: No gain | Not measured |
 | `n-container-job` | N | Container job with no sudo | [limits](/benchmarks/limits/) | check: Works as designed | Not measured |
 | `n-musl` | N | glibc and musl library mix | [limits](/benchmarks/limits/) | glibc-lib-in-musl-program: Breaks; musl-lib-in-glibc-program: No gain; container-job-alpine: Works as designed | Not measured; Not measured; Not measured |

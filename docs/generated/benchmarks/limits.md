@@ -19,8 +19,8 @@ Result words: No gain, Smaller gain, Breaks, Not supported, Not measured.
 | apt-get install under sudo (`n-apt`) | nosync | No gain | Not measured | - | The result differs in a container job that runs as root. |
 | docker build with 30 small RUN layers (`n-docker-build`) | nosync | No gain | Not measured | - | nosync cannot reach the Docker daemon. |
 | Workloads that are in memory already (`n-in-memory`) | pit | No gain | Not measured | - | Nothing is left to remove. |
-| Static Go program that calls fsync 2,000 times (`n-static`) | nosync | No gain | Not measured | - | Use tmpfs for static programs. |
-| Static Go program that calls fsync 2,000 times (`n-static`) | tmpfs | gain | Not measured | - | Use tmpfs for static programs. |
+| Static Go program that calls fsync many times (`n-static`) | nosync | No gain | Not measured | - | Use tmpfs for static programs. |
+| Static Go program that calls fsync many times (`n-static`) | tmpfs | gain | Not measured | - | Use tmpfs for static programs. |
 | The h-sqlite workload under sudo (`n-sudo`) | nosync | No gain | Not measured | - | sudo removes LD_PRELOAD. |
 | Container job with no sudo (`n-container-job`) | check | Works as designed | Not measured | - | Run as root in the container, or accept nosync only. |
 | glibc and musl library mix (`n-musl`) | glibc-lib-in-musl-program | Breaks | Not measured | - | Set nosync: off for jobs that start musl programs on a glibc runner. |
