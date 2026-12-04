@@ -34,7 +34,7 @@ healthy_event_ms() {
   local c since ns
   c=$(container)
   since=$(($(cat "$W/epoch_first") / 1000 - 900))
-  docker events --since "$since" --until "$(date +%s)" --filter "container=$c" \
+  docker events --since "$since" --until "$(($(date +%s) + 1))" --filter "container=$c" \
     --format '{{.TimeNano}} {{.Action}}' >"$W/events.txt"
   ns=$(awk '$2 == "health_status:" && $3 == "healthy" {print $1; exit}' "$W/events.txt")
   [ -n "$ns" ] && echo "${ns:0:13}"
@@ -96,11 +96,6 @@ case "$1" in
     ;;
   work)
     c=$(container)
-    h=$(healthy_event_ms || true)
-    if [ -n "$h" ]; then emit epoch_healthy "$h"; else note "fail $E $X_VARIANT no healthy event"; fi
-    st=$(docker inspect -f '{{.State.StartedAt}}' "$c")
-    emit epoch_cstart "$(date -d "$st" +%s%3N)"
-    note "container $(docker inspect -f '{{.Config.Image}} {{json .Config.Cmd}} {{json .HostConfig.Tmpfs}}' "$c")"
     t0=$(now_ms)
     "$W/venv/bin/python" "$D/ready.py" "$X_DB" "$X_PORT" 180
     t1=$(now_ms)
@@ -116,6 +111,13 @@ case "$1" in
     fi
     emit work_ms $((t2 - t1))
     emit epoch_end "$t2"
+    # After the clock: docker events --until takes whole seconds. The query asks until the
+    # next second, so that an event of the current second is in the output, and waits for it.
+    h=$(healthy_event_ms || true)
+    if [ -n "$h" ]; then emit epoch_healthy "$h"; else note "fail $E $X_VARIANT no healthy event"; fi
+    st=$(docker inspect -f '{{.State.StartedAt}}' "$c")
+    emit epoch_cstart "$(date -d "$st" +%s%3N)"
+    note "container $(docker inspect -f '{{.Config.Image}} {{json .Config.Cmd}} {{json .HostConfig.Tmpfs}}' "$c")"
     ;;
   *)
     echo "usage: x8.sh first|install|start|work" >&2
