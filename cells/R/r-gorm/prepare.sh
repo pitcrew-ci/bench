@@ -4,6 +4,8 @@ set -euo pipefail
 source "$BENCH_CELL_DIR/../common/lib.sh"
 fetch_src
 cd "$BENCH_WORK/src/tests"
+# The tests module lacks some go.sum lines. The tidy step adds them in the work folder.
+go mod tidy
 go mod download
 # The compose stack starts in up.sh. Pull the images here.
 root=$(cd "$BENCH_CELL_DIR/../../.." && pwd)
