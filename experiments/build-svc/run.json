@@ -1,1 +1,1 @@
-{"experiments": ["x-buildkit-cache-backend", "x-copy-link", "x-buildx-load"], "rounds": "1", "jobs": "1"}
+{"experiments": "all", "rounds": "5", "jobs": "3"}

@@ -34,11 +34,14 @@ build() {
   fi
   timed "$log" docker buildx build --progress=plain --builder x3c "${PY_ARGS[@]}" -f "$f" \
     --build-arg "BASE_PATCH=$v-$sc-$r" --target runtime --provenance=false --push -t "localhost:5000/cl:$v" "$ctx"
-  [ "${4:-}" = measure ] || return 0
-  emit "$E-$sc" "$v" build_ms "$T_MS"
-  emit "$E-$sc" "$v" push_ms "$(plain_ms "$log" '^exporting to image|^pushing')"
+  if [ "${4:-}" = measure ]; then
+    emit "$E-$sc" "$v" build_ms "$T_MS"
+    emit "$E-$sc" "$v" push_ms "$(plain_ms "$log" '^exporting to image|^pushing')"
+  fi
+  # Only the rebase builds compare the venv layer with the previous rebase build of the variant.
+  [ "$sc" = rebase ] || return 0
   big=$(docker buildx imagetools inspect --raw "localhost:5000/cl:$v" | jq -r '.layers | max_by(.size) | .digest')
-  if [ "$sc" = rebase ] && [ -n "${last_layer[$v]:-}" ]; then
+  if [ "${4:-}" = measure ] && [ -n "${last_layer[$v]:-}" ]; then
     if [ "$big" = "${last_layer[$v]}" ]; then emit "$E-$sc" "$v" venv_layer_same 1; else emit "$E-$sc" "$v" venv_layer_same 0; fi
   fi
   last_layer[$v]="$big"
