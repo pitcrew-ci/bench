@@ -1,0 +1,90 @@
+name: census
+
+# One small job on each runner label every day. Each job records the telemetry
+# snapshot of pit and the raw fsync rate. The jobs give the data of the runner
+# index on days without a campaign. The raw files stay 30 days.
+# census-collect.yml gathers them.
+
+on:
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+  # TEMPORARY: the smoke run of the pull request. Remove in the last commit.
+  push:
+    branches: [feat/runner-census]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: census
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          counts = [("ubuntu-24.04", 20), ("ubuntu-24.04-arm", 10), ("macos-15", 3), ("macos-26", 2), ("macos-15-intel", 2)]
+          rows = []
+          for label, count in counts:
+              for _ in range(count):
+                  rows.append({"label": label, "index": len(rows) + 1})
+          print("matrix=" + json.dumps({"include": rows}))
+          PY
+
+  census:
+    needs: [plan]
+    name: census ${{ matrix.label }} ${{ matrix.index }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the pit version
+        id: lock
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("bench.lock.json"))["pit_version"])')
+          echo "pit_version=$version" >> "$GITHUB_OUTPUT"
+      # The action SHA is literal here. "bench check pins" compares it with bench.lock.json.
+      - name: Install pit
+        uses: pitcrew-ci/action@57965f4f8affcd5d7f075b11db378e9822235f35 # v0.3.1
+        with:
+          version: ${{ steps.lock.outputs.pit_version }}
+      # The probe of pit telemetry is not tested on macOS. A failure there leaves no snapshot
+      # and the job counts as skipped in the index.
+      - name: Telemetry snapshot
+        continue-on-error: ${{ runner.os == 'macOS' }}
+        run: |
+          rm -rf "$RUNNER_TEMP/pitcrew"
+          pit telemetry
+      - name: Census record and fsync rate
+        env:
+          LABEL: ${{ matrix.label }}
+          INDEX: ${{ matrix.index }}
+          PIT_VERSION: ${{ steps.lock.outputs.pit_version }}
+        run: |
+          out="$RUNNER_TEMP/census"
+          python3 -m bench census --out "$out" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --job-index "$INDEX" --label "$LABEL" --pit-version "$PIT_VERSION"
+          if [ -f "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" ]; then
+            cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$out/pit.otlp.jsonl"
+          fi
+      - name: Upload the census files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: census-${{ github.run_id }}-${{ matrix.index }}
+          path: ${{ runner.temp }}/census/*.json*
+          retention-days: 30
+          if-no-files-found: error
