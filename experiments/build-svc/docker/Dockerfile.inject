@@ -1,0 +1,9 @@
+# Fill the cache mounts of Dockerfile.go-mounts from the build context "seed".
+ARG BUSYBOX
+FROM ${BUSYBOX}
+ARG NONCE
+RUN --mount=type=cache,id=gomod,target=/go/pkg/mod \
+    --mount=type=cache,id=gobuild,target=/root/.cache/go-build \
+    --mount=type=bind,from=seed,target=/seed \
+    echo "x3c inject ${NONCE}" && cp -a /seed/gomod/. /go/pkg/mod/ && cp -a /seed/gobuild/. /root/.cache/go-build/ \
+    && echo "x3c mount gomod=$(du -sm /go/pkg/mod | cut -f1)MB gobuild=$(du -sm /root/.cache/go-build | cut -f1)MB"
