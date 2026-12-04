@@ -1,0 +1,1 @@
+{"projects": ["helmet", "boiler", "nest"], "labels": ["ubuntu-24.04", "ubuntu-24.04-arm"], "rounds": 1, "jobs": [1], "budget_s": 1500}
