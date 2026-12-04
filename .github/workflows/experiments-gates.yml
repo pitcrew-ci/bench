@@ -10,11 +10,6 @@ name: experiments-gates
 # runs at most 6 Linux jobs at the same time: 4 bench jobs and 2 K1 jobs.
 
 on:
-  push:
-    branches: [exp/x2-gates]
-    paths:
-      - .github/workflows/experiments-gates.yml
-      - experiments/docker/gates-plan.json
   workflow_dispatch:
     inputs:
       checks:
@@ -47,26 +42,14 @@ jobs:
       rounds: ${{ steps.p.outputs.rounds }}
       reps: ${{ steps.p.outputs.reps }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: experiments/docker
       - id: p
         env:
           WANT: ${{ inputs.checks }}
           ROUNDS: ${{ inputs.rounds }}
           JOBS: ${{ inputs.jobs }}
           REPS: ${{ inputs.k1_reps }}
-          EVENT: ${{ github.event_name }}
         run: |
           all='["k1","k2-a","k2-b","k3","k5-postgres","k5-mysql","k5-mariadb","k5-mongodb","k5-elasticsearch","k5-opensearch","k8-pg","k8-small","k9"]'
-          if [ "$EVENT" = push ]; then
-            f=experiments/docker/gates-plan.json
-            WANT=$(jq -c .checks "$f" | sed 's/^"all"$/all/')
-            ROUNDS=$(jq -r .rounds "$f")
-            JOBS=$(jq -r .jobs "$f")
-            REPS=$(jq -r .k1_reps "$f")
-          fi
           if [ "$WANT" = all ]; then want="$all"; else want="$WANT"; fi
           JOBS=${JOBS:-3} REPS=${REPS:-5}
           # Bench jobs: JOBS jobs per check and label; K8 runs on arm64 only.
