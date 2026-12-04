@@ -1,1 +1,1 @@
-{"experiments": ["x-py-interpreter-bolt"], "rounds": "1", "jobs": [1]}
+{"experiments": "all", "rounds": "5", "jobs": [1,2,3]}
