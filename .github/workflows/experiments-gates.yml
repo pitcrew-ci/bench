@@ -1,0 +1,479 @@
+name: experiments-gates
+
+# X2: bench checks that gate the health start-interval and the seccomp
+# no-sync features of pit (checks K1, K2, K3, K5, K8 and K9 of the design).
+# The bench jobs run the variants interleaved in one job and print one line
+# per measurement: exp <id> <variant> <metric>=<value>.
+# K1 needs one job per sample, because the runner starts the services: only
+# one time in each job. k1-collect.py reads the job logs after the run.
+# The bench campaign uses other runners at the same time, so this workflow
+# runs at most 6 Linux jobs at the same time: 4 bench jobs and 2 K1 jobs.
+
+on:
+  push:
+    branches: [exp/x2-gates]
+    paths:
+      - .github/workflows/experiments-gates.yml
+      - experiments/docker/gates-plan.json
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: JSON list of check ids (k1, k1-<preset>, k2-a, k2-b, k3, k5-<preset>, k8-pg, k8-small, k9), or "all"
+        type: string
+        default: all
+      rounds:
+        description: Rounds per bench job (each round runs every variant once)
+        type: string
+        default: '5'
+      jobs:
+        description: Bench jobs per check and label
+        type: string
+        default: '3'
+      k1_reps:
+        description: K1 jobs per preset, variant and label
+        type: string
+        default: '5'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      checks: ${{ steps.p.outputs.checks }}
+      bench: ${{ steps.p.outputs.bench }}
+      rounds: ${{ steps.p.outputs.rounds }}
+      reps: ${{ steps.p.outputs.reps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - id: p
+        env:
+          WANT: ${{ inputs.checks }}
+          ROUNDS: ${{ inputs.rounds }}
+          JOBS: ${{ inputs.jobs }}
+          REPS: ${{ inputs.k1_reps }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          all='["k1","k2-a","k2-b","k3","k5-postgres","k5-mysql","k5-mariadb","k5-mongodb","k5-elasticsearch","k5-opensearch","k8-pg","k8-small","k9"]'
+          if [ "$EVENT" = push ]; then
+            f=experiments/docker/gates-plan.json
+            WANT=$(jq -c .checks "$f" | sed 's/^"all"$/all/')
+            ROUNDS=$(jq -r .rounds "$f")
+            JOBS=$(jq -r .jobs "$f")
+            REPS=$(jq -r .k1_reps "$f")
+          fi
+          if [ "$WANT" = all ]; then want="$all"; else want="$WANT"; fi
+          JOBS=${JOBS:-3} REPS=${REPS:-5}
+          # Bench jobs: JOBS jobs per check and label; K8 runs on arm64 only.
+          # The order mixes the labels and the checks.
+          bench=$(jq -c '
+            [range(1; $n + 1) as $j | .[] | select(startswith("k1") | not) as $c
+             | (if startswith("k8") then ["ubuntu-24.04-arm"] else ["ubuntu-24.04", "ubuntu-24.04-arm"] end)[]
+             | {check: $c, label: ., job: $j}]' --argjson n "$JOBS" <<<"$want")
+          {
+            echo "checks=$want"
+            echo "bench=$bench"
+            echo "rounds=${ROUNDS:-5}"
+            echo "reps=$(jq -c -n --argjson n "$REPS" '[range(1; $n + 1)]')"
+          } >>"$GITHUB_OUTPUT"
+          echo "checks: $want"
+          echo "bench jobs: $(jq length <<<"$bench")"
+
+  bench:
+    name: ${{ matrix.check }} ${{ matrix.label }} ${{ matrix.job }}
+    needs: plan
+    if: needs.plan.outputs.bench != '[]'
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.bench) }}
+    env:
+      X_ROUNDS: ${{ needs.plan.outputs.rounds }}
+      X_OUT: ${{ github.workspace }}/x2-results.txt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: startsWith(matrix.check, 'k5') || startsWith(matrix.check, 'k8') || matrix.check == 'k9'
+        with:
+          go-version: '1.25'
+          cache: false
+      - name: runner facts
+        run: |
+          source experiments/docker/lib.sh
+          docker_setup
+          runner_facts
+          note "facts vm_max_map_count=$(sysctl -n vm.max_map_count)"
+          note "facts compose=$(docker compose version --short 2>/dev/null || echo none)"
+          note "job check=${{ matrix.check }} label=${{ matrix.label }} job=${{ matrix.job }} run=${{ github.run_id }} attempt=${{ github.run_attempt }}"
+      - name: seccomp profile and probe
+        if: startsWith(matrix.check, 'k5') || startsWith(matrix.check, 'k8') || matrix.check == 'k9'
+        run: |
+          docker pull -q alpine:3.22 >/dev/null
+          experiments/docker/x-seccomp-setup.sh
+      - name: python3-seccomp
+        if: matrix.check == 'k9'
+        run: sudo apt-get install -y -qq python3-seccomp >/dev/null
+      - name: experiment
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          d=experiments/docker
+          case "$CHECK" in
+            k2-a) K2_FAIL=1 "$d/k2-ready-presets.sh" postgres redis valkey mysql mariadb mongodb ;;
+            k2-b) "$d/k2-ready-presets.sh" elasticsearch opensearch ;;
+            k3) "$d/k3-pg-race.sh" ;;
+            k5-mongodb) K5_COMPOSE=1 "$d/k5-seccomp-presets.sh" mongodb redis valkey ;;
+            k5-*) "$d/k5-seccomp-presets.sh" "${CHECK#k5-}" ;;
+            k8-pg) "$d/x-seccomp-pg.sh" ;;
+            k8-small) X_SKIP_HOST=1 "$d/x-seccomp-small.sh" ;;
+            k9) "$d/k9-limits.sh" ;;
+            *) echo "unknown check $CHECK" >&2; exit 1 ;;
+          esac
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/docker/summary.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x2-${{ matrix.check }}-${{ matrix.label }}-${{ matrix.job }}
+          path: x2-results.txt
+          if-no-files-found: ignore
+
+  k1-postgres:
+    name: k1-postgres ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: plan
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-postgres'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--tmpfs /var/lib/postgresql:rw,size=1g --health-cmd \"pg_isready -U postgres\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres"
+          - variant: new
+            opts: "--tmpfs /var/lib/postgresql:rw,size=1g --health-cmd \"pg_isready -U postgres -h 127.0.0.1\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=postgres"
+          - variant: int10s
+            opts: "--tmpfs /var/lib/postgresql:rw,size=1g --health-cmd \"pg_isready -U postgres\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=postgres"
+    services:
+      postgres:
+        image: postgres
+        command: "-c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c checkpoint_timeout=30min"
+        env:
+          POSTGRES_INITDB_ARGS: "--no-sync"
+          POSTGRES_PASSWORD: "postgres"
+        ports: ["5432:5432"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.postgres.id }}
+          PRESET: postgres
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh
+
+  k1-redis:
+    name: k1-redis ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: [plan, k1-postgres]
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-redis'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--health-cmd \"redis-cli ping\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=redis"
+          - variant: new
+            opts: "--health-cmd \"redis-cli ping\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=redis"
+          - variant: int10s
+            opts: "--health-cmd \"redis-cli ping\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=redis"
+    services:
+      redis:
+        image: redis
+        command: "--save \"\" --appendonly no"
+        ports: ["6379:6379"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.redis.id }}
+          PRESET: redis
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh
+
+  k1-valkey:
+    name: k1-valkey ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: [plan, k1-redis]
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-valkey'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--health-cmd \"valkey-cli ping\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=valkey"
+          - variant: new
+            opts: "--health-cmd \"valkey-cli ping\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=valkey"
+          - variant: int10s
+            opts: "--health-cmd \"valkey-cli ping\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=valkey"
+    services:
+      valkey:
+        image: valkey/valkey
+        command: "--save \"\" --appendonly no"
+        ports: ["6379:6379"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.valkey.id }}
+          PRESET: valkey
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh
+
+  k1-mysql:
+    name: k1-mysql ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: [plan, k1-valkey]
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-mysql'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"mysqladmin ping -h 127.0.0.1 --silent\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mysql"
+          - variant: new
+            opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"mysqladmin ping -h 127.0.0.1 --silent\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 120s --health-start-interval 500ms --label pit.garage=mysql"
+          - variant: int10s
+            opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"mysqladmin ping -h 127.0.0.1 --silent\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=mysql"
+    services:
+      mysql:
+        image: mysql
+        command: "--skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF"
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.mysql.id }}
+          PRESET: mysql
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh
+
+  k1-mariadb:
+    name: k1-mariadb ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: [plan, k1-mysql]
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-mariadb'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"healthcheck.sh --connect --innodb_initialized\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mariadb"
+          - variant: new
+            opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"healthcheck.sh --connect --innodb_initialized\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 120s --health-start-interval 500ms --label pit.garage=mariadb"
+          - variant: int10s
+            opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"healthcheck.sh --connect --innodb_initialized\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=mariadb"
+    services:
+      mariadb:
+        image: mariadb
+        command: "--skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF"
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ["3306:3306"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.mariadb.id }}
+          PRESET: mariadb
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh
+
+  k1-mongodb:
+    name: k1-mongodb ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: [plan, k1-mariadb]
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-mongodb'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--tmpfs /data/db:rw,size=1g --health-cmd \"mongosh --quiet --eval 'db.hello().ok'\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mongodb"
+          - variant: new
+            opts: "--tmpfs /data/db:rw,size=1g --health-cmd \"mongosh --quiet --eval 'db.hello().ok'\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 500ms --label pit.garage=mongodb"
+          - variant: int10s
+            opts: "--tmpfs /data/db:rw,size=1g --health-cmd \"mongosh --quiet --eval 'db.hello().ok'\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=mongodb"
+    services:
+      mongodb:
+        image: mongo
+        command: "--wiredTigerCacheSizeGB 0.5"
+        ports: ["27017:27017"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.mongodb.id }}
+          PRESET: mongodb
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh
+
+  k1-elasticsearch:
+    name: k1-elasticsearch ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: [plan, k1-mongodb]
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-elasticsearch'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=elasticsearch"
+          - variant: new
+            opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 180s --health-start-interval 1s --label pit.garage=elasticsearch"
+          - variant: int10s
+            opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=elasticsearch"
+    services:
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+        env:
+          ES_JAVA_OPTS: "-Xms512m -Xmx512m -XX:TieredStopAtLevel=1"
+          discovery.type: "single-node"
+          ingest.geoip.downloader.enabled: "false"
+          xpack.security.enabled: "false"
+        ports: ["9200:9200"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.elasticsearch.id }}
+          PRESET: elasticsearch
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh
+
+  k1-opensearch:
+    name: k1-opensearch ${{ matrix.variant }} ${{ matrix.label }} ${{ matrix.rep }}
+    needs: [plan, k1-elasticsearch]
+    if: always() && needs.plan.result == 'success' && (contains(fromJSON(needs.plan.outputs.checks), 'k1') || contains(fromJSON(needs.plan.outputs.checks), 'k1-opensearch'))
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: ${{ fromJSON(needs.plan.outputs.reps) }}
+        label: [ubuntu-24.04, ubuntu-24.04-arm]
+        variant: [present, new, int10s]
+        include:
+          - variant: present
+            opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=opensearch"
+          - variant: new
+            opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 180s --health-start-interval 1s --label pit.garage=opensearch"
+          - variant: int10s
+            opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=opensearch"
+    services:
+      opensearch:
+        image: opensearchproject/opensearch
+        env:
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          DISABLE_SECURITY_PLUGIN: "true"
+          OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m -XX:TieredStopAtLevel=1"
+          discovery.type: "single-node"
+        ports: ["9200:9200"]
+        options: ${{ matrix.opts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/docker
+      - name: probe
+        env:
+          CID: ${{ job.services.opensearch.id }}
+          PRESET: opensearch
+          VARIANT: ${{ matrix.variant }}
+          LABEL: ${{ matrix.label }}
+        run: experiments/docker/k1-probe.sh

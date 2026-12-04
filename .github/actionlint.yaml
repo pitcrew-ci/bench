@@ -10,3 +10,7 @@ paths:
     ignore:
       # Same reason as suite-services.yml.
       - 'unexpected key "command" for "services" section.*'
+  .github/workflows/experiments-gates.yml:
+    ignore:
+      # Same reason as suite-services.yml.
+      - 'unexpected key "command" for "services" section.*'
