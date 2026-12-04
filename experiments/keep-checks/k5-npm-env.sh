@@ -75,6 +75,7 @@ done
 (cd "$W/helmet" && ci off "$W/helmet" && run_env off npm audit >"$W/audit-off.txt" 2>&1; echo "$?" >"$W/audit-off.rc") || true
 (cd "$W/helmet" && run_env quiet npm audit >"$W/audit-quiet.txt" 2>&1; echo "$?" >"$W/audit-quiet.rc") || true
 note "verify audit_rc_off=$(cat "$W/audit-off.rc") audit_rc_quiet=$(cat "$W/audit-quiet.rc") audit_head_quiet=$(head -1 "$W/audit-quiet.txt" | tr ' ' '_')"
+note "verify audit_diff=$(diff "$W/audit-off.txt" "$W/audit-quiet.txt" | head -12 | tr '\n' '|' | tr ' ' '_')"
 if [ -s "$W/audit-quiet.txt" ] && diff -q "$W/audit-off.txt" "$W/audit-quiet.txt" >/dev/null && [ "$(cat "$W/audit-off.rc")" = "$(cat "$W/audit-quiet.rc")" ]; then
   emit "$E-audit" quiet audit_same_report 1
 else
