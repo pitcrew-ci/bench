@@ -9,6 +9,7 @@
 # Workload: the Python service image (Superset requirements, a venv of about 1 GB).
 # Metric: ms of the build with the push to a local registry.
 # Verification: in "rebase", the digest of the largest layer (the venv) stays the same for "link".
+# The builds use --provenance=false, so the registry holds one plain manifest per tag.
 set -euo pipefail
 # shellcheck source=experiments/build-svc/lib.sh
 source "$(dirname "$0")/lib.sh"
@@ -32,7 +33,7 @@ build() {
     registry_start
   fi
   timed "$log" docker buildx build --progress=plain --builder x3c "${PY_ARGS[@]}" -f "$f" \
-    --build-arg "BASE_PATCH=$v-$sc-$r" --target runtime --push -t "localhost:5000/cl:$v" "$ctx"
+    --build-arg "BASE_PATCH=$v-$sc-$r" --target runtime --provenance=false --push -t "localhost:5000/cl:$v" "$ctx"
   [ "${4:-}" = measure ] || return 0
   emit "$E-$sc" "$v" build_ms "$T_MS"
   emit "$E-$sc" "$v" push_ms "$(plain_ms "$log" '^exporting to image|^pushing')"

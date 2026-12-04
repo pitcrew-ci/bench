@@ -4,7 +4,8 @@
 #   docker:     the default builder (docker driver), build into the image store
 #   containerd: the containerd image store, the default builder
 # Workload: the Python service image (Superset requirements, about 1 GB).
-# Scenarios: cold (empty builder cache, base image removed) and warm (one app file changed).
+# Scenarios: cold (no image, no build cache, no base image, as on a fresh runner)
+#            warm (the second build on the same runner: one app file changed).
 # Metric: ms from the build command to a successful "docker run" of the image.
 set -euo pipefail
 # shellcheck source=experiments/build-svc/lib.sh
@@ -32,10 +33,10 @@ build_run() {
   else
     args=(--builder default)
   fi
-  # A fresh runner has no image in the store: remove the result of the last build.
-  docker image ls -q x3c-load | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
   setup=0
   if [ "$sc" = cold ]; then
+    # A fresh runner: no image, no build cache, no base image.
+    docker image ls -q x3c-load | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
     docker image ls -q python | sort -u | xargs -r docker rmi -f >/dev/null 2>&1 || true
     docker builder prune -af >/dev/null
     if [ "$v" = off ]; then
@@ -56,24 +57,33 @@ build_run() {
   emit "$E-$sc" "$v" total_ms "$total"
   emit "$E-$sc" "$v" total_setup_ms $((total + setup))
   emit "$E-$sc" "$v" build_ms "$T_MS"
-  emit "$E-$sc" "$v" export_ms "$(plain_ms "$log" '^(exporting to|sending tarball|importing to docker)')"
+  emit "$E-$sc" "$v" export_ms "$(plain_ms "$log" '^exporting to')"
   if [ "$r" = 1 ]; then
     note "$E-$sc $v log_markers=$(grep -oE 'exporting to (docker image format|image)|sending tarball|importing to docker|naming to' "$log" | sort -u | tr ' \n' '_,')"
     note "$E-$sc $v image_size_mb=$(( $(docker image inspect -f '{{.Size}}' "x3c-load:$v") / 1048576 ))"
   fi
 }
 
+rewarm() {
+  # A Docker restart can drop the build cache of the default builder. Fill the caches again
+  # (not measured), so that "warm" always means a warm cache.
+  if [ "${1:-}" = containerd ]; then
+    docker buildx build -q --builder default "${PY_ARGS[@]}" -t x3c-load:containerd "$ctx" >/dev/null
+    return
+  fi
+  docker buildx inspect --bootstrap x3c >/dev/null
+  docker buildx build -q --builder x3c --load "${PY_ARGS[@]}" -t x3c-load:off "$ctx" >/dev/null
+  docker buildx build -q --builder default "${PY_ARGS[@]}" -t x3c-load:docker "$ctx" >/dev/null
+}
+
 store overlay2
 builder_create x3c
 note "$E driver_off=$(docker buildx inspect x3c | awk '/^Driver:/ {print $2}') driver_default=$(docker buildx inspect default | awk '/^Driver:/ {print $2}')"
 note "$E buildkit_off=$(docker buildx inspect x3c | awk '/BuildKit version:/ {print $3}')"
-# Fill the caches once (not measured).
-docker buildx build -q --builder x3c --load "${PY_ARGS[@]}" -t x3c-load:off "$ctx" >/dev/null
-docker buildx build -q --builder default "${PY_ARGS[@]}" -t x3c-load:docker "$ctx" >/dev/null
 store containerd
 note "$E containerd_store=$(docker info -f '{{range .DriverStatus}}{{index . 0}}={{index . 1}};{{end}}' | tr ' ' '_')"
-docker buildx build -q --builder default "${PY_ARGS[@]}" -t x3c-load:containerd "$ctx" >/dev/null
 store overlay2
+rewarm
 
 for r in $(seq 1 "$X_ROUNDS"); do
   for sc in warm cold; do
@@ -81,6 +91,8 @@ for r in $(seq 1 "$X_ROUNDS"); do
     for v in "${order[@]}"; do build_run "$v" "$sc" "$r"; done
   done
   store containerd
+  rewarm containerd
   for sc in warm cold; do build_run containerd "$sc" "$r"; done
   store overlay2
+  rewarm
 done

@@ -30,11 +30,13 @@ case "$W" in
     ;;
 esac
 registry_start
-builder_create x3c
-note "$E role=$ROLE arch=$(uname -m) buildkit=$(docker buildx inspect x3c | awk '/BuildKit version:/ {print $3}')"
 if [ "$ROLE" = x64 ]; then
   docker run --privileged --rm "$IMG_BINFMT" --install arm64 >/dev/null
   note "$E binfmt_aarch64=$(head -1 /proc/sys/fs/binfmt_misc/qemu-aarch64 2>/dev/null || echo missing)"
+fi
+builder_create x3c
+note "$E role=$ROLE arch=$(uname -m) buildkit=$(docker buildx inspect x3c | awk '/BuildKit version:/ {print $3}')"
+if [ "$ROLE" = x64 ]; then
   note "$E platforms=$(docker buildx inspect x3c | awk -F': ' '/^Platforms:/ {print $2}' | tr -d ' ')"
 fi
 

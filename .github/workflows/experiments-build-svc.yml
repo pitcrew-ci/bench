@@ -55,6 +55,7 @@ jobs:
           python3 experiments/build-svc/plan.py "$WANT" "$ROUNDS" "$JOBS" | tee -a "$GITHUB_OUTPUT"
 
   main:
+    name: ${{ matrix.slug }} ${{ matrix.job }}
     needs: plan
     if: needs.plan.outputs.main != '{}'
     runs-on: ${{ matrix.os }}
@@ -68,6 +69,7 @@ jobs:
       X_JOB: ${{ matrix.job }}
       X_OUT: ${{ github.workspace }}/x3c-results.txt
       X_ARCHIVE_DIR: ${{ github.workspace }}/x3c-archive
+      B_LOGS: ${{ github.workspace }}/x3c-logs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,11 +130,14 @@ jobs:
         if: always()
         with:
           name: x3c-${{ matrix.slug }}-${{ matrix.job }}
-          path: x3c-results.txt
+          path: |
+            x3c-results.txt
+            x3c-logs/
           if-no-files-found: ignore
 
   # The registry variant pushes to ghcr.io/pitcrew-ci/bench-cache. Only this job can write packages.
   cache:
+    name: x-buildkit-cache-backend-${{ matrix.arg }} ${{ matrix.job }}
     needs: [plan, main]
     if: ${{ !cancelled() && needs.plan.outputs.cache != '{}' }}
     runs-on: ubuntu-24.04
@@ -148,6 +153,7 @@ jobs:
       X_ROUNDS: ${{ matrix.rounds }}
       X_JOB: ${{ matrix.job }}
       X_OUT: ${{ github.workspace }}/x3c-results.txt
+      B_LOGS: ${{ github.workspace }}/x3c-logs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,7 +193,9 @@ jobs:
         if: always()
         with:
           name: x3c-x-buildkit-cache-backend-${{ matrix.arg }}-${{ matrix.job }}
-          path: x3c-results.txt
+          path: |
+            x3c-results.txt
+            x3c-logs/
           if-no-files-found: ignore
 
   # Remove the actions cache entries of this branch: the cache is shared by the repository.

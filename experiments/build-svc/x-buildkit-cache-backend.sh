@@ -52,7 +52,7 @@ build() {
   read -r -a ca <<<"$(cache_args "$v")"
   builder_reset x3c
   if ! timed "$log" docker buildx build --progress=plain --builder x3c "${GO_ARGS[@]}" \
-      --target runtime --output type=cacheonly "${ca[@]}" "$ctx"; then
+      -f "$ctx/Dockerfile.go" --target runtime --output type=cacheonly "${ca[@]}" "$ctx"; then
     [ "${3:-}" = measure ] && emit "$E" "$v" failed 1
     return 0
   fi
