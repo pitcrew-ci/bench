@@ -1,1 +1,1 @@
-{"checks": "all", "jobs": "[1]", "rounds": "1", "k7_reps": "1", "k2real_reps": "1"}
+{"checks": "[\"k2\",\"k2real\",\"k7\"]", "jobs": "[1]", "rounds": "1", "k7_reps": "1", "k2real_reps": "1"}

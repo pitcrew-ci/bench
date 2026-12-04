@@ -35,7 +35,7 @@ def parse(path):
             text = m.group(3)
             if t_check is None and "##[group]Checking docker version" in text:
                 t_check = t
-            elif t_pull is None and "/usr/bin/docker pull " in text:
+            elif t_pull is None and "##[command]/usr/bin/docker " in text and " pull " in text:
                 t_pull = t
             elif t_create is None and "/usr/bin/docker create " in text and "--health-cmd" in text:
                 t_create = t

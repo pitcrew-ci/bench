@@ -53,7 +53,8 @@ jobs:
       checks: ${{ steps.p.outputs.checks }}
       main: ${{ steps.p.outputs.main }}
       k2real: ${{ steps.p.outputs.k2real }}
-      k7: ${{ steps.p.outputs.k7 }}
+      k7_off: ${{ steps.p.outputs.k7_off }}
+      k7_preinit: ${{ steps.p.outputs.k7_preinit }}
       has_main: ${{ steps.p.outputs.has_main }}
       has_k2real: ${{ steps.p.outputs.has_k2real }}
       has_k7: ${{ steps.p.outputs.has_k7 }}
@@ -178,16 +179,17 @@ jobs:
             KC_APPEND_PATH=1 experiments/keep-checks/k2-shim.sh "$RUNNER_TEMP/pit-shim" install
           fi
           echo "K2_SETUP_MS=$(($(now_ms) - t0))" >>"$GITHUB_ENV"
+          note "k2real apt_update_needed=$([ -f "$RUNNER_TEMP/pit-shim.apt" ] && echo 1 || echo 0)"
           echo "K2_T0=$(now_ms)" >>"$GITHUB_ENV"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.4
+          go-version: 1.27.2
           cache: false
       - name: time mark after setup-go
         run: echo "K2_T1=$(date +%s%3N)" >>"$GITHUB_ENV"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.23.5
+          node-version: 22.23.3
       - name: result
         env:
           REP: ${{ matrix.rep }}
@@ -261,9 +263,11 @@ jobs:
           path: kc-results.txt
           if-no-files-found: ignore
 
-  # K7: one job for each sample. The services entry is the official image or the
-  # image of k7-build. k7-collect reads "Initialize containers" from the job log.
-  k7:
+  # K7: one job for each sample. This group has the official image. The group k7-preinit
+  # has the image of k7-build and needs credentials, so it is a second job definition.
+  # The two groups run at the same time with one job each, so at most 2 jobs run.
+  # k7-collect reads "Initialize containers" from the job log.
+  k7-off:
     needs: [plan, k7-build]
     if: ${{ !cancelled() && needs.k7-build.result == 'success' && needs.plan.outputs.has_k7 == 'true' }}
     name: k7 ${{ matrix.db }} ${{ matrix.variant }} ${{ matrix.rep }}
@@ -274,8 +278,52 @@ jobs:
       packages: read
     strategy:
       fail-fast: false
-      max-parallel: 3
-      matrix: ${{ fromJSON(needs.plan.outputs.k7) }}
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.k7_off) }}
+    env:
+      X_OUT: ${{ github.workspace }}/kc-results.txt
+    services:
+      db:
+        image: ${{ matrix.image }}
+        command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+          MYSQL_DATABASE: appdb
+          MARIADB_DATABASE: appdb
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+          --health-start-period ${{ matrix.period }} --health-start-interval ${{ matrix.interval }}
+          --label pit.garage=${{ matrix.db }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/docker
+            experiments/keep-checks
+      - name: probe
+        env:
+          CID: ${{ job.services.db.id }}
+          DB: ${{ matrix.db }}
+          VARIANT: ${{ matrix.variant }}
+        run: experiments/keep-checks/k7-probe.sh
+
+  k7-preinit:
+    needs: [plan, k7-build]
+    if: ${{ !cancelled() && needs.k7-build.result == 'success' && needs.plan.outputs.has_k7 == 'true' }}
+    name: k7 ${{ matrix.db }} ${{ matrix.variant }} ${{ matrix.rep }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.k7_preinit) }}
     env:
       X_OUT: ${{ github.workspace }}/kc-results.txt
     services:
@@ -311,8 +359,8 @@ jobs:
         run: experiments/keep-checks/k7-probe.sh
 
   k7-collect:
-    needs: [plan, k7]
-    if: ${{ always() && needs.plan.outputs.has_k7 == 'true' && needs.k7.result != 'skipped' }}
+    needs: [plan, k7-off, k7-preinit]
+    if: ${{ always() && needs.plan.outputs.has_k7 == 'true' && needs.k7-off.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

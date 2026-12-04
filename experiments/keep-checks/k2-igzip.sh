@@ -5,8 +5,9 @@
 # actions/setup-node do: download an archive, then `tar xz`.
 # Variants (the three steps of the setup time are in the sum):
 #   off:     system gzip
-#   igzip:   igzip is in PATH; the shim setup is timed (shim_ms)
-#   install: no igzip; the setup installs the Ubuntu package isal, then makes
+#   igzip:   igzip is in PATH; the shim setup is timed (setup_ms)
+#   install: no igzip; the setup installs the Ubuntu package isal (with the
+#            apt lists of the image; an apt-get update only when it is needed), then makes
 #            the shim (setup_ms holds both). The package files are removed
 #            and the apt download cache is empty before each run.
 # Metrics: dl_ms (both downloads), extract_ms (both extracts), setup_ms,
@@ -40,7 +41,17 @@ extract() {
   tar xz --warning=no-unknown-keyword --overwrite -C "$OUT/go" -f "$IN/go.tgz"
   tar xz --warning=no-unknown-keyword --overwrite -C "$OUT/node" -f "$IN/node.tgz"
 }
-remove_isal() { sudo apt-get remove -y -qq isal >/dev/null 2>&1 || true; sudo apt-get clean; sudo apt-get autoremove -y -qq >/dev/null 2>&1 || true; }
+# The package lists of the runner image, as they are at the start of the job.
+# Each install run starts from them, as a new runner does.
+APT_SNAP="$KC_WORK/apt-lists.tar"
+sudo tar -C /var/lib/apt -cf "$APT_SNAP" lists
+remove_isal() {
+  sudo apt-get remove -y -qq isal >/dev/null 2>&1 || true
+  sudo apt-get autoremove -y -qq >/dev/null 2>&1 || true
+  sudo apt-get clean
+  sudo rm -rf /var/lib/apt/lists
+  sudo tar -C /var/lib/apt -xf "$APT_SNAP"
+}
 have_isal() { command -v igzip >/dev/null || sudo apt-get install -y -qq isal >/dev/null 2>&1 || { sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq isal >/dev/null; }; }
 
 setup() {
@@ -48,6 +59,7 @@ setup() {
   local v="$1" t0
   rm -rf "$SHIM" "$SHIM.apt"
   SETUP_MS=0
+  APT_UPDATE=0
   PFX=""
   [ "$v" = off ] && return 0
   if [ "$v" = install ]; then remove_isal; fi
@@ -56,7 +68,8 @@ setup() {
   "$KC_DIR/k2-shim.sh" "$SHIM" "$([ "$v" = install ] && echo install || echo on)" >"$KC_WORK/shim.out"
   SETUP_MS=$(($(now_ms) - t0))
   PFX="$SHIM:"
-  [ -f "$SHIM.apt" ] && note "k2 $v apt_update_needed=1"
+  APT_UPDATE=0
+  [ -f "$SHIM.apt" ] && APT_UPDATE=1
   return 0
 }
 
@@ -77,6 +90,7 @@ one() {
   ti=$(tiny)
   [ "$record" = 1 ] || return 0
   emit "$E" "$v" setup_ms "$SETUP_MS"
+  [ "$v" = install ] && emit "$E" "$v" apt_update_needed "$APT_UPDATE"
   emit "$E" "$v" dl_ms "$dl"
   emit "$E" "$v" extract_ms "$ex"
   emit "$E" "$v" total_ms $((SETUP_MS + dl + ex))

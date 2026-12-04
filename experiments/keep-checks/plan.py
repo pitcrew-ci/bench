@@ -2,7 +2,7 @@
 """Make the job matrices of experiments-keep-checks.yml.
 
 Usage: plan.py <checks: JSON list or "all"> <jobs: JSON list> <reps for k7> <reps for k2real>
-Prints GitHub output lines: main=<matrix>, k2real=<matrix>, k7=<matrix>, checks=<list>.
+Prints GitHub output lines: main, k2real, k7_off and k7_preinit (matrices), checks.
 Checks: k1 k2 k2real k5 k8 k7.
 """
 import json
@@ -62,11 +62,14 @@ def main(want, jobs, reps7, reps2):
                     k7.append({"db": db, "variant": v, "rep": str(r), "image": image, "user": user,
                                "health": DBS[db]["health"],
                                "period": DBS[db]["period"], "interval": DBS[db]["interval"]})
+    k7_off = [e for e in k7 if e["variant"] == "off"]
+    k7_pre = [e for e in k7 if e["variant"] == "preinit"]
     out = {
         "checks": json.dumps(checks),
         "main": json.dumps({"include": main_inc}, separators=(",", ":")),
         "k2real": json.dumps({"include": k2real}, separators=(",", ":")),
-        "k7": json.dumps({"include": k7}, separators=(",", ":")),
+        "k7_off": json.dumps({"include": k7_off}, separators=(",", ":")),
+        "k7_preinit": json.dumps({"include": k7_pre}, separators=(",", ":")),
         "has_main": str(bool(main_inc)).lower(),
         "has_k2real": str(bool(k2real)).lower(),
         "has_k7": str(bool(k7)).lower(),
