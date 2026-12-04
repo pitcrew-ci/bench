@@ -1,0 +1,187 @@
+name: experiments-services-start
+
+# X8: start of a database for a job. A services entry (default health options, tuned health
+# options, or the full pit garage preset) against a step that starts the database with
+# pitcrew-ci/action, prepull and the garage preset (and, as a fifth variant, with the
+# seccomp profile of pit undercut). One job is one measurement, because the runner starts a
+# services entry before the first step. Each job runs the same install step and the same
+# database test. The report job reads the job start times from the GitHub API and joins
+# them with the result files. At most max_parallel jobs run at the same time.
+
+on:
+  workflow_dispatch:
+    inputs:
+      labels:
+        description: JSON list of runner labels
+        type: string
+        default: '["ubuntu-24.04","ubuntu-24.04-arm"]'
+      dbs:
+        description: JSON list of databases (postgres, mysql)
+        type: string
+        default: '["postgres","mysql"]'
+      variants:
+        description: JSON list of variants
+        type: string
+        default: '["svc-default","svc-tuned","svc-garage","step-garage","step-seccomp"]'
+      rounds:
+        description: Rounds (one job for each variant, database and label in each round)
+        type: string
+        default: '10'
+      max_parallel:
+        description: Most jobs at the same time
+        type: string
+        default: '10'
+  push:
+    branches: [exp/x8-services]
+    paths:
+      - experiments/services-start/**
+      - .github/workflows/experiments-services-start.yml
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.p.outputs.include }}
+      par: ${{ steps.p.outputs.par }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          LABELS: ${{ inputs.labels || '["ubuntu-24.04","ubuntu-24.04-arm"]' }}
+          DBS: ${{ inputs.dbs || '["postgres","mysql"]' }}
+          VARIANTS: ${{ inputs.variants || '["svc-default","svc-tuned","svc-garage","step-garage","step-seccomp"]' }}
+          ROUNDS: ${{ inputs.rounds || '10' }}
+          PAR: ${{ inputs.max_parallel || '10' }}
+        run: |
+          # A push to the experiment branch runs the plan in push-plan.json.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            f=experiments/services-start/push-plan.json
+            LABELS=$(jq -c '.labels' "$f")
+            DBS=$(jq -c '.dbs' "$f")
+            VARIANTS=$(jq -c '.variants' "$f")
+            ROUNDS=$(jq -r '.rounds' "$f")
+            PAR=$(jq -r '.max_parallel' "$f")
+          fi
+          {
+            echo "include=$(python3 experiments/services-start/plan.py "$LABELS" "$DBS" "$VARIANTS" "$ROUNDS")"
+            echo "par=$((PAR))"
+          } >>"$GITHUB_OUTPUT"
+
+  m:
+    needs: plan
+    name: m ${{ matrix.label }} ${{ matrix.db }} ${{ matrix.variant }} ${{ matrix.round }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.par) }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
+    services:
+      db:
+        image: ${{ matrix.image }}  # pins: experiments/services-start/plan.py
+        command: ${{ matrix.command }}
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_INITDB_ARGS: ${{ matrix.initdb }}
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - "${{ matrix.port }}:${{ matrix.port }}"
+        options: ${{ matrix.options }}
+    env:
+      X_OUT: ${{ github.workspace }}/x8-results.txt
+      X_RUNNER_LABEL: ${{ matrix.label }}
+      X_DB: ${{ matrix.db }}
+      X_VARIANT: ${{ matrix.variant }}
+      X_ROUND: ${{ matrix.round }}
+      X_PORT: ${{ matrix.port }}
+      X_CASES: ${{ matrix.cases }}
+      X_REF: ${{ matrix.ref }}
+      X_TAG: ${{ matrix.tag }}
+    steps:
+      # The first step only records its start time. The script is not checked out yet.
+      - name: first step
+        run: |
+          mkdir -p "$RUNNER_TEMP/x8"
+          date +%s%3N >"$RUNNER_TEMP/x8/epoch_first0"
+      - name: pitcrew (prepull)
+        if: matrix.variant == 'step-garage'
+        uses: pitcrew-ci/action@6e3d3cda2d72ea4c2e57f1be6de6177ed13134ba # v0.4.1
+        with:
+          prepull: ${{ matrix.ref }}
+          strict: 'true'
+      - name: pitcrew (prepull, undercut, seccomp file)
+        if: matrix.variant == 'step-seccomp'
+        uses: pitcrew-ci/action@6e3d3cda2d72ea4c2e57f1be6de6177ed13134ba # v0.4.1
+        with:
+          prepull: ${{ matrix.ref }}
+          undercut: fast
+          seccomp: file
+          strict: 'true'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: note the first step
+        run: bash experiments/services-start/x8.sh first
+      - name: install
+        run: bash experiments/services-start/x8.sh install
+      - name: start the database
+        if: startsWith(matrix.variant, 'step-')
+        run: bash experiments/services-start/x8.sh start
+      - name: database test
+        env:
+          X_SVC_ID: ${{ job.services.db.id }}
+        run: bash experiments/services-start/x8.sh work
+      - name: logs
+        if: failure()
+        env:
+          X_SVC_ID: ${{ job.services.db.id }}
+        run: |
+          docker ps -a
+          c=${X_SVC_ID:-x8db}
+          docker logs "$c" 2>&1 | tail -n 40 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x8-res-${{ matrix.label }}-${{ matrix.db }}-${{ matrix.variant }}-${{ matrix.round }}-${{ github.run_attempt }}
+          path: ${{ github.workspace }}/x8-results.txt
+          if-no-files-found: ignore
+
+  report:
+    needs: m
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # only to read the job start times of this run
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: x8-res-*
+          path: results
+      - name: job times
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
+            -q '.jobs[] | {name, started_at, completed_at, conclusion, run_attempt}' >jobs.jsonl
+          wc -l jobs.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: x8-jobs
+          path: jobs.jsonl
+      - name: aggregate
+        run: |
+          shopt -s globstar nullglob
+          python3 experiments/services-start/aggregate.py jobs.jsonl results/**/x8-results.txt | tee -a "$GITHUB_STEP_SUMMARY"

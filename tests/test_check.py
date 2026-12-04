@@ -96,6 +96,29 @@ class PinsTest(unittest.TestCase):
         bad = GOOD.replace(ACTION, "e" * 40)
         self.assertTrue(any("bench.lock.json" in e for e in self.errors(bad)))
 
+    def errors_experiment(self, workflow, name, extra):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_root(tmp, GOOD)
+            lock = {"pit_version": "0.1.0", "action_ref": ACTION, "action_tag": "v0.1.0",
+                    "runner_label": "ubuntu-24.04", "experiment_actions": extra}
+            write(tmp, "bench.lock.json", json.dumps(lock))
+            write(tmp, ".github/workflows/%s.yml" % name, workflow)
+            return check.check_pins(tmp)
+
+    def test_experiment_action_from_lock(self):
+        wf = GOOD.replace(ACTION + " # v0.1.0", "f" * 40 + " # v0.2.0")
+        self.assertEqual(self.errors_experiment(wf, "experiments-x", {"v0.2.0": "f" * 40}), [])
+
+    def test_experiment_action_wrong_ref(self):
+        wf = GOOD.replace(ACTION + " # v0.1.0", "e" * 40 + " # v0.2.0")
+        errors = self.errors_experiment(wf, "experiments-x", {"v0.2.0": "f" * 40})
+        self.assertTrue(any("experiment_actions" in e for e in errors))
+
+    def test_experiment_action_only_in_experiment_files(self):
+        wf = GOOD.replace(ACTION + " # v0.1.0", "f" * 40 + " # v0.2.0")
+        errors = self.errors_experiment(wf, "suite-x", {"v0.2.0": "f" * 40})
+        self.assertTrue(any("bench.lock.json" in e for e in errors))
+
     def test_image_outside_services_is_not_checked(self):
         text = GOOD + "  b:\n    steps:\n      - with:\n          image: alpine:3\n"
         self.assertEqual(self.errors(text), [])
