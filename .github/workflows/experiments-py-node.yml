@@ -55,7 +55,7 @@ jobs:
             ROUNDS=$(jq -r '.rounds' "$f")
             JOBS=$(jq -c '.jobs' "$f")
           fi
-          all='["x-npm-env","x-pip-nocompile","x-node-semispace","x-node-compile-cache","x-node-cache-shape","x-py-cov-sysmon","x-pytest-xdist-pgtpl:sqlalchemy","x-pytest-xdist-pgtpl:wagtail","x-py-interpreter-bolt","x-native-jobs"]'
+          all='["x-npm-env","x-pip-nocompile","x-node-semispace","x-node-compile-cache","x-node-cache-shape","x-py-cov-sysmon","x-pytest-xdist-pgtpl:sqlalchemy","x-pytest-xdist-pgtpl:wagtail","x-py-interpreter-bolt","x-native-jobs:classic-level,sqlite3","x-native-jobs:lxml"]'
           if [ "$WANT" = all ]; then want="$all"; else want="$WANT"; fi
           {
             echo "exps=$(jq -c . <<<"$want")"

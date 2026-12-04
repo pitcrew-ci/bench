@@ -37,7 +37,9 @@ done
 if wl_on nest-build; then
   for v in off semi64 semi128; do
     (cd "$NEST" && node node_modules/typescript/bin/tsc -b --clean packages)
-    sc=$( (cd "$NEST" && NODE_OPTIONS="$(opts "$v") --trace-gc" node node_modules/typescript/bin/tsc -b packages 2>&1) | grep -c Scavenge || true)
+    # --trace-gc is not allowed in NODE_OPTIONS, so give the flags on the command line.
+    # shellcheck disable=SC2046
+    sc=$( (cd "$NEST" && node $(opts "$v") --trace-gc node_modules/typescript/bin/tsc -b packages 2>&1) | grep -c Scavenge || true)
     note "verify $v nest_build_scavenges=$sc"
   done
 fi

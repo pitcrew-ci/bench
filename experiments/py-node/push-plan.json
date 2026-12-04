@@ -1,1 +1,1 @@
-{"experiments": ["x-npm-env","x-node-semispace","x-node-compile-cache","x-node-cache-shape","x-py-cov-sysmon","x-pytest-xdist-pgtpl:sqlalchemy","x-pytest-xdist-pgtpl:wagtail","x-py-interpreter-bolt","x-native-jobs"], "rounds": "1", "jobs": [1]}
+{"experiments": ["x-node-semispace:nest-build","x-py-interpreter-bolt:mypy","x-native-jobs:classic-level,sqlite3","x-native-jobs:lxml"], "rounds": "1", "jobs": [1]}

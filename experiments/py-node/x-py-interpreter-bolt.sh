@@ -5,7 +5,7 @@
 # pbs and pbs-v3 (python-build-standalone 3.12 install_only, x86_64 and x86_64_v3; these
 # builds use PGO, LTO and, on x86_64 Linux, BOLT). The patch versions differ; see the notes.
 # Workloads (X_WL): black-tests (the black test suite, pure Python, pytest -n auto) and
-# mypy (mypy from source without mypyc, a type check of the mypy package itself, one process).
+# mypy (the mypy self-check from the source tree at v2.4.1, pure Python, one process).
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
@@ -15,6 +15,8 @@ unset PYTHONPATH
 pn_facts
 SRC="$WORK/black"
 fetch_pin psf/black 258e7dbf348bc23cb70b8cdf693481c04634ebcc "$SRC"
+MYPY_SRC="$WORK/mypy-src"
+fetch_pin python/mypy ad02a35e623d105ab7340f75558716bc09f8242e "$MYPY_SRC" # v2.4.1
 
 PBS_TAG=20261201
 PBS_VER=3.12.16
@@ -60,9 +62,11 @@ done
 
 w_black_tests() { (cd "$SRC" && "$1/bin/python" -m pytest tests --run-optional no_jupyter --numprocesses auto -p no:cacheprovider -q >"$WORK/black-$2.log" 2>&1); }
 w_mypy() {
-  # A type check of the installed mypy package with an empty cache. A non-zero exit code
-  # means type errors, not a failure, when mypy printed its summary line.
-  (cd "$WORK" && "$1/bin/python" -m mypy --cache-dir=/dev/null --ignore-missing-imports -p mypy >"$WORK/mypy-$2.log" 2>&1) || grep -qE '^(Found|Success)' "$WORK/mypy-$2.log"
+  # The mypy self-check (mypy_self_check.ini) from the source tree, with no cache. The source
+  # tree is on sys.path first, so the checker is pure Python. Type errors are not a failure;
+  # a blocking error is. Only a summary line that names the count of checked files is a pass.
+  (cd "$MYPY_SRC" && "$1/bin/python" -m mypy --config-file mypy_self_check.ini --cache-dir=/dev/null -p mypy >"$WORK/mypy-$2.log" 2>&1) ||
+    grep -qE '^(Success|Found .* errors? in .*)\(checked [0-9]+ source files\)' "$WORK/mypy-$2.log"
 }
 
 for r in $(seq 1 "$X_ROUNDS"); do
@@ -73,4 +77,5 @@ for r in $(seq 1 "$X_ROUNDS"); do
 done
 for v in "${VARS[@]}"; do
   note "verify $v black=$(tail -1 "$WORK/black-$v.log" 2>/dev/null | tr ' ' '_') mypy=$(tail -1 "$WORK/mypy-$v.log" 2>/dev/null | tr ' ' '_')"
+  grep -m2 -E 'error:' "$WORK/mypy-$v.log" 2>/dev/null | cut -c1-200 | tr ' ' '_' | sed "s/^/verify $v mypy_err=/" | while read -r l; do note "$l"; done
 done
