@@ -14,7 +14,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $Exp = 'x-win-devdrive'
 
+$script:Rec = $true
 function Emit($variant, $metric, $value) {
+  if (-not $script:Rec) { return }
   $line = "exp $Exp $variant $metric=$value"
   Write-Output $line
   Add-Content -Path $Out -Value $line
@@ -110,7 +112,9 @@ foreach ($v in @('off', 'devdrive')) {
 }
 Note 'workload nestjs/nest@1d4240ead2bfd5535ed7b16c62303db80cc0eeaa npm ci; cli/cli@9171e63e7e6028db976bd064d9f65ce62c93d2ff go build ./cmd/gh cold; tar 20000 files'
 
-for ($i = 1; $i -le $Rounds; $i++) {
+# Round 0 warms the caches and is not recorded.
+for ($i = 0; $i -le $Rounds; $i++) {
+  $script:Rec = ($i -gt 0)
   foreach ($v in @('off', 'devdrive')) {
     Use-Env $v
     $r = $roots[$v]

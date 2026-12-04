@@ -3,7 +3,8 @@
 # for a job under memory pressure.
 # Memory pressure: memhold.py holds (MemAvailable - X_HOLD_FREE_MB) of
 # anonymous memory, as large service containers do, and reads 5 % of it
-# each second. This part is synthetic; the build is real.
+# each second. This part is synthetic; the build is real. With 500 MB
+# free, the build needs swap; without swap the OOM killer stops the holder.
 # Workload: cold go build ./cmd/gh of cli/cli v2.106.1 (empty GOCACHE).
 #   off:   the runner default swap devices, vm.swappiness at the default
 #   swap1: the runner default swap devices, vm.swappiness=1
@@ -13,7 +14,7 @@ set -euo pipefail
 # shellcheck source=experiments/go-runner/lib.sh
 source "$(dirname "$0")/lib.sh"
 EXP=x-zram-swappiness
-HOLD_FREE_MB="${X_HOLD_FREE_MB:-1200}"
+HOLD_FREE_MB="${X_HOLD_FREE_MB:-500}"
 export GOMODCACHE="$G_WORK/modcache" GOCACHE="$G_WORK/gocache" GOTOOLCHAIN=local
 
 DEF_SWAPPINESS=$(sysctl -n vm.swappiness)
@@ -72,6 +73,8 @@ one_round() {
   emit "$EXP" "$v" build_ms "$t"
   emit "$EXP" "$v" build_rc "$rc"
   emit "$EXP" "$v" hold_mb "$hold"
+  # 0 when the OOM killer stopped the holder (no swap, or too little).
+  emit "$EXP" "$v" holder_alive "$(kill -0 "$pid" 2>/dev/null && echo 1 || echo 0)"
   emit "$EXP" "$v" pswpin $(($(vm pswpin) - si))
   emit "$EXP" "$v" pswpout $(($(vm pswpout) - so))
   emit "$EXP" "$v" pgmajfault $(($(vm pgmajfault) - mf))
