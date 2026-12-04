@@ -11,7 +11,7 @@ import urllib.parse
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
 import svc  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 20)
+CASES = svc.env_int("BENCH_S_CASES", 240)
 ROWS = svc.env_int("BENCH_S_ROWS", 60)
 # Each insert writes its own part. Asynchronous inserts would collect rows in memory.
 SETTINGS = urllib.parse.urlencode({"async_insert": "0"})

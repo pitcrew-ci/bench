@@ -8,7 +8,7 @@ import svc  # noqa: E402
 from cassandra.cluster import Cluster  # noqa: E402
 from cassandra.io.asyncioreactor import AsyncioConnection  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 100)
+CASES = svc.env_int("BENCH_S_CASES", 400)
 ROWS = svc.env_int("BENCH_S_ROWS", 100)
 
 

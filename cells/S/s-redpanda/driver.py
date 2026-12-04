@@ -9,7 +9,7 @@ import svc  # noqa: E402
 from kafka import KafkaProducer  # noqa: E402
 from kafka.admin import KafkaAdminClient, NewTopic  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 50)
+CASES = svc.env_int("BENCH_S_CASES", 160)
 MESSAGES = svc.env_int("BENCH_S_MESSAGES", 40)
 
 

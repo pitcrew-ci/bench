@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import svc  # noqa: E402
 from pymemcache.client.base import Client  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 100)
+CASES = svc.env_int("BENCH_S_CASES", 300)
 KEYS = svc.env_int("BENCH_S_KEYS", 500)
 
 

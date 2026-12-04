@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
 import svc  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 100)
+CASES = svc.env_int("BENCH_S_CASES", 1000)
 PUTS = svc.env_int("BENCH_S_PUTS", 30)
 TXNS = svc.env_int("BENCH_S_TXNS", 20)
 
