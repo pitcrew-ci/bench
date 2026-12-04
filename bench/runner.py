@@ -166,6 +166,30 @@ def _build_schedule(variants, blocks, warmup, seed_text):
     return items
 
 
+def summarize_outcomes(cell_id, outcomes, allowed=()):
+    """Return one summary line for each variant and the variants with no ok run.
+
+    A run counts as ok when its status is ok or expected_fail. A warm-up run is not
+    counted. A variant in `allowed` may have no ok run (a known finding).
+    """
+    counts = {}
+    for variant_id, status, warm in outcomes:
+        if warm:
+            continue
+        entry = counts.setdefault(variant_id, {"ok": 0, "failed": 0, "expected_fail": 0})
+        entry[status] = entry.get(status, 0) + 1
+    lines = []
+    empty = []
+    for variant_id, entry in counts.items():
+        lines.append(
+            "bench-summary %s %s: ok=%d failed=%d expected_fail=%d"
+            % (cell_id, variant_id, entry["ok"], entry["failed"], entry["expected_fail"])
+        )
+        if entry["ok"] + entry["expected_fail"] == 0 and variant_id not in allowed:
+            empty.append(variant_id)
+    return lines, empty
+
+
 def run_cell(
     cell_dir,
     out_dir,
@@ -232,6 +256,7 @@ def run_cell(
         os.unlink(spans_path)
     base = dict(os.environ)
     status_code = 0
+    outcomes = []
     prepare = os.path.join(cell_dir, "prepare.sh")
     if os.path.exists(prepare):
         prep_env = dict(base)
@@ -328,6 +353,7 @@ def run_cell(
             status = "expected_fail"
         else:
             status = "failed"
+        outcomes.append((variant["id"], status, item["warmup"]))
         attributes = {
             "pitcrew.bench.campaign": campaign,
             "pitcrew.bench.window": int(window),
@@ -363,6 +389,16 @@ def run_cell(
             status_code = 1
             break
 
+    lines, empty = summarize_outcomes(cell["id"], outcomes, cell.get("allow_no_ok", []))
+    for line in lines:
+        print(line)
+    summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_file:
+        with open(summary_file, "a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
+    if empty:
+        print("bench: no ok run in variant: " + ", ".join(empty), file=sys.stderr)
+        status_code = 1
     rate_end = fsyncrate.measure(out_dir, fsync_seconds)
     job = {
         "campaign": campaign,

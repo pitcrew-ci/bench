@@ -53,11 +53,31 @@ class RunnerTest(unittest.TestCase):
 
     def test_failed_run_stays_and_next_runs_go_on(self):
         code, runs = self.run_cell({"BENCH_FAIL": "1"})
-        self.assertEqual(code, 0)
+        # Every nosync run fails, so the job fails. The failed runs stay in the data.
+        self.assertEqual(code, 1)
         failed = [r for r in runs if r["status"] == "failed"]
         self.assertTrue(failed)
         self.assertTrue(all(r["exit_code"] == 3 and r["variant"] == "nosync" for r in failed))
         self.assertEqual(len(runs), 10)
+
+    def test_job_fails_when_a_variant_has_no_ok_run(self):
+        code, runs = self.run_cell({"BENCH_FAIL": "1"})
+        self.assertEqual(code, 1)
+        self.assertEqual(len(runs), 10)
+        self.assertTrue(any(r["status"] == "ok" for r in runs))
+
+    def test_allow_no_ok_keeps_the_job_green(self):
+        import json
+
+        path = os.path.join(self.cell, "cell.json")
+        with open(path, encoding="utf-8") as handle:
+            cell = json.load(handle)
+        cell["allow_no_ok"] = ["nosync"]
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(cell, handle)
+        code, runs = self.run_cell({"BENCH_FAIL": "1"})
+        self.assertEqual(code, 0)
+        self.assertTrue(any(r["status"] == "failed" for r in runs))
         self.assertTrue(any(r["status"] == "ok" for r in runs))
 
     def test_record_in_off_run_is_an_error(self):
@@ -83,6 +103,24 @@ class CountTest(unittest.TestCase):
                 h.write("fsync 00000000000000000005 00000000000000000100\n")
                 h.write("sync 00000000000000000002 00000000000000000000\n")
             self.assertEqual(runner.count_nosync_calls(d), 7)
+
+
+class SummaryTest(unittest.TestCase):
+    def test_counts_and_empty_variants(self):
+        outcomes = [
+            ("off", "ok", True),
+            ("off", "ok", False),
+            ("off", "failed", False),
+            ("pit", "failed", False),
+            ("pit", "failed", False),
+            ("crash", "expected_fail", False),
+        ]
+        lines, empty = runner.summarize_outcomes("c1", outcomes)
+        self.assertIn("bench-summary c1 off: ok=1 failed=1 expected_fail=0", lines)
+        self.assertIn("bench-summary c1 pit: ok=0 failed=2 expected_fail=0", lines)
+        self.assertEqual(empty, ["pit"])
+        _, empty = runner.summarize_outcomes("c1", outcomes, ["pit"])
+        self.assertEqual(empty, [])
 
 
 if __name__ == "__main__":
