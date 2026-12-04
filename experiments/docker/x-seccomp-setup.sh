@@ -13,6 +13,7 @@ else
   curl -fsSL -o "$src" "https://raw.githubusercontent.com/moby/profiles/main/seccomp/default.json"
   note "seccomp default_profile_source=moby/profiles@main"
 fi
+note "seccomp default_profile_sha256=$(sha256sum "$src" | cut -c1-64) arches=$(jq -c '[.archMap[]?.architecture]' "$src")"
 python3 "$X_DIR/make-profile.py" "$src" "$RUNNER_TEMP/nosync.json"
 (cd "$X_DIR/gofsync" && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gofsync" .)
 # The probe calls fsync(999). The kernel says EBADF; the filter says 0.

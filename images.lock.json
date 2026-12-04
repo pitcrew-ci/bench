@@ -15,5 +15,6 @@
   "cockroachdb": {"image": "cockroachdb/cockroach", "tag": "v26.4.2", "digest": "sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7"},
   "memcached": {"image": "memcached", "tag": "1.6.45", "digest": "sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923"},
   "debian": {"image": "debian", "tag": "12", "digest": "sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75"},
-  "alpine": {"image": "alpine", "tag": "3.22", "digest": "sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"}
+  "alpine": {"image": "alpine", "tag": "3.22", "digest": "sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"},
+  "elasticsearch9": {"image": "docker.elastic.co/elasticsearch/elasticsearch", "tag": "9.5.7", "digest": "sha256:8aa3b18f6a26880f4c2fa1ffb37a48213e201b0b6a1a47412c66b1f5d533de91"}
 }

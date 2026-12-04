@@ -51,7 +51,9 @@ for _ in $(seq 1 "$X_ROUNDS"); do
   for v in off seccomp-nosync; do box_round "$v"; done
 done
 
-# Host process: a seccomp wrapper around `go test`.
+# Host process: a seccomp wrapper around `go test`. X_SKIP_HOST=1 skips it
+# (X2 check K8 runs the container part only).
+[ "${X_SKIP_HOST:-0}" = 1 ] && exit 0
 cd "$X_DIR/fsyncpkg"
 go test -count=1 . >/dev/null   # fill the build cache first
 python3 "$X_DIR/nosync-wrap.py" "$RUNNER_TEMP/gofsync" probe | sed 's/^/note host-wrapper probe /' | tee -a "$X_OUT"
