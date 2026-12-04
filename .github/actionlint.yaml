@@ -14,3 +14,7 @@ paths:
     ignore:
       # Same reason as suite-services.yml.
       - 'unexpected key "command" for "services" section.*'
+  .github/workflows/experiments-keep-checks.yml:
+    ignore:
+      # Same reason as suite-services.yml.
+      - 'unexpected key "command" for "services" section.*'

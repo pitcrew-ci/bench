@@ -1,0 +1,368 @@
+name: experiments-keep-checks
+
+# X4: bench checks for the X3 KEEP features (checks K1, K2, K5, K7 and K8 of
+# the X3 integration design). Each feature is a small shell prototype in
+# experiments/keep-checks/, not pit code.
+# The main jobs run the variants interleaved (off, x, off, x ...) and print
+# one line per measurement: exp <id> <variant> <metric>=<value>.
+# K2 also runs in a real job with actions/setup-go and actions/setup-node.
+# K7 needs one job per sample, because the runner starts the services: only
+# one time in each job. k7-collect.sh reads the job logs.
+# Other runs share the runner pool. The groups of jobs run one after the
+# other, and each group runs at most 3 jobs at the same time.
+
+on:
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: JSON list of check ids (k1, k2, k2real, k5, k8, k7), or "all"
+        type: string
+        default: all
+      jobs:
+        description: JSON list of job numbers for k1, k2, k5 and k8
+        type: string
+        default: '[1,2,3]'
+      rounds:
+        description: Rounds per job (each round runs every variant once)
+        type: string
+        default: '5'
+      k7_reps:
+        description: K7 jobs for each database and variant
+        type: string
+        default: '15'
+      k2real_reps:
+        description: K2 real jobs for each variant on x86_64
+        type: string
+        default: '5'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      checks: ${{ steps.p.outputs.checks }}
+      main: ${{ steps.p.outputs.main }}
+      k2real: ${{ steps.p.outputs.k2real }}
+      k7_off: ${{ steps.p.outputs.k7_off }}
+      k7_preinit: ${{ steps.p.outputs.k7_preinit }}
+      has_main: ${{ steps.p.outputs.has_main }}
+      has_k2real: ${{ steps.p.outputs.has_k2real }}
+      has_k7: ${{ steps.p.outputs.has_k7 }}
+      rounds: ${{ steps.p.outputs.rounds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          IN_CHECKS: ${{ inputs.checks }}
+          IN_JOBS: ${{ inputs.jobs }}
+          IN_ROUNDS: ${{ inputs.rounds }}
+          IN_K7: ${{ inputs.k7_reps }}
+          IN_K2: ${{ inputs.k2real_reps }}
+        run: |
+          d=experiments/keep-checks
+          python3 "$d/plan.py" "$IN_CHECKS" "$IN_JOBS" "$IN_K7" "$IN_K2" >>"$GITHUB_OUTPUT"
+          echo "rounds=$IN_ROUNDS" >>"$GITHUB_OUTPUT"
+          echo "checks=$IN_CHECKS jobs=$IN_JOBS rounds=$IN_ROUNDS k7_reps=$IN_K7 k2real_reps=$IN_K2"
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.has_main == 'true'
+    name: ${{ matrix.id }} ${{ matrix.arg }} ${{ matrix.job }} (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.main) }}
+    env:
+      X_ROUNDS: ${{ needs.plan.outputs.rounds }}
+      X_OUT: ${{ github.workspace }}/kc-results.txt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.id == 'k1'
+        with:
+          go-version: 1.27.4
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.id == 'k5' || (matrix.id == 'k8' && matrix.arg == 'pg-redis')
+        with:
+          node-version: 22
+      - name: job facts
+        env:
+          ID: ${{ matrix.id }}
+          ARG: ${{ matrix.arg }}
+          JOB: ${{ matrix.job }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          source experiments/keep-checks/lib.sh
+          note "job id=$ID arg=$ARG job=$JOB runner=$RUNNER_LABEL run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+      - name: pit undercut npm-env (prototype writes GITHUB_ENV)
+        if: matrix.id == 'k5'
+        run: experiments/keep-checks/npm-env-apply.sh quiet "$GITHUB_ENV"
+      - name: experiment
+        timeout-minutes: 36
+        env:
+          ID: ${{ matrix.id }}
+          ARG: ${{ matrix.arg }}
+        run: |
+          d=experiments/keep-checks
+          case "$ID" in
+            k1) read -r -a projects <<<"$ARG"; "$d/k1-stable-mtime.sh" "${projects[@]}" ;;
+            k2) "$d/k2-igzip.sh" ;;
+            k5) "$d/k5-npm-env.sh" ;;
+            k8) "$d/k8-prepull-check.sh" "$ARG" ;;
+            *) echo "unknown check $ID" >&2; exit 1 ;;
+          esac
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/docker/summary.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: kc-${{ matrix.id }}-${{ matrix.arg && format('{0}-', matrix.arg) || '' }}${{ matrix.job }}
+          path: kc-results.txt
+          if-no-files-found: ignore
+
+  # K2 in a real job: the step times of actions/setup-go and actions/setup-node.
+  # The variant "install" runs the prototype of pit undercut --igzip=install first.
+  k2real:
+    needs: [plan, run]
+    if: ${{ !cancelled() && needs.plan.outputs.has_k2real == 'true' }}
+    name: k2real ${{ matrix.variant }} ${{ matrix.rep }} (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.k2real) }}
+    env:
+      X_OUT: ${{ github.workspace }}/kc-results.txt
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: facts and the pit step
+        env:
+          REP: ${{ matrix.rep }}
+        run: |
+          source experiments/keep-checks/lib.sh
+          kc_facts
+          note "job id=k2real variant=$VARIANT rep=$REP run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+          note "facts igzip_in_image=$(command -v igzip || echo none) toolcache_go=$(find "$RUNNER_TOOL_CACHE/go" -maxdepth 1 -mindepth 1 -printf '%f,' 2>/dev/null) toolcache_node=$(find "$RUNNER_TOOL_CACHE/node" -maxdepth 1 -mindepth 1 -printf '%f,' 2>/dev/null)"
+          t0=$(now_ms)
+          if [ "$VARIANT" = install ]; then
+            KC_APPEND_PATH=1 experiments/keep-checks/k2-shim.sh "$RUNNER_TEMP/pit-shim" install
+          fi
+          echo "K2_SETUP_MS=$(($(now_ms) - t0))" >>"$GITHUB_ENV"
+          note "k2real apt_update_needed=$([ -f "$RUNNER_TEMP/pit-shim.apt" ] && echo 1 || echo 0)"
+          echo "K2_T0=$(now_ms)" >>"$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.2
+          cache: false
+      - name: time mark after setup-go
+        run: echo "K2_T1=$(date +%s%3N)" >>"$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.3
+      - name: result
+        env:
+          REP: ${{ matrix.rep }}
+        run: |
+          source experiments/keep-checks/lib.sh
+          t2=$(now_ms)
+          arch=x64; [ "$(uname -m)" = aarch64 ] && arch=arm
+          e="k2real-$arch"
+          emit "$e" "$VARIANT" setup_ms "$K2_SETUP_MS"
+          emit "$e" "$VARIANT" go_step_ms $((K2_T1 - K2_T0))
+          emit "$e" "$VARIANT" node_step_ms $((t2 - K2_T1))
+          emit "$e" "$VARIANT" total_ms $((K2_SETUP_MS + t2 - K2_T0))
+          note "verify gzip_path=$(command -v gzip) go=$(go version | awk '{print $3}') node=$(node --version)"
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/docker/summary.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: kc-k2real-${{ matrix.variant }}-${{ matrix.rep }}
+          path: kc-results.txt
+          if-no-files-found: ignore
+
+  # K7: the build of the pre-initialized images. This is the only job that writes packages.
+  k7-build:
+    needs: [plan, run, k2real]
+    if: ${{ !cancelled() && needs.plan.outputs.has_k7 == 'true' }}
+    name: k7-build ${{ matrix.db }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        db: [mysql, mariadb]
+    env:
+      X_OUT: ${{ github.workspace }}/kc-results.txt
+      DB: ${{ matrix.db }}
+      REF: ghcr.io/pitcrew-ci/bench-cache:x4-k7-${{ matrix.db }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: log in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: build the image three times and push the last one
+        run: |
+          source experiments/keep-checks/lib.sh
+          kc_facts
+          for _ in 1 2 3; do
+            t0=$(now_ms)
+            experiments/keep-checks/k7-preinit.sh "$DB" "$REF"
+            emit "k7-preinit-$DB" preinit build_ms $(($(now_ms) - t0))
+          done
+          docker push -q "$REF" >/dev/null
+          note "k7 pushed $REF"
+      - name: log out
+        if: always()
+        run: docker logout ghcr.io
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: kc-k7build-${{ matrix.db }}
+          path: kc-results.txt
+          if-no-files-found: ignore
+
+  # K7: one job for each sample. This group has the official image. The group k7-preinit
+  # has the image of k7-build and needs credentials, so it is a second job definition.
+  # The two groups run at the same time with one job each, so at most 2 jobs run.
+  # k7-collect reads "Initialize containers" from the job log.
+  k7-off:
+    needs: [plan, k7-build]
+    if: ${{ !cancelled() && needs.k7-build.result == 'success' && needs.plan.outputs.has_k7 == 'true' }}
+    name: k7 ${{ matrix.db }} ${{ matrix.variant }} ${{ matrix.rep }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.k7_off) }}
+    env:
+      X_OUT: ${{ github.workspace }}/kc-results.txt
+    services:
+      db:
+        image: ${{ matrix.image }}
+        command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+          MYSQL_DATABASE: appdb
+          MARIADB_DATABASE: appdb
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+          --health-start-period ${{ matrix.period }} --health-start-interval ${{ matrix.interval }}
+          --label pit.garage=${{ matrix.db }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/docker
+            experiments/keep-checks
+      - name: probe
+        env:
+          CID: ${{ job.services.db.id }}
+          DB: ${{ matrix.db }}
+          VARIANT: ${{ matrix.variant }}
+        run: experiments/keep-checks/k7-probe.sh
+
+  k7-preinit:
+    needs: [plan, k7-build]
+    if: ${{ !cancelled() && needs.k7-build.result == 'success' && needs.plan.outputs.has_k7 == 'true' }}
+    name: k7 ${{ matrix.db }} ${{ matrix.variant }} ${{ matrix.rep }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.k7_preinit) }}
+    env:
+      X_OUT: ${{ github.workspace }}/kc-results.txt
+    services:
+      db:
+        image: ${{ matrix.image }}
+        credentials:
+          username: ${{ matrix.user && github.actor || '' }}
+          password: ${{ matrix.user && secrets.GITHUB_TOKEN || '' }}
+        command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+          MYSQL_DATABASE: appdb
+          MARIADB_DATABASE: appdb
+        options: >-
+          --tmpfs /var/lib/mysql:rw,size=1g
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+          --health-start-period ${{ matrix.period }} --health-start-interval ${{ matrix.interval }}
+          --label pit.garage=${{ matrix.db }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            experiments/docker
+            experiments/keep-checks
+      - name: probe
+        env:
+          CID: ${{ job.services.db.id }}
+          DB: ${{ matrix.db }}
+          VARIANT: ${{ matrix.variant }}
+        run: experiments/keep-checks/k7-probe.sh
+
+  k7-collect:
+    needs: [plan, k7-off, k7-preinit]
+    if: ${{ always() && needs.plan.outputs.has_k7 == 'true' && needs.k7-off.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: read the job logs
+        run: experiments/keep-checks/k7-collect.sh "$GITHUB_RUN_ID" kc-results.txt
+      - name: summary
+        run: python3 experiments/docker/summary.py kc-results.txt >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kc-k7-collect
+          path: kc-results.txt
