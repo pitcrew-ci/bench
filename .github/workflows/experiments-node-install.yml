@@ -26,7 +26,7 @@ on:
       jobs:
         description: JSON list of run job numbers for each label and project
         type: string
-        default: '[1,2,3]'
+        default: '[1,2,3,4]'
       budget_s:
         description: Time budget of the rounds of one run job, in seconds
         type: string
@@ -59,7 +59,7 @@ jobs:
           PROJECTS: ${{ inputs.projects || '["helmet","boiler","nest"]' }}
           LABELS: ${{ inputs.labels || '["ubuntu-24.04","ubuntu-24.04-arm"]' }}
           ROUNDS: ${{ inputs.rounds || '4' }}
-          JOBS: ${{ inputs.jobs || '[1,2,3]' }}
+          JOBS: ${{ inputs.jobs || '[1,2,3,4]' }}
           BUDGET: ${{ inputs.budget_s || '2700' }}
         run: |
           # A push to the experiment branch runs the plan in push-plan.json.

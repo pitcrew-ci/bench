@@ -81,10 +81,17 @@ all other cases. A change inside the spread is not a SHIP.
 
 ## Plan of the full run
 
-Defaults: 3 projects, 2 labels, 3 run jobs for each label and project, 4 rounds for each job.
-This gives n = 12 for each variant, project and label. The run has 6 prep jobs, 18 run jobs,
-and one report and one cleanup job. At most 10 jobs run at the same time.
+Defaults: 3 projects, 2 labels, 4 run jobs for each label and project, 4 rounds for each job.
+This gives n = 16 for each variant, project and label. The run has 6 prep jobs, 24 run jobs,
+one report job and one cleanup job. At most 10 jobs run at the same time.
+
+In the smoke runs, one round took 66 s to 178 s, and a run job with one round took 1.5 to
+3.5 minutes. A run job with 4 rounds takes about 15 minutes. The 24 run jobs run in 3 groups of
+at most 10, so the full run takes about 1 hour. The budget of 2700 s for each job and the job
+limit of 60 minutes keep the worst case below 3 hours. The cache entries of one run are about
+1.7 GB.
 
 ## Results
 
-Not measured yet.
+Not measured yet. The smoke runs (n = 1 or 2) only check the scripts. Their numbers are not
+results.
