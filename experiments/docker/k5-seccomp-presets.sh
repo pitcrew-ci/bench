@@ -121,7 +121,9 @@ YAML
     set -e
     (cd "$d" && docker compose -p x2c down >/dev/null 2>&1) || true
     note "k5 compose_$v rc=$rc"
-    echo "$out" | tail -n 6 | sed "s/^/note k5 compose_$v out: /" | tee -a "$X_OUT"
+    # The first lines and the error lines hold the reason; a Go panic adds a long stack.
+    { echo "$out" | head -n 4; echo "$out" | grep -iE 'panic|error|warn|seccomp' | head -n 6; } \
+      | sed "s/^/note k5 compose_$v out: /" | tee -a "$X_OUT"
   done
   unset PIT_SECCOMP_PROFILE
 fi
