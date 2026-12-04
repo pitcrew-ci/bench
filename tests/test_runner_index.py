@@ -281,7 +281,7 @@ if [ "$1 $2" = "run list" ]; then cat "$FAKE_ROOT/runs.json"; exit 0; fi
 if [ "$1 $2" = "run download" ]; then
   echo "$3" >> "$FAKE_ROOT/downloads.txt"
   if [ -d "$FAKE_ROOT/art/$3" ]; then cp -r "$FAKE_ROOT/art/$3/." "$5/"; exit 0; fi
-  echo "no artifact matches any of the names or patterns provided" >&2; exit 1
+  echo "${FAKE_GH_MSG:-no artifact matches any of the names or patterns provided}" >&2; exit 1
 fi
 exit 3
 """)
@@ -424,6 +424,96 @@ exit 3
                 with open(path, "w") as handle:
                     json.dump(record, handle)
                 self.assert_refused([self.days])
+
+    # Round 2, N-1
+    def test_day_record_holds_no_job_index(self):
+        write_run(self.inp, "11", "2026-01-02")
+        write_plan(self.inp, "11", [("ubuntu-24.04", 4)])
+        run_dir = os.path.join(self.inp, "11")
+        write_job(run_dir, "11", 701, "ubuntu-24.04", 100, snapshot())
+        write_job(run_dir, "11", 702, "ubuntu-24.04", 200, snapshot())
+        write_job(run_dir, "11", 703, "ubuntu-24.04", None, None)
+        paths = runner_index.write_day_records([self.inp], self.days)
+        record = json.loads(read(paths[0]))
+        numbers, keys = [], set()
+
+        def walk(value):
+            if isinstance(value, dict):
+                keys.update(value)
+                for item in value.values():
+                    walk(item)
+            elif isinstance(value, list):
+                for item in value:
+                    walk(item)
+            elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                numbers.append(value)
+
+        walk(record)
+        for number in (701, 702, 703):
+            self.assertNotIn(number, numbers)
+        self.assertFalse(keys & {"job", "job_index", "index", "job_id"}, keys)
+        run = record["runs"][0]
+        self.assertEqual([(h["jobs"], h["rates"]) for h in run["hosts"]], [(2, [100.0, 200.0])])
+        self.assertEqual(run["skipped"], [{"runner_label": "ubuntu-24.04", "reason": "no snapshot", "jobs": 1}])
+        self.assertEqual(run["labels"], [{"runner_label": "ubuntu-24.04", "jobs_expected": 4, "jobs_received": 3,
+                                          "jobs_missing": 1}])
+
+    def test_a_run_with_more_jobs_replaces_the_stored_run(self):
+        write_run(self.inp, "11", "2026-01-02")
+        run_dir = os.path.join(self.inp, "11")
+        write_job(run_dir, "11", 1, "ubuntu-24.04", 100, snapshot())
+        runner_index.write_day_records([self.inp], self.days)
+        # A re-run of a failed job adds a second artifact to the run.
+        write_job(run_dir, "11", 2, "ubuntu-24.04", 200, snapshot())
+        runner_index.write_day_records([self.inp], self.days)
+        with open(os.path.join(self.days, "2026-01-02.json")) as handle:
+            run = json.load(handle)["runs"][0]
+        self.assertEqual([(h["jobs"], h["rates"]) for h in run["hosts"]], [(2, [100.0, 200.0])])
+        self.assertEqual(self.index([self.days])["labels"][0]["jobs"], 2)
+
+    # Round 2, range checks
+    def test_a_large_number_fails_the_build(self):
+        epoch_ms = 1796415012646
+        inp = os.path.join(self.tmp.name, "index")
+        write_job(inp, "11", epoch_ms, "ubuntu-24.04", 100, snapshot())
+        self.assert_refused([inp])
+        inp = os.path.join(self.tmp.name, "plan")
+        write_plan(inp, "11", [("ubuntu-24.04", epoch_ms)])
+        write_job(os.path.join(inp, "11"), "11", 1, "ubuntu-24.04", 100, snapshot())
+        self.assert_refused([inp])
+        write_job(self.inp, "11", 1, "ubuntu-24.04", 100, snapshot())
+        runner_index.write_day_records([self.inp], self.days)
+        path = os.path.join(self.days, "2026-01-02.json")
+        good = read(path)
+        for edit in (lambda r: r["hosts"][0].update(jobs=epoch_ms),
+                     lambda r: r["hosts"][0].update(rates=[float(epoch_ms)]),
+                     lambda r: r["labels"][0].update(jobs_received=epoch_ms)):
+            with self.subTest():
+                record = json.loads(good)
+                edit(record["runs"][0])
+                with open(path, "w") as handle:
+                    json.dump(record, handle)
+                self.assert_refused([self.days])
+
+    # Round 2, gh errors
+    def test_collect_fails_on_a_download_error_that_is_not_a_missing_artifact(self):
+        if shutil.which("bash") is None:
+            self.skipTest("no bash")
+        runs = [{"databaseId": 21, "createdAt": "2026-01-02T05:37:00Z"},
+                {"databaseId": 22, "createdAt": "2026-01-03T05:37:00Z"}]
+        script = os.path.join(ROOT, "scripts", "collect-census.sh")
+        env = self.fake_gh(runs, ["21"])
+        dest = os.path.join(self.tmp.name, "dl")
+        env["FAKE_GH_MSG"] = "HTTP 403: API rate limit exceeded"
+        result = subprocess.run(["bash", script, "29", dest], env=env, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("HTTP 403: API rate limit exceeded", result.stderr)
+        self.assertNotIn("has no census artifact", result.stderr)
+        # gh gives this text when each artifact of the run has expired.
+        env["FAKE_GH_MSG"] = "no valid artifacts found to download"
+        result = subprocess.run(["bash", script, "29", dest], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("run 22 has no census artifact", result.stderr)
 
     def test_every_string_of_the_index_has_a_pattern(self):
         write_job(self.inp, "11", 1, "ubuntu-24.04", 100, snapshot())

@@ -115,12 +115,17 @@ def check_string(kind, value):
     return value
 
 
-def check_int(kind, value):
-    """Return a whole number. Fail for each other value (a digit string is accepted)."""
+def check_int(kind, value, low, high):
+    """Return a whole number from low to high. Fail for each other value (a digit string is accepted).
+
+    The range stops a number that can hold a time, for example an epoch time in ms.
+    """
     if isinstance(value, str) and re.fullmatch(r"\d{1,9}", value):
-        return int(value)
+        value = int(value)
     if isinstance(value, bool) or not isinstance(value, int):
         raise PrivacyError("field %s: a value is not a whole number" % kind)
+    if not low <= value <= high:
+        raise PrivacyError("field %s: a value is out of range" % kind)
     return value
 
 
@@ -135,9 +140,15 @@ def scan_text(text):
 # "labels[].host_types[].cpu.model". A leaf with no entry in the spec fails.
 # A string leaf must match the pattern of its entry. A dict key must be a plain name.
 class Field:
-    def __init__(self, pattern=None, *types):
+    def __init__(self, pattern=None, *types, low=None, high=None):
         self.pattern = re.compile(pattern) if pattern else None
         self.types = set(types)
+        self.low, self.high = low, high
+        if self.types & {"int", "num"} and (low is None or high is None):
+            raise ValueError("a number field needs a range")
+
+    def _in_range(self, value):
+        return self.low <= value <= self.high
 
     def accepts(self, value):
         if value is None:
@@ -145,9 +156,9 @@ class Field:
         if isinstance(value, bool):
             return "bool" in self.types
         if isinstance(value, int):
-            return bool(self.types & {"int", "num"})
+            return bool(self.types & {"int", "num"}) and self._in_range(value)
         if isinstance(value, float):
-            return "num" in self.types and math.isfinite(value)
+            return "num" in self.types and math.isfinite(value) and self._in_range(value)
         if isinstance(value, str):
             return self.pattern is not None and self.pattern.fullmatch(value) is not None
         return False
@@ -157,8 +168,29 @@ def S(kind, *types):
     return Field(PATTERNS[kind], *types)
 
 
-def T(*types):
-    return Field(None, *types)
+def T(*types, low=None, high=None):
+    return Field(None, *types, low=low, high=high)
+
+
+# Ranges of the number fields. No range admits a time in seconds or in ms since 1970.
+MAX_COUNT = 1000000
+MAX_JOB_INDEX = 999
+
+
+def COUNT(*more):
+    return T("int", *more, low=0, high=MAX_COUNT)
+
+
+def SIZE_MB(*more):
+    return T("int", *more, low=0, high=10 ** 9)
+
+
+def RATE(*more):
+    return T("num", *more, low=0, high=10 ** 7)
+
+
+def RATIO(*more):
+    return T("num", *more, low=0, high=10 ** 4)
 
 
 def EXACT(text):
@@ -200,25 +232,25 @@ FACT_SPEC = {
     "arch": S("arch"),
     "cpu.model": S("cpu_model"),
     "cpu.vendor": S("cpu_vendor"),
-    "cpu.count": T("int"),
+    "cpu.count": T("int", low=1, high=4096),
     "cpu.isa_level": S("isa_level"),
     "cpu.l3_cache": S("l3_cache"),
-    "cpu.threads_per_core": T("int", "null"),
-    "memory_gib": T("int"),
-    "swap_mb": T("int"),
+    "cpu.threads_per_core": T("int", "null", low=1, high=64),
+    "memory_gib": T("int", low=1, high=10 ** 5),
+    "swap_mb": SIZE_MB(),
     "disks[].driver": S("disk_driver"),
     "disks[].model": S("disk_model"),
     "disks[].rotational": T("bool"),
-    "disks[].size_mb": T("int", "null"),
+    "disks[].size_mb": SIZE_MB("null"),
     "root_fs": T("null"),
     "root_fs.fstype": S("fstype"),
-    "root_fs.size_mb": T("int", "null"),
+    "root_fs.size_mb": SIZE_MB("null"),
     "hypervisor": S("hypervisor"),
     "dmi": T("null"),
     "dmi.sys_vendor": S("dmi_sys_vendor"),
     "dmi.product_name": S("dmi_product_name"),
     "kernel_release": S("kernel_release"),
-    "clock_resolution_ms": T("int", "null"),
+    "clock_resolution_ms": T("int", "null", low=0, high=1000),
     "clocksource": S("clocksource"),
     "image_version": S("image_version"),
 }
@@ -236,15 +268,15 @@ DAY_SPEC = {
     "runs[].pit_versions[]": S("pit_version"),
     "runs[].probe_versions[]": S("probe_version"),
     "runs[].labels[].runner_label": S("runner_label"),
-    "runs[].labels[].jobs_expected": T("int", "null"),
-    "runs[].labels[].jobs_received": T("int"),
-    "runs[].labels[].jobs_missing": T("int", "null"),
+    "runs[].labels[].jobs_expected": COUNT("null"),
+    "runs[].labels[].jobs_received": COUNT(),
+    "runs[].labels[].jobs_missing": COUNT("null"),
     "runs[].hosts[].runner_label": S("runner_label"),
-    "runs[].hosts[].jobs[].job": T("int"),
-    "runs[].hosts[].jobs[].rate": T("num", "null"),
-    "runs[].skipped[].job": T("int"),
+    "runs[].hosts[].jobs": COUNT(),
+    "runs[].hosts[].rates[]": RATE(),
     "runs[].skipped[].runner_label": S("runner_label"),
     "runs[].skipped[].reason": S("reason"),
+    "runs[].skipped[].jobs": COUNT(),
 }
 DAY_SPEC.update(_prefix("runs[].hosts[].facts.", FACT_SPEC))
 
@@ -252,53 +284,53 @@ HOST_SPEC = {key: field for key, field in FACT_SPEC.items()
              if _fact_field(key) in ("arch", "cpu", "memory_gib", "disks", "root_fs", "hypervisor", "dmi")}
 HOST_SPEC.update({
     "id": S("host_type_id"),
-    "swap_mb[]": T("int"),
+    "swap_mb[]": SIZE_MB(),
     "kernel_releases[]": S("kernel_release"),
-    "clock.resolution_ms[]": T("int"),
+    "clock.resolution_ms[]": T("int", low=0, high=1000),
     "clock.clocksource[]": S("clocksource"),
-    "seen.jobs": T("int"),
-    "seen.share": T("num"),
+    "seen.jobs": COUNT(),
+    "seen.share": T("num", low=0, high=1),
     "seen.date_first": S("date"),
     "seen.date_last": S("date"),
     "seen.by_source[].run_id": S("run_id"),
-    "seen.by_source[].jobs": T("int"),
-    "seen.by_source[].of": T("int"),
+    "seen.by_source[].jobs": COUNT(),
+    "seen.by_source[].of": COUNT(),
     "metrics.fsync_rate.label": EXACT("measured"),
     "metrics.fsync_rate.unit": EXACT("calls/s"),
     "metrics.fsync_rate.method": EXACT(METHOD),
-    "metrics.fsync_rate.n": T("int"),
-    "metrics.fsync_rate.min": T("num", "null"),
-    "metrics.fsync_rate.p50": T("num", "null"),
-    "metrics.fsync_rate.p95": T("num", "null"),
-    "metrics.fsync_rate.max": T("num", "null"),
+    "metrics.fsync_rate.n": COUNT(),
+    "metrics.fsync_rate.min": RATE("null"),
+    "metrics.fsync_rate.p50": RATE("null"),
+    "metrics.fsync_rate.p95": RATE("null"),
+    "metrics.fsync_rate.max": RATE("null"),
     "metrics.fsync_rate.run_ids[]": S("run_id"),
     "metrics.fsync_call_ms.label": EXACT("derived"),
     "metrics.fsync_call_ms.formula": EXACT(CALL_FORMULA),
-    "metrics.fsync_call_ms.value": T("num", "null"),
+    "metrics.fsync_call_ms.value": RATIO("null"),
 })
 for _name in VALUE_FIELDS:
-    HOST_SPEC["values.%s[].jobs" % _name] = T("int")
+    HOST_SPEC["values.%s[].jobs" % _name] = COUNT()
     for _key, _field in FACT_SPEC.items():
         if _fact_field(_key) == _name:
             HOST_SPEC["values.%s[].value%s" % (_name, _key[len(_name):])] = _field
 
 LABEL_SPEC = {
     "runner_label": S("runner_label"),
-    "jobs": T("int"),
-    "jobs_expected": T("int", "null"),
-    "jobs_missing": T("int", "null"),
+    "jobs": COUNT(),
+    "jobs_expected": COUNT("null"),
+    "jobs_missing": COUNT("null"),
     "date_first": S("date"),
     "date_last": S("date"),
-    "image_versions{}": T("int"),
+    "image_versions{}": COUNT(),
     "comparisons[].metric": EXACT("fsync_rate"),
     "comparisons[].base": S("host_type_id"),
     "comparisons[].other": S("host_type_id"),
     "comparisons[].label": EXACT("derived"),
-    "comparisons[].ratio_p50": T("num", "null"),
+    "comparisons[].ratio_p50": RATIO("null"),
     "comparisons[].ci95": T("null"),
-    "comparisons[].ci95[]": T("num"),
-    "comparisons[].n_base": T("int"),
-    "comparisons[].n_other": T("int"),
+    "comparisons[].ci95[]": RATIO(),
+    "comparisons[].n_base": COUNT(),
+    "comparisons[].n_other": COUNT(),
     "comparisons[].verdict": S("verdict"),
 }
 LABEL_SPEC.update(_prefix("host_types[].", HOST_SPEC))
@@ -308,7 +340,7 @@ INDEX_SPEC = {
     "generated_at": S("generated_at"),
     "bench_commit": S("bench_commit", "null"),
     "sources[].campaign": S("campaign"),
-    "sources[].window": T("int", "null"),
+    "sources[].window": T("int", "null", low=0, high=MAX_JOB_INDEX),
     "sources[].run_id": S("run_id"),
     "sources[].run_url": S("run_url"),
     "sources[].status": S("status"),
@@ -316,21 +348,21 @@ INDEX_SPEC = {
     "sources[].date_last": S("date", "null"),
     "sources[].pit_versions[]": S("pit_version"),
     "sources[].probe_versions[]": S("probe_version"),
-    "sources[].artifacts": T("int"),
-    "sources[].jobs": T("int"),
-    "sources[].jobs_expected": T("int", "null"),
-    "sources[].jobs_missing": T("int", "null"),
+    "sources[].artifacts": COUNT(),
+    "sources[].jobs": COUNT(),
+    "sources[].jobs_expected": COUNT("null"),
+    "sources[].jobs_missing": COUNT("null"),
     "sources[].skipped[].runner_label": S("runner_label"),
     "sources[].skipped[].reason": S("reason"),
-    "sources[].skipped[].count": T("int"),
+    "sources[].skipped[].count": COUNT(),
     "macos.note": EXACT(MACOS_NOTE),
     "no_snapshot[].runner_label": S("runner_label"),
-    "no_snapshot[].jobs": T("int"),
+    "no_snapshot[].jobs": COUNT(),
     "not_measured[]": S("runner_label"),
     "coverage[].runner_label": S("runner_label"),
-    "coverage[].jobs_expected": T("int"),
-    "coverage[].jobs_received": T("int"),
-    "coverage[].jobs_missing": T("int"),
+    "coverage[].jobs_expected": COUNT(),
+    "coverage[].jobs_received": COUNT(),
+    "coverage[].jobs_missing": COUNT(),
 }
 INDEX_SPEC.update(_prefix("labels[].", LABEL_SPEC))
 INDEX_SPEC.update(_prefix("macos.labels[].", LABEL_SPEC))
@@ -528,12 +560,12 @@ def _census_job(record, folder):
     run_id = check_string("run_id", str(record.get("run_id")))
     job = {
         "label": check_string("runner_label", record.get("runner_label")),
-        "attempt": check_int("run_attempt", record.get("run_attempt", "1")),
+        "attempt": check_int("run_attempt", record.get("run_attempt", "1"), 1, 99),
         "date": check_string("date", record.get("date")),
         "pit": check_string("pit_version", record.get("pit_version")),
         "probe": None, "facts": None, "rate": None, "skip": None,
     }
-    index = check_int("job_index", record.get("job_index"))
+    index = check_int("job_index", record.get("job_index"), 0, MAX_JOB_INDEX)
     snapshot = read_snapshot(os.path.join(folder, "pit.otlp.jsonl"))
     if snapshot is None:
         job["skip"] = "no snapshot"
@@ -557,19 +589,28 @@ def _plan(record):
     expected = {}
     for item in record.get("jobs_expected") or []:
         label = check_string("runner_label", item.get("runner_label"))
-        expected[label] = expected.get(label, 0) + check_int("jobs", item.get("jobs"))
+        expected[label] = expected.get(label, 0) + check_int("jobs", item.get("jobs"), 0, MAX_JOB_INDEX)
     return check_string("run_id", str(record.get("run_id"))), expected
 
 
 def _new_run():
-    return {"date": None, "expected": None, "pit": set(), "probe": set(), "jobs": {}}
+    return {"date": None, "expected": None, "pit": set(), "probe": set(), "jobs": []}
 
 
 def _put_job(jobs, index, job):
-    """Merge by job index. The later attempt wins. A job read from a daily record has attempt 0."""
+    """Remove duplicates of the new artifacts by job index. The later attempt wins.
+
+    The job index stays in memory. The daily record does not hold it: with the run ID,
+    the index names one GitHub job, and the API gives the times of that job to the second.
+    """
     old = jobs.get(index)
     if old is None or job["attempt"] >= old["attempt"]:
         jobs[index] = job
+
+
+def _stored_job(label, date, facts, rate, skip):
+    return {"label": label, "attempt": 0, "date": date, "pit": None, "probe": None, "facts": facts,
+            "rate": rate, "skip": skip}
 
 
 def _read_day(record, stored):
@@ -584,27 +625,28 @@ def _read_day(record, stored):
         run["pit"].update(item["pit_versions"])
         run["probe"].update(item["probe_versions"])
         for host in item["hosts"]:
-            for job in host["jobs"]:
-                run["jobs"][job["job"]] = {"label": host["runner_label"], "attempt": 0, "date": date, "pit": None,
-                                           "probe": None, "facts": dict(host["facts"]), "rate": job["rate"],
-                                           "skip": None}
-        for job in item["skipped"]:
-            run["jobs"][job["job"]] = {"label": job["runner_label"], "attempt": 0, "date": date, "pit": None,
-                                       "probe": None, "facts": None, "rate": None, "skip": job["reason"]}
+            if len(host["rates"]) > host["jobs"]:
+                raise PrivacyError("day record %s: a host has more rates than jobs" % date)
+            rates = sorted(host["rates"]) + [None] * (host["jobs"] - len(host["rates"]))
+            for rate in rates:
+                run["jobs"].append(_stored_job(host["runner_label"], date, dict(host["facts"]), rate, None))
+        for item_skip in item["skipped"]:
+            for _ in range(item_skip["jobs"]):
+                run["jobs"].append(_stored_job(item_skip["runner_label"], date, None, None, item_skip["reason"]))
 
 
 def gather(dirs):
     """Read the folders. Return (census runs, campaign records).
 
-    The census runs are merged by run ID and job index: the daily records
-    first, then the new artifacts. A job of a daily record stays when its
-    artifact has expired.
+    The merge with the daily records is at the run level. The new artifacts of a
+    run replace the stored run when they hold as many jobs or more. If not (for
+    example, some artifacts have expired), the stored run stays.
     """
     stored, fresh, plans, created, bench = {}, {}, {}, {}, []
     for record, kind, folder in find_units(dirs):
         if kind == "census":
             run_id, index, job = _census_job(record, folder)
-            _put_job(fresh.setdefault(run_id, _new_run())["jobs"], index, job)
+            _put_job(fresh.setdefault(run_id, {}), index, job)
         elif kind == "plan":
             run_id, expected = _plan(record)
             plans[run_id] = expected
@@ -619,18 +661,21 @@ def gather(dirs):
     for run_id in set(stored) | set(fresh) | set(plans) | set(created):
         run = _new_run()
         old = stored.get(run_id)
+        by_index = fresh.get(run_id, {})
+        new_jobs = [by_index[index] for index in sorted(by_index)]
         if old is not None:
-            run["jobs"].update(old["jobs"])
             run["pit"].update(old["pit"])
             run["probe"].update(old["probe"])
-        new_jobs = (fresh.get(run_id) or _new_run())["jobs"]
-        for index, job in new_jobs.items():
-            _put_job(run["jobs"], index, job)
-            run["pit"].add(job["pit"])
-            if job["probe"] is not None:
-                run["probe"].add(job["probe"])
+        if old is not None and len(old["jobs"]) > len(new_jobs):
+            run["jobs"] = old["jobs"]
+        else:
+            run["jobs"] = new_jobs
+            for job in new_jobs:
+                run["pit"].add(job["pit"])
+                if job["probe"] is not None:
+                    run["probe"].add(job["probe"])
         run["expected"] = plans.get(run_id) or (old["expected"] if old else None)
-        job_dates = [job["date"] for job in new_jobs.values()]
+        job_dates = [job["date"] for job in new_jobs]
         run["date"] = created.get(run_id) or (old["date"] if old else None) or (min(job_dates) if job_dates else None)
         runs[run_id] = run
     return runs, bench
@@ -642,7 +687,7 @@ def _run_order(run_id):
 
 def _received(run):
     counts = {}
-    for job in run["jobs"].values():
+    for job in run["jobs"]:
         counts[job["label"]] = counts.get(job["label"], 0) + 1
     return counts
 
@@ -673,8 +718,7 @@ def collect(dirs):
         received = _received(run)
         info = sources[source] = {"artifacts": len(run["jobs"]), "jobs": 0, "pit": run["pit"],
                                   "probe": run["probe"], "coverage": _coverage(run["expected"], received)}
-        for index in sorted(run["jobs"]):
-            job = run["jobs"][index]
+        for job in run["jobs"]:
             if job["facts"] is None:
                 skip(source, job["label"], job["skip"])
                 continue
@@ -697,7 +741,7 @@ def _bench_units(bench, units, sources, skip):
         run_id = check_string("run_id", str(record.get("run_id")))
         campaign = check_string("campaign", record.get("campaign"))
         window = record.get("window")
-        window = None if window is None else check_int("window", window)
+        window = None if window is None else check_int("window", window, 0, MAX_JOB_INDEX)
         label = check_string("runner_label", record.get("runner_label"))
         source = (campaign, window, run_id)
         entry = sources.setdefault(source, {"artifacts": 0, "jobs": 0, "pit": set(), "probe": set(),
@@ -738,16 +782,23 @@ def _bench_units(bench, units, sources, skip):
 
 
 def _run_record(run_id, run):
-    """The daily record of one census run: the checked facts, grouped, with the job index and the rate of each job."""
-    hosts, skipped = {}, []
-    for index in sorted(run["jobs"]):
-        job = run["jobs"][index]
+    """The daily record of one census run: counts, and the checked facts with the sorted rates.
+
+    The record holds no job index and no other key of one job.
+    """
+    hosts, skipped = {}, {}
+    for job in run["jobs"]:
         if job["facts"] is None:
-            skipped.append({"job": index, "runner_label": job["label"], "reason": job["skip"]})
+            key = (job["label"], job["skip"])
+            skipped[key] = skipped.get(key, 0) + 1
             continue
         key = json.dumps([job["label"], job["facts"]], sort_keys=True)
-        host = hosts.setdefault(key, {"runner_label": job["label"], "facts": job["facts"], "jobs": []})
-        host["jobs"].append({"job": index, "rate": job["rate"]})
+        host = hosts.setdefault(key, {"runner_label": job["label"], "facts": job["facts"], "jobs": 0, "rates": []})
+        host["jobs"] += 1
+        if job["rate"] is not None:
+            host["rates"].append(job["rate"])
+    for host in hosts.values():
+        host["rates"].sort()
     return {
         "run_id": run_id,
         "status": "ok" if run["jobs"] else "no artifact",
@@ -755,7 +806,8 @@ def _run_record(run_id, run):
         "pit_versions": sorted(run["pit"]),
         "probe_versions": sorted(run["probe"]),
         "hosts": [hosts[key] for key in sorted(hosts)],
-        "skipped": skipped,
+        "skipped": [{"runner_label": label, "reason": reason, "jobs": count}
+                    for (label, reason), count in sorted(skipped.items())],
     }
 
 
@@ -778,7 +830,7 @@ def day_records(dirs):
 def write_day_records(dirs, out_dir):
     """Merge the folders with the daily records in out_dir, and write one file for each day.
 
-    The merge key is the run ID and the job index. The same input gives the same
+    The merge is at the run level (see gather). The same input gives the same
     files, byte for byte. All files are checked before the first file is written.
     """
     inputs = list(dirs) + ([out_dir] if os.path.isdir(out_dir) else [])
