@@ -26,6 +26,12 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `s-elasticsearch` | S | Elasticsearch 8 services container | [services](/benchmarks/services/) | preset: gain | Not measured |
 | `s-opensearch` | S | OpenSearch 2 services container | [services](/benchmarks/services/) | preset: gain | Not measured |
 | `s-rabbitmq` | S | RabbitMQ 4 services container | [services](/benchmarks/services/) | tmpfs: gain | Not measured |
+| `s-etcd` | S | etcd 3.6 services container | [services](/benchmarks/services/) | tmpfs: gain; command: gain | Not measured; Not measured |
+| `s-redpanda` | S | Redpanda 26.3 services container | [services](/benchmarks/services/) | tmpfs: gain; dev: gain | Not measured; Not measured |
+| `s-cassandra` | S | Cassandra 5 services container | [services](/benchmarks/services/) | tmpfs: small gain; command: small gain | Not measured; Not measured |
+| `s-clickhouse` | S | ClickHouse 26.11 services container | [services](/benchmarks/services/) | tmpfs: unknown | Not measured |
+| `s-cockroachdb` | S | CockroachDB 26.4 services container | [services](/benchmarks/services/) | tmpfs: gain; command: gain | Not measured; Not measured |
+| `s-memcached` | S | Memcached 1.6 services container (negative control) | [services](/benchmarks/services/) | tmpfs: no difference | Not measured |
 | `d-compose-pg-redis` | D | docker compose: PostgreSQL and Redis | [docker](/benchmarks/docker/) | preset: gain; volumes-tmpfs: gain | Not measured; Not measured |
 | `d-compose-mysql-es` | D | docker compose: MySQL and Elasticsearch | [docker](/benchmarks/docker/) | preset: gain; volumes-tmpfs: gain | Not measured; Not measured |
 | `d-tc-go` | D | Testcontainers for Go: PostgreSQL and MySQL | [docker](/benchmarks/docker/) | preset-code: gain; volumes-tmpfs: gain | Not measured; Not measured |

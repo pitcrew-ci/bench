@@ -25,6 +25,16 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | Elasticsearch 8 services container (`s-elasticsearch`) | preset | gain | - | - | - | - | - | - | - | Not measured | not measured |
 | OpenSearch 2 services container (`s-opensearch`) | preset | gain | - | - | - | - | - | - | - | Not measured | not measured |
 | RabbitMQ 4 services container (`s-rabbitmq`) | tmpfs | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| etcd 3.6 services container (`s-etcd`) | tmpfs | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| etcd 3.6 services container (`s-etcd`) | command | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| Redpanda 26.3 services container (`s-redpanda`) | tmpfs | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| Redpanda 26.3 services container (`s-redpanda`) | dev | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| Cassandra 5 services container (`s-cassandra`) | tmpfs | small gain | - | - | - | - | - | - | - | Not measured | not measured |
+| Cassandra 5 services container (`s-cassandra`) | command | small gain | - | - | - | - | - | - | - | Not measured | not measured |
+| ClickHouse 26.11 services container (`s-clickhouse`) | tmpfs | unknown | - | - | - | - | - | - | - | Not measured | not measured |
+| CockroachDB 26.4 services container (`s-cockroachdb`) | tmpfs | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| CockroachDB 26.4 services container (`s-cockroachdb`) | command | gain | - | - | - | - | - | - | - | Not measured | not measured |
+| Memcached 1.6 services container (negative control) (`s-memcached`) | tmpfs | no difference | - | - | - | - | - | - | - | Not measured | not measured |
 
 ## Notes
 
@@ -34,3 +44,9 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 - `s-elasticsearch`: Expected gain is small.
 - `s-opensearch`: Expected gain is small.
 - `s-rabbitmq`: RabbitMQ has no pit preset. The tmpfs entry is written by hand.
+- `s-etcd`: etcd has no pit preset. The tmpfs entry is written by hand. The command entry adds tmpfs and the flag --unsafe-no-fsync (set with the variable ETCD_UNSAFE_NO_FSYNC). The workload is puts and transactions.
+- `s-redpanda`: Redpanda has no pit preset. The off entry uses the flags of --mode dev-container without --unsafe-bypass-fsync and without the write caching property. The dev entry uses --mode dev-container, which is already relaxed. The workload is produce with acks=all.
+- `s-cassandra`: Cassandra has no pit preset. The default image already uses commitlog_sync periodic with a period of 10 s. The command entry adds tmpfs and a period of 60 s. The start of the service is slow. The start time is not part of the timed run.
+- `s-clickhouse`: ClickHouse has no pit preset. The tmpfs entry is written by hand. The workload is many small inserts. Each insert writes one data part.
+- `s-cockroachdb`: CockroachDB has no pit preset. The tmpfs entry is written by hand. The command entry uses --store=type=mem and no tmpfs. The workload is single-row commits.
+- `s-memcached`: Memcached has no disk. The tmpfs entry mounts /tmp only. This cell is a negative control.
