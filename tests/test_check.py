@@ -115,6 +115,9 @@ if __name__ == "__main__":
 FAKE_PIT = """#!/usr/bin/env python3
 import sys
 
+if sys.argv[3] != "postgres":
+    sys.stderr.write('unknown preset "%s" (known: postgres, mysql)\\n' % sys.argv[3])
+    sys.exit(2)
 command = "" if "--no-command" in sys.argv else "    command: -c fsync=off"
 print("# note")
 print("services:")
@@ -166,6 +169,18 @@ class PresetsTest(unittest.TestCase):
 
     def test_equal(self):
         self.assertEqual(self.run_check(), [])
+
+    def test_service_without_a_pit_preset_is_skipped(self):
+        import stat
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pit = os.path.join(tmp, "pit")
+            with open(pit, "w") as handle:
+                handle.write(FAKE_PIT)
+            os.chmod(pit, os.stat(pit).st_mode | stat.S_IXUSR)
+            write(tmp, "cells/S/s-etcd/cell.json", json.dumps({"id": "s-etcd", "suite": "S", "variants": [{"id": "off"}, {"id": "tmpfs"}, {"id": "command"}]}))
+            write(tmp, ".github/workflows/suite-services.yml", "jobs: {}\n")
+            self.assertEqual(check.check_presets(tmp, pit), [])
 
     def test_env_differs(self):
         self.assertTrue(any("env POSTGRES_PASSWORD" in e for e in self.run_check(password="other")))

@@ -12,7 +12,6 @@
   "redpanda": {"image": "redpandadata/redpanda", "tag": "v26.3.1", "digest": "sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5"},
   "cassandra": {"image": "cassandra", "tag": "5", "digest": "sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31"},
   "clickhouse": {"image": "clickhouse/clickhouse-server", "tag": "26.11.9.22", "digest": "sha256:e47ce7b84f9a2308207c2da565311711397310dd70842a673ad157928008ff50"},
-  "mssql": {"image": "mcr.microsoft.com/mssql/server", "tag": "2022-latest", "digest": "sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f"},
   "cockroachdb": {"image": "cockroachdb/cockroach", "tag": "v26.4.2", "digest": "sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7"},
   "memcached": {"image": "memcached", "tag": "1.6.45", "digest": "sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923"},
   "debian": {"image": "debian", "tag": "12", "digest": "sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75"},

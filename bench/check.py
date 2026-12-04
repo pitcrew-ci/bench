@@ -183,6 +183,18 @@ def pit_entry(pit, name, no_command):
 IGNORED_ENV = {"opensearch": {"ingest.geoip.downloader.enabled"}}
 
 
+def pit_known_presets(pit):
+    """Return the set of preset names of pit, or None when pit does not list them.
+
+    pit prints the names in the error text of an unknown preset.
+    """
+    result = subprocess.run([pit, "garage", "preset", "none-such"], capture_output=True, text=True)
+    m = re.search(r"\(known: ([^)]*)\)", result.stderr + result.stdout)
+    if not m:
+        return None
+    return {name.strip() for name in m.group(1).split(",")}
+
+
 def check_presets(root=ROOT, pit=None):
     """Compare each preset and command entry of suite S with the output of pit."""
     errors = []
@@ -191,9 +203,12 @@ def check_presets(root=ROOT, pit=None):
         return ["no pit binary (set PIT or put pit on the PATH)"]
     workflow = os.path.join(root, ".github", "workflows", "suite-services.yml")
     blocks = workflow_service_blocks(workflow)
+    known = pit_known_presets(pit)
     for path in sorted(glob.glob(os.path.join(root, "cells", "S", "*", "cell.json"))):
         cell = _load(path)
         name = cell["id"][2:]
+        if known is not None and name not in known:
+            continue  # pit has no preset for this service, so there is nothing to compare
         variants = [v["id"] for v in cell["variants"]]
         for variant, no_command in (("preset", True), ("command", False)):
             if variant not in variants:
