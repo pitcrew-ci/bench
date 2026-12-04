@@ -1,1 +1,1 @@
-["x-seccomp-small"]
+["x-seccomp-small","x-apt-build-unsafeio","x-apt-build-tmpfs"]
