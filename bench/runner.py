@@ -3,6 +3,7 @@
 import glob
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -92,8 +93,55 @@ def _run_hook(path, env, timeout=None, cwd=None):
     return code, False
 
 
+# A line of the macOS `mount` program: "/dev/disk4 on /private/tmp/x (hfs, local, nodev)".
+MAC_MOUNT = re.compile(r"^(\S+) on (.+) \(([^,)]+)")
+# The file system type of a RAM disk of pit: tmpfs on Linux, HFS+ on macOS.
+RAM_FSTYPE = {"Linux": "tmpfs", "Darwin": "hfs"}
+
+
+def ram_fstype():
+    return RAM_FSTYPE["Darwin" if pitenv.is_macos() else "Linux"]
+
+
+def parse_mac_mounts(text):
+    """Return (mount point, file system type) pairs from the output of `mount` on macOS."""
+    found = []
+    for line in text.split("\n"):
+        m = MAC_MOUNT.match(line.strip())
+        if m:
+            found.append((m.group(2), m.group(3).strip()))
+    return found
+
+
+def mac_mounts():
+    try:
+        result = subprocess.run(["mount"], capture_output=True, text=True)
+    except OSError:
+        return []
+    return parse_mac_mounts(result.stdout) if result.returncode == 0 else []
+
+
+def mac_mount_fstype(path, mounts):
+    """Return the file system type of the mount that holds path, or None."""
+    path = os.path.realpath(path)
+    best = (-1, None)
+    for point, fstype in mounts:
+        if path == point or path.startswith(point.rstrip("/") + "/"):
+            if len(point) > best[0]:
+                best = (len(point), fstype)
+    return best[1]
+
+
+def mac_mounts_below(directory, mounts):
+    """Return the mount points below directory. On macOS each one is a RAM disk of an earlier run."""
+    directory = os.path.realpath(directory)
+    return [point for point, _ in mounts if point.startswith(directory + "/")]
+
+
 def mount_fstype(path, mountinfo="/proc/self/mountinfo"):
     """Return the file system type of the mount that holds path, or None."""
+    if pitenv.is_macos():
+        return mac_mount_fstype(path, mac_mounts())
     path = os.path.realpath(path)
     best = (-1, None)
     try:
@@ -114,6 +162,8 @@ def mount_fstype(path, mountinfo="/proc/self/mountinfo"):
 
 def tmpfs_mounts_below(directory, mountinfo="/proc/self/mountinfo"):
     """Return the tmpfs mount points below directory."""
+    if pitenv.is_macos():
+        return mac_mounts_below(directory, mac_mounts())
     directory = os.path.realpath(directory)
     found = []
     try:
@@ -139,6 +189,9 @@ def _mount_tmpfs(pit_bin, specs, work, base, local):
     env = pitenv.base_env(work, github_env)
     dirs = []
     cmd = [pit_bin, "undercut", "--profile", "fast", "--nosync", "off"]
+    if pitenv.is_macos():
+        # pit exits with 0 when it skips a RAM disk. With --strict it exits with 1.
+        cmd.append("--strict")
     for spec in specs:
         spec = spec.replace("{work}", work)
         directory = spec.rsplit(":", 1)[0]
@@ -153,6 +206,67 @@ def _mount_tmpfs(pit_bin, specs, work, base, local):
         else:
             raise RuntimeError("pit undercut --tmpfs failed")
     return dirs
+
+
+def _unmount(pit_bin, directories, work, local):
+    """Remove the tmpfs mounts or RAM disks of a variant. Return the error texts."""
+    errors = []
+    if not directories:
+        return errors
+    if pitenv.is_macos():
+        # A RAM disk is a device of hdiutil. pit unmounts and detaches it with the
+        # records of its revert manifest in the private results folder.
+        env = pitenv.base_env(work, os.path.join(work, "tmpfs.env"))
+        result = subprocess.run([pit_bin, "undercut", "--revert"], env=env, capture_output=True, text=True)
+        sys.stderr.write(result.stderr)
+        if result.returncode != 0:
+            if local:
+                warn("pit undercut --revert failed; the run goes on")
+            else:
+                errors.append("pit undercut --revert failed")
+        return errors
+    for directory in reversed(directories):
+        try:
+            _sudo(["umount", directory], local)
+            if os.path.isdir(directory):
+                try:
+                    os.rmdir(directory)
+                except OSError:
+                    pass
+        except RuntimeError as err:
+            errors.append(str(err))
+    return errors
+
+
+def drop_caches(local):
+    """Write the dirty pages and drop the page cache (Linux) or purge the disk cache (macOS)."""
+    subprocess.run(["sync"], check=False)
+    if pitenv.is_macos():
+        _sudo(["purge"], local)
+    else:
+        _sudo(["sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], local)
+
+
+def read_metrics(run_dir):
+    """Read metrics.txt of a run: one "name value" line for each metric.
+
+    A cell writes it for a number that is not a time, for example the tps of
+    pgbench. Return a dict of span attributes.
+    """
+    path = os.path.join(run_dir, "metrics.txt")
+    found = {}
+    if not os.path.exists(path):
+        return found
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            parts = line.split()
+            if len(parts) != 2 or not re.fullmatch(r"[a-z][a-z0-9_]*", parts[0]):
+                continue
+            try:
+                found["pitcrew.bench.metric." + parts[0]] = float(parts[1])
+            except ValueError:
+                continue
+    return found
 
 
 def _build_schedule(variants, blocks, warmup, seed_text):
@@ -214,10 +328,12 @@ def run_cell(
     if cell.get("kind") != "check" and variants[0]["id"] != "off":
         print("bench: the first variant must be off", file=sys.stderr)
         return 1
-    if "libnosync" in os.environ.get("LD_PRELOAD", ""):
+    if "libnosync" in os.environ.get("LD_PRELOAD", "") or "libnosync" in os.environ.get("DYLD_INSERT_LIBRARIES", ""):
         print("bench: the harness must not run with libnosync", file=sys.stderr)
         return 1
     lock = load_lock()
+    # A suite on other runners (suite M on macOS) names its label in BENCH_RUNNER_LABEL.
+    runner_label = os.environ.get("BENCH_RUNNER_LABEL") or lock["runner_label"]
     pit_bin = pit_bin or shutil.which("pit")
     if not pit_bin:
         print("bench: no pit binary on the PATH", file=sys.stderr)
@@ -248,7 +364,7 @@ def run_cell(
         "service.name": "pitcrew-bench",
         "service.version": VERSION,
         "pitcrew.bench.pit_version": lock["pit_version"],
-        "pitcrew.bench.runner_label": lock["runner_label"],
+        "pitcrew.bench.runner_label": runner_label,
         "pitcrew.bench.fsync_rate": rate_start,
     }
     spans_path = os.path.join(out_dir, "bench.otlp.jsonl")
@@ -278,6 +394,7 @@ def run_cell(
                 "BENCH_CELL_DIR": cell_dir,
                 "BENCH_WORK": work,
                 "BENCH_RUN_DIR": run_dir,
+                "BENCH_PIT": pit_bin,
             }
         )
         hooks = {h: os.path.join(cell_dir, h + ".sh") for h in ("up", "run", "stop", "down", "verify")}
@@ -304,13 +421,12 @@ def run_cell(
             data_dir = os.path.join(work, "data")
             if os.path.isdir(data_dir):
                 fstype = mount_fstype(data_dir)
-                if fstype == "tmpfs" and not variant.get("tmpfs") and exit_code == 0:
-                    print("bench: the data folder is on tmpfs in a variant with no tmpfs", file=sys.stderr)
+                if fstype == ram_fstype() and not variant.get("tmpfs") and exit_code == 0:
+                    print("bench: the data folder is on a RAM disk in a variant with no tmpfs", file=sys.stderr)
                     exit_code = 97
                     status_code = 1
             if exit_code == 0:
-                subprocess.run(["sync"], check=False)
-                _sudo(["sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], local or cell.get("kind") == "check")
+                drop_caches(local or cell.get("kind") == "check")
                 start_ns = time.time_ns()
                 t0 = time.monotonic_ns()
                 exit_code, _ = _run_hook(hooks["run"], env, timeout=cell.get("timeout_s", 300), cwd=run_dir)
@@ -324,18 +440,10 @@ def run_cell(
         # Stop the service first, then unmount, then clean up.
         if os.path.exists(hooks["stop"]):
             _run_hook(hooks["stop"], env, cwd=run_dir)
-        for directory in reversed(mounts):
-            try:
-                _sudo(["umount", directory], local)
-                if os.path.isdir(directory):
-                    try:
-                        os.rmdir(directory)
-                    except OSError:
-                        pass
-            except RuntimeError as err:
-                print("bench: " + str(err), file=sys.stderr)
-                status_code = 1
-                exit_code = exit_code or 98
+        for text in _unmount(pit_bin, mounts, work, local):
+            print("bench: " + text, file=sys.stderr)
+            status_code = 1
+            exit_code = exit_code or 98
         if os.path.exists(hooks["down"]):
             _run_hook(hooks["down"], env, cwd=run_dir)
         if volumes_on:
@@ -370,6 +478,7 @@ def run_cell(
             "pitcrew.bench.nosync_calls": count_nosync_calls(run_dir),
             "pitcrew.bench.data_fstype": fstype or "none",
         }
+        attributes.update(read_metrics(run_dir))
         size_file = os.path.join(run_dir, "data_bytes.txt")
         if os.path.exists(size_file):
             try:
@@ -408,7 +517,7 @@ def run_cell(
         "job_index": int(job_index),
         "seed": seed_text,
         "order": schedule,
-        "runner_label": lock["runner_label"],
+        "runner_label": runner_label,
         "pit_version": lock["pit_version"],
         "image_version": os.environ.get("ImageVersion", "local"),
         "run_id": os.environ.get("GITHUB_RUN_ID", "local"),

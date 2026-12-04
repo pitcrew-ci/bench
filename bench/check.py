@@ -99,6 +99,41 @@ def check_cells(root=ROOT):
     for cid in folders:
         if cid not in by_id:
             errors.append("cell folder %s is not in cells.json" % cid)
+    errors += check_macos(root, cells)
+    return errors
+
+
+MATRIX_RUNNER = re.compile(r"^\s*runner:\s*\[([^\]]*)\]")
+
+
+def check_macos(root, cells):
+    """Compare the cells of suite M with the workflow suite-macos.yml.
+
+    Each M cell names the runner labels of the matrix in "runners", and the
+    workflow runs each M cell.
+    """
+    errors = []
+    mac = [c for c in cells if c.get("suite") == "M"]
+    if not mac:
+        return errors
+    path = os.path.join(root, ".github", "workflows", "suite-macos.yml")
+    if not os.path.exists(path):
+        return ["suite M has cells, but .github/workflows/suite-macos.yml does not exist"]
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    labels = None
+    for line in text.split("\n"):
+        m = MATRIX_RUNNER.match(line)
+        if m:
+            labels = [v.strip().strip("'\"") for v in m.group(1).split(",") if v.strip()]
+            break
+    if labels is None:
+        return ["suite-macos.yml has no matrix line runner: [...]"]
+    for c in mac:
+        if c.get("runners") != labels:
+            errors.append("cell %s: runners differ from the matrix of suite-macos.yml" % c["id"])
+        if "cell: cells/M/%s\n" % c["id"] not in text:
+            errors.append("cell %s is not in suite-macos.yml" % c["id"])
     return errors
 
 

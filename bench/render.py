@@ -13,6 +13,7 @@ SUITES = [
     ("D", "Docker setups"),
     ("R", "Real upstream projects"),
     ("N", "Limits"),
+    ("M", "macOS runners"),
 ]
 
 PAGES = {
@@ -22,6 +23,7 @@ PAGES = {
     "real-world": ("Real upstream projects", "Results of the cells that run the test suites of upstream projects."),
     "toolchains": ("Toolchains", "Experiment on tuned and custom toolchains, with the decision rule and the outcome."),
     "limits": ("Limits", "Cases where pit gives no gain, a smaller gain, or breaks a job."),
+    "macos": ("macOS runners", "Results of the macOS cells (suite M), with one table for each runner label."),
     "runners": ("Runners", "Facts about the runners that the bench used."),
     "method": ("Method", "How the bench measures and how it computes the results."),
 }
@@ -76,17 +78,21 @@ class Results:
             self.runners = load_json(os.path.join(base, "runners.json"))
             self.date = (summary.get("generated_at") or "")[:10]
             for entry in summary["cells"]:
-                self.entries[(entry["cell"], entry["variant"])] = entry
+                # A cell of suite M has one entry for each runner label.
+                self.entries[(entry["cell"], entry["variant"], entry.get("runner_label"))] = entry
+                self.entries.setdefault((entry["cell"], entry["variant"]), entry)
 
-    def entry(self, cell, variant):
+    def entry(self, cell, variant, runner=None):
+        if runner is not None:
+            return self.entries.get((cell, variant, runner))
         return self.entries.get((cell, variant))
 
-    def label(self):
+    def label(self, runner=None):
         return "measured (campaign %s, %s, pit %s, runner %s)" % (
             self.campaign,
             self.date,
             self.manifest.get("pit_version", "unknown"),
-            self.manifest.get("runner_label", self.runner_label),
+            runner or self.manifest.get("runner_label", self.runner_label),
         )
 
 
@@ -108,12 +114,12 @@ def timed_header(extra=False):
     return ["| " + " | ".join(cols) + " |", "|" + " --- |" * len(cols)]
 
 
-def timed_rows(cell, results, extra=False, limits=False):
+def timed_rows(cell, results, extra=False, limits=False, runner=None):
     rows = []
     for variant in cell["variants"]:
         if variant == "off":
             continue
-        e = results.entry(cell["id"], variant)
+        e = results.entry(cell["id"], variant, runner) if runner else results.entry(cell["id"], variant)
         if e is None or e.get("kind") == "check":
             vals = ["-"] * 6
             result, label = NOT_MEASURED, "not measured"
@@ -130,7 +136,7 @@ def timed_rows(cell, results, extra=False, limits=False):
             saved = _interval(e["saved_s"])
             ratio = _interval(e["ratio"], "x")
             result = LIMIT_WORDS[e["verdict"]] if limits else e["verdict"]
-            label = results.label()
+            label = results.label(runner) if runner else results.label()
             billed = _fmt(e.get("billed_minutes_changed"), 2)
         cols = [_cell_name(cell), variant, _expected(cell, variant), jobs, vals[0], vals[1], vals[2], vals[3], saved, ratio, result, label]
         if extra:
@@ -198,6 +204,10 @@ def render_index(cells, results):
         res = []
         for v in c["variants"]:
             if v == "off" and c["kind"] == "timed":
+                continue
+            if c.get("runners"):
+                found = [r for r in c["runners"] if results.entry(c["id"], v, r)]
+                res.append("see macOS page" if found else NOT_MEASURED)
                 continue
             e = results.entry(c["id"], v)
             if e is None:
@@ -311,6 +321,58 @@ def render_limits(cells, results):
     return "\n".join(out)
 
 
+def _metrics_text(e):
+    """Return the metric medians of an entry as text, for example "tps: off 410.2, variant 1302.5"."""
+    m = (e or {}).get("metrics")
+    if not m:
+        return None
+    names = sorted(set((m.get("off") or {}).keys()) | set((m.get("on") or {}).keys()))
+    parts = []
+    for name in names:
+        parts.append("%s: off p50 %s, variant p50 %s" % (
+            name, _fmt((m.get("off") or {}).get(name)), _fmt((m.get("on") or {}).get(name))))
+    return "; ".join(parts)
+
+
+def render_macos(cells, results):
+    out = _front("macos")
+    out += [_status_line(results), "", TRANSFER, ""]
+    out += [
+        "On macOS, pit sets no job-wide library variable. A nosync variant starts its",
+        "program with `pit undercut exec`. A tmpfs variant uses the HFS+ RAM disk of pit.",
+        "Each runner label has its own table. The tables do not mix two labels.",
+        "",
+    ]
+    mac = [c for c in cells if c["page"] == "macos"]
+    labels = []
+    for c in mac:
+        for r in c.get("runners", []):
+            if r not in labels:
+                labels.append(r)
+    notes = []
+    for label in labels:
+        out += ["## %s" % label, ""]
+        out += timed_header()
+        metrics = []
+        for c in mac:
+            if label not in c.get("runners", []):
+                continue
+            out += timed_rows(c, results, runner=label)
+            for v in c["variants"]:
+                text = _metrics_text(results.entry(c["id"], v, label)) if v != "off" else None
+                if text:
+                    metrics.append("- `%s` %s: %s" % (c["id"], v, text))
+        if metrics:
+            out += ["", "Other numbers (p50 of the ok runs; a larger tps is better):", ""] + metrics
+        out.append("")
+    for c in mac:
+        if c.get("note"):
+            notes.append("- `%s`: %s" % (c["id"], c["note"]))
+    if notes:
+        out += ["## Notes", ""] + notes + [""]
+    return "\n".join(out)
+
+
 def render_runners(results):
     out = _front("runners")
     out += [TRANSFER, ""]
@@ -363,19 +425,23 @@ variants of its cell on the same machine.
    order. The seed comes from the campaign, the window, the cell and the
    job index.
 4. Before each run, the harness runs `sync` and drops the page cache.
+   On macOS, it runs `sync` and `purge`.
 5. A pair is the `off` run and one other run of the same half block.
    The saved seconds are the `off` time minus the variant time. The
    ratio is the `off` time divided by the variant time.
 6. The harness holds the `pit` environment. It passes `LD_PRELOAD` only
    to the runs of a nosync variant. An `off` run never loads the
    library. The harness fails the job if an `off` run has a nosync
-   record.
+   record. On macOS, the harness passes `PIT_NOSYNC_LIB` only to the
+   runs of a nosync variant, and the cell starts its program with
+   `pit undercut exec`.
 
 ## Sample size
 
 A campaign has three windows on three different days. Each window runs
-five jobs for each cell. All jobs use one runner label. The tables never
-mix two runner labels.
+five jobs for each cell. The Linux suites use one runner label. Suite M
+runs on three macOS runner labels, and each label has its own table. The
+tables never mix two runner labels.
 
 ## Runner facts and the fsync rate
 
@@ -435,6 +501,7 @@ def render_all(cells_path, results_dir, out_dir):
         "real-world.md": render_suite_page("real-world", cells, results),
         "toolchains.md": render_toolchains(cells, results),
         "limits.md": render_limits(cells, results),
+        "macos.md": render_macos(cells, results),
         "runners.md": render_runners(results),
         "method.md": render_method(),
     }

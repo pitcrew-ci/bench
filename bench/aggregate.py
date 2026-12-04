@@ -117,28 +117,31 @@ def aggregate(in_dir, campaign, out_dir, archive=None):
         run_ids.add(run_id)
         job_id = "%s-%s-%s" % (job["window"], job["job_index"], run_id)
         for run in otlp.read_runs(spans_path):
-            samples.append(
-                {
-                    "campaign": job["campaign"],
-                    "window": job["window"],
-                    "suite": run.get("suite", job.get("suite")),
-                    "cell": run["cell"],
-                    "variant": run["variant"],
-                    "job_index": job["job_index"],
-                    "job_id": job_id,
-                    "block": run["block"],
-                    "half": run.get("half"),
-                    "position": run["position"],
-                    "warmup": run["warmup"],
-                    "status": run["status"],
-                    "exit_code": run["exit_code"],
-                    "duration_s": run["duration_s"],
-                    "nosync_calls": run.get("nosync_calls", 0),
-                    "fsync_rate": job.get("fsync_rate_start"),
-                    "runner_label": job.get("runner_label"),
-                    "pit_version": job.get("pit_version"),
-                }
-            )
+            sample = {
+                "campaign": job["campaign"],
+                "window": job["window"],
+                "suite": run.get("suite", job.get("suite")),
+                "cell": run["cell"],
+                "variant": run["variant"],
+                "job_index": job["job_index"],
+                "job_id": job_id,
+                "block": run["block"],
+                "half": run.get("half"),
+                "position": run["position"],
+                "warmup": run["warmup"],
+                "status": run["status"],
+                "exit_code": run["exit_code"],
+                "duration_s": run["duration_s"],
+                "nosync_calls": run.get("nosync_calls", 0),
+                "fsync_rate": job.get("fsync_rate_start"),
+                "runner_label": job.get("runner_label"),
+                "pit_version": job.get("pit_version"),
+            }
+            # A cell can record numbers that are not times (metrics.txt), for example tps.
+            metrics = {k[len("metric."):]: v for k, v in run.items() if k.startswith("metric.")}
+            if metrics:
+                sample["metrics"] = metrics
+            samples.append(sample)
         for key in ("fsync_rate_start", "fsync_rate_end"):
             if job.get(key) is not None:
                 rates.append(job[key])
