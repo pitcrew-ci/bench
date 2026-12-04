@@ -1,0 +1,133 @@
+name: experiments-py-node
+
+# X3a: measure speed-ups for Python and Node CI jobs. Each job runs the variants
+# interleaved (off, x, y, then y, x, off ...) and prints one line per measurement:
+# exp <id> <variant> <metric>=<value>. A matrix entry "<exp>:<workloads>" runs a part
+# of the workloads of one experiment. Other runs share the runner pool, so this
+# workflow runs at most 3 jobs at the same time.
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiments:
+        description: JSON list of matrix entries, or "all"
+        type: string
+        default: all
+      rounds:
+        description: Rounds per job (each round runs every variant once)
+        type: string
+        default: '5'
+      jobs:
+        description: JSON list of job numbers
+        type: string
+        default: '[1,2,3]'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      exps: ${{ steps.p.outputs.exps }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      rounds: ${{ steps.p.outputs.rounds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          WANT: ${{ inputs.experiments || 'all' }}
+          ROUNDS: ${{ inputs.rounds || '5' }}
+          JOBS: ${{ inputs.jobs || '[1,2,3]' }}
+        run: |
+          all='["x-npm-env","x-pip-nocompile","x-node-semispace","x-node-compile-cache","x-node-cache-shape","x-py-cov-sysmon","x-pytest-xdist-pgtpl:sqlalchemy","x-pytest-xdist-pgtpl:wagtail","x-py-interpreter-bolt","x-native-jobs:classic-level,sqlite3","x-native-jobs:lxml"]'
+          if [ "$WANT" = all ]; then want="$all"; else want="$WANT"; fi
+          {
+            echo "exps=$(jq -c . <<<"$want")"
+            echo "jobs=$(jq -c . <<<"$JOBS")"
+            echo "rounds=$ROUNDS"
+          } >>"$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    name: ${{ matrix.exp }} job ${{ matrix.job }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: write # only to delete the cache entries of x-node-cache-shape
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        exp: ${{ fromJSON(needs.plan.outputs.exps) }}
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      X_ROUNDS: ${{ needs.plan.outputs.rounds }}
+      X_OUT: ${{ github.workspace }}/x3a-results.txt
+      X_JOB: ${{ matrix.job }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: split the matrix entry
+        id: m
+        env:
+          ENTRY: ${{ matrix.exp }}
+        run: |
+          exp="${ENTRY%%:*}"
+          wl=""
+          case "$ENTRY" in *:*) wl="${ENTRY#*:}"; wl="${wl//,/ }" ;; esac
+          echo "exp=$exp" >>"$GITHUB_OUTPUT"
+          echo "X_WL=$wl" >>"$GITHUB_ENV"
+          echo "job exp=$ENTRY job=${{ matrix.job }} run=${{ github.run_id }} attempt=${{ github.run_attempt }}" | sed 's/^/note /' >>"$X_OUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: contains(fromJSON('["x-npm-env","x-node-semispace","x-node-compile-cache","x-node-cache-shape","x-native-jobs"]'), steps.m.outputs.exp)
+        with:
+          node-version: 22
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.m.outputs.exp == 'x-py-cov-sysmon'
+        with:
+          python-version: |
+            3.14
+            3.12
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: py
+        if: contains(fromJSON('["x-pip-nocompile","x-pytest-xdist-pgtpl","x-py-interpreter-bolt","x-native-jobs"]'), steps.m.outputs.exp)
+        with:
+          python-version: '3.12'
+      - name: experiment
+        if: steps.m.outputs.exp != 'x-node-cache-shape'
+        env:
+          EXP: ${{ steps.m.outputs.exp }}
+          X_PY_TOOL: ${{ steps.py.outputs.python-path }}
+        run: experiments/py-node/"$EXP".sh
+      - name: experiment (with the cache service token)
+        if: steps.m.outputs.exp == 'x-node-cache-shape'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { execFileSync } = require('child_process');
+            execFileSync('bash', ['experiments/py-node/x-node-cache-shape.sh'], { stdio: 'inherit', env: process.env });
+      - name: delete the cache entries of this job
+        if: always() && steps.m.outputs.exp == 'x-node-cache-shape'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: x3a-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.job }}-
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --key "$PREFIX" --json id -q '.[].id' |
+            xargs -r -n1 gh cache delete -R "$GITHUB_REPOSITORY"
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/docker/summary.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x3a-${{ steps.m.outputs.exp }}-${{ strategy.job-index }}
+          path: x3a-results.txt
+          if-no-files-found: ignore
