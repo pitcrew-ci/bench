@@ -44,11 +44,17 @@ The prep job makes the lock files from the pinned `package-lock.json`:
   first writes a `pnpm-workspace.yaml` with the same folders.
 - bun: `bun pm migrate` writes `bun.lock`.
 
-Each conversion runs with only `package-lock.json` in the folder. A conversion is fair when
+Each conversion runs with only `package-lock.json` in the folder. A made lock file is in the
+project folder only during its own install, so a check such as `prettier --check .` does not
+see it. A conversion is fair when
 the conversion, the install with `--frozen-lockfile` and the project command all pass. If
 one of them fails, the run jobs do not measure that variant, and the note `verify fair` gives
-the reason. pnpm and bun do not run the install scripts of dependencies by default. npm runs
-them. The prep notes record the scripts that pnpm and bun did not run.
+the reason. npm runs the build scripts of dependencies. pnpm and bun do not run them by default, and
+pnpm 12 stops the install with `ERR_PNPM_IGNORED_BUILDS`. So that all three run the same
+scripts, the prep job records the blocked packages. The pnpm install then gets
+`--allow-build=<names>`, and the bun install is followed by `bun pm trust --all`. The time of
+the scripts is part of the install time. The notes `verify pnpm allow_build` and
+`verify bun blocked` give the packages.
 
 ## Method
 
@@ -57,7 +63,7 @@ them. The prep notes record the scripts that pnpm and bun did not run.
 - Before each measurement the job removes all package caches, all `node_modules` folders, the
   build output (`git clean -ffdx`), the compile cache, the private temporary folder (tsx keeps
   a cache there), and empties the page cache.
-- The project command runs with the same `node` (from `actions/setup-node`, Node 22) for all
+- The project command runs with the same `node` (from `actions/setup-node`, Node 24; the `.nvmrc` of boiler asks for 24, and npm 10 of Node 22 refuses its lock file) for all
   variants.
 - The pnpm and bun versions are pinned in `lib.sh`.
 - A job stops its rounds when the next round does not fit in its time budget (`budget_s`).
@@ -70,7 +76,7 @@ python3 experiments/node-install/aggregate.py results/*/x7-results.txt
 
 The table gives the pooled median, the IQR (Q1 to Q3), n, the gain of the medians and the
 gain in each job. Verdict rule: SHIP when the variant median is lower, the IQRs do not overlap
-and the gain in each job is negative. NO when the variant median is equal or higher. MAYBE in
+and the gain in each job is negative, with n >= 5 on each side. NO when the variant median is equal or higher. MAYBE in
 all other cases. A change inside the spread is not a SHIP.
 
 ## Plan of the full run

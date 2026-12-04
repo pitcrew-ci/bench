@@ -24,7 +24,6 @@ pnpm_ok=1 bun_ok=1 pnpm_why=ok bun_why=ok
 ws=$(jq -r '(.workspaces // []) | if type == "object" then .packages else . end | .[]' "$P/package.json")
 if [ -n "$ws" ] && [ ! -f "$P/pnpm-workspace.yaml" ]; then
   { echo "packages:"; while read -r w; do echo "  - '$w'"; done <<<"$ws"; } >"$LOCK_DIR/pnpm-workspace.yaml"
-  cp "$LOCK_DIR/pnpm-workspace.yaml" "$P/"
   note "verify pnpm_workspace_yaml=made folders=$(tr '\n' ',' <<<"$ws")"
 fi
 # Each conversion reads package-lock.json only: the other new lock file is not in the folder.
@@ -34,8 +33,10 @@ else
   bun_ok=0 bun_why=migrate_failed
   tail -20 "$X_WORK/bun-migrate.log"
 fi
+if [ -f "$LOCK_DIR/pnpm-workspace.yaml" ]; then cp "$LOCK_DIR/pnpm-workspace.yaml" "$P/"; fi
 if (cd "$P" && pnpm import >"$X_WORK/pnpm-import.log" 2>&1) && [ -f "$P/pnpm-lock.yaml" ]; then
   mv "$P/pnpm-lock.yaml" "$LOCK_DIR/"
+  rm -f "$P/pnpm-workspace.yaml"
 else
   pnpm_ok=0 pnpm_why=import_failed
   tail -20 "$X_WORK/pnpm-import.log"
@@ -64,9 +65,16 @@ cache_save ncc "$NCC"
 # pnpm and bun: the first install fills the store or the cache. The project command must pass.
 if [ "$pnpm_ok" = 1 ]; then
   clean_state
+  # A first try finds the dependencies with build scripts (pnpm stops with ERR_PNPM_IGNORED_BUILDS).
+  if ! i_pnpm; then
+    grep -oE 'Ignored build scripts: .*' "$X_WORK/pnpm.log" | head -1 | sed 's/^Ignored build scripts: //' |
+      tr ',' '\n' | sed -E 's/^ *//; s/@[^@]+$//' | grep -v '^$' | paste -sd, - >"$LOCK_DIR/pnpm-allow.txt" || true
+    note "verify pnpm allow_build=$(cat "$LOCK_DIR/pnpm-allow.txt")"
+    clean_state
+  fi
   if timed "$E" pnpm cold_install_ms i_pnpm; then
     if timed "$E" pnpm check_ms check; then
-      note "verify pnpm store_mb=$(du -sm "$PNPM_STORE" | cut -f1) ignored_builds=$(grep -oiE 'ignored build scripts: [^|]*' "$X_WORK/pnpm.log" | head -1 | tr -d ' ' || true)"
+      note "verify pnpm store_mb=$(du -sm "$PNPM_STORE" | cut -f1)"
       cache_save pnpm "$PNPM_STORE"
     else
       pnpm_ok=0 pnpm_why=check_failed
@@ -79,9 +87,15 @@ if [ "$pnpm_ok" = 1 ]; then
 fi
 if [ "$bun_ok" = 1 ]; then
   clean_state
+  # A first install finds the blocked scripts. The timed install then runs them.
+  if i_bun; then
+    (cd "$P" && bun pm untrusted 2>/dev/null | grep -oE '^\./node_modules/\S+' | sed 's|^\./node_modules/||') >"$LOCK_DIR/bun-trust.txt" || true
+    note "verify bun blocked=$(grep -oE 'Blocked [0-9]+ postinstall' "$X_WORK/bun.log" | tr -dc '0-9' || true) trust=$(paste -sd, "$LOCK_DIR/bun-trust.txt")"
+  fi
+  clean_state
   if timed "$E" bun cold_install_ms i_bun; then
     if timed "$E" bun check_ms check; then
-      note "verify bun cache_mb=$(du -sm "$BUN_CACHE" | cut -f1) blocked=$(grep -oE 'Blocked [0-9]+ postinstall' "$X_WORK/bun.log" | tr -dc '0-9' || true)"
+      note "verify bun cache_mb=$(du -sm "$BUN_CACHE" | cut -f1)"
       cache_save bun "$BUN_CACHE"
     else
       bun_ok=0 bun_why=check_failed

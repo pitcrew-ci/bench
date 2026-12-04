@@ -113,10 +113,6 @@ clean_state() {
   find "$TMPDIR" -mindepth 1 -delete 2>/dev/null || true
   git -C "$P" clean -ffdxq
   git -C "$P" checkout -q -- .
-  local f
-  for f in pnpm-lock.yaml pnpm-workspace.yaml bun.lock; do
-    if [ -f "$LOCK_DIR/$f" ]; then cp "$LOCK_DIR/$f" "$P/$f"; fi
-  done
   sync
   if sudo -n true 2>/dev/null; then echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null; fi
 }
@@ -127,8 +123,27 @@ i_npm_quiet() {
   (cd "$P" && NPM_CONFIG_AUDIT=false NPM_CONFIG_FUND=false NPM_CONFIG_UPDATE_NOTIFIER=false \
     NPM_CONFIG_PROGRESS=false NPM_CONFIG_LOGLEVEL=error npm ci "${P_NPM_FLAGS[@]}" >"$X_WORK/npm-quiet.log" 2>&1)
 }
-i_pnpm() { (cd "$P" && pnpm install --frozen-lockfile --store-dir "$PNPM_STORE" >"$X_WORK/pnpm.log" 2>&1); }
-i_bun() { (cd "$P" && bun install --frozen-lockfile >"$X_WORK/bun.log" 2>&1); }
+# The made lock files are in the project folder only for their own install. A project
+# command such as "prettier --check ." must not see them.
+locks_in() { local f; for f in "$@"; do if [ -f "$LOCK_DIR/$f" ]; then cp "$LOCK_DIR/$f" "$P/$f"; fi; done; }
+locks_out() { (cd "$P" && rm -f "$@"); }
+# npm runs the build scripts of dependencies. pnpm and bun do not by default. To run the same
+# scripts, the prep job records the blocked packages: pnpm-allow.txt (names for --allow-build)
+# and bun-trust.txt (a "bun pm trust --all" after the install). The time of the scripts is in
+# install_ms.
+i_pnpm() {
+  local allow=()
+  if [ -s "$LOCK_DIR/pnpm-allow.txt" ]; then allow=("--allow-build=$(cat "$LOCK_DIR/pnpm-allow.txt")"); fi
+  locks_in pnpm-lock.yaml pnpm-workspace.yaml
+  (cd "$P" && pnpm install --frozen-lockfile --store-dir "$PNPM_STORE" "${allow[@]}" >"$X_WORK/pnpm.log" 2>&1) || return 1
+  locks_out pnpm-lock.yaml pnpm-workspace.yaml
+}
+i_bun() {
+  locks_in bun.lock
+  (cd "$P" && bun install --frozen-lockfile >"$X_WORK/bun.log" 2>&1) || return 1
+  if [ -s "$LOCK_DIR/bun-trust.txt" ]; then (cd "$P" && bun pm trust --all >>"$X_WORK/bun.log" 2>&1) || return 1; fi
+  locks_out bun.lock
+}
 # The no-op check of a restored node_modules: the lock file hash that the save wrote.
 i_nm_check() { [ "$(cat "$P/node_modules/.x7-lock-hash" 2>/dev/null)" = "$(sha256sum "$P/package-lock.json" | cut -d' ' -f1)" ]; }
 # The project command. It runs with node from the setup-node step for every variant.

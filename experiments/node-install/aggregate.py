@@ -11,7 +11,7 @@ of the base and of the variant, n, the gain of the pooled medians, the gain in e
   SHIP   the variant median is lower, the IQRs do not overlap (variant Q3 < base Q1),
          and the gain in each job is negative
   NO     the variant median is equal or higher, or the variant has no sample
-  MAYBE  all other cases: lower, but inside the spread or not lower in each job
+  MAYBE  all other cases: lower, but inside the spread, not lower in each job, or n < 5
 A change inside the spread is not a SHIP.
 Usage: aggregate.py <results.txt> [more files ...]
 """
@@ -81,6 +81,8 @@ def verdict(bv, vv, job_gains):
     mb, mv = statistics.median(bv), statistics.median(vv)
     if mv >= mb:
         return "NO"
+    if min(len(bv), len(vv)) < 5:
+        return "MAYBE (n < 5)"
     if q(vv)[1] < q(bv)[0] and job_gains and all(g < 0 for g in job_gains):
         return "SHIP"
     return "MAYBE"
@@ -149,7 +151,7 @@ def main(paths):
             out.append("")
         for j in prep + run:
             for t in j["notes"]:
-                if t.startswith(("verify fair", "verify lock", "fail", "budget", "verify pnpm", "verify bun", "verify ncc", "verify nm")):
+                if t.startswith(("verify fair", "verify lock", "fail", "budget", "verify pnpm", "verify bun", "verify fair", "verify ncc", "verify nm")):
                     out.append("- %s" % t)
         out.append("")
     print("\n".join(out))
