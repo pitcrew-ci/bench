@@ -13,7 +13,7 @@ import urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
 import svc  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 60)
+CASES = svc.env_int("BENCH_S_CASES", 600)
 DOCS = svc.env_int("BENCH_S_DOCS", 20)
 
 

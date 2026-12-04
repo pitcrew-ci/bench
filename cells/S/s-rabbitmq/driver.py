@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import pika  # noqa: E402
 import svc  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 100)
+CASES = svc.env_int("BENCH_S_CASES", 1500)
 MESSAGES = svc.env_int("BENCH_S_MESSAGES", 50)
 
 

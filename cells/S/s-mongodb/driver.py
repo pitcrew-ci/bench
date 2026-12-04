@@ -8,7 +8,7 @@ import pymongo  # noqa: E402
 import svc  # noqa: E402
 from pymongo.write_concern import WriteConcern  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 300)
+CASES = svc.env_int("BENCH_S_CASES", 2800)
 ROWS = svc.env_int("BENCH_S_ROWS", 40)
 
 

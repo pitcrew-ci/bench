@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import redis  # noqa: E402
 import svc  # noqa: E402
 
-CASES = svc.env_int("BENCH_S_CASES", 300)
+CASES = svc.env_int("BENCH_S_CASES", 1800)
 COMMANDS = svc.env_int("BENCH_S_COMMANDS", 200)
 
 
