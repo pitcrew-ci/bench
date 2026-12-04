@@ -1,1 +1,1 @@
-{"rounds": 1, "jobs": [1], "parts": "a b c"}
+{"rounds": 5, "jobs": [1, 2, 3], "parts": "a b c"}
