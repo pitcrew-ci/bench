@@ -21,10 +21,6 @@ on:
         description: Jobs per experiment
         type: string
         default: '3'
-  # TEMPORARY: start the runs from the branch. Remove before the merge.
-  push:
-    branches: [exp/x3c-build-svc]
-    paths: [experiments/build-svc/run.json]
 
 permissions:
   contents: read
@@ -46,12 +42,6 @@ jobs:
           ROUNDS: ${{ inputs.rounds }}
           JOBS: ${{ inputs.jobs }}
         run: |
-          f=experiments/build-svc/run.json
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            WANT=$(jq -r '.experiments | if type == "string" then . else tojson end' "$f")
-            ROUNDS=$(jq -r .rounds "$f")
-            JOBS=$(jq -r .jobs "$f")
-          fi
           python3 experiments/build-svc/plan.py "$WANT" "$ROUNDS" "$JOBS" | tee -a "$GITHUB_OUTPUT"
 
   main:
