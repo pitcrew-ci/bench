@@ -1,1 +1,1 @@
-{"experiments": ["x-node-semispace:nest-build","x-py-interpreter-bolt:mypy","x-native-jobs:classic-level,sqlite3","x-native-jobs:lxml"], "rounds": "1", "jobs": [1]}
+{"experiments": ["x-py-interpreter-bolt"], "rounds": "1", "jobs": [1]}

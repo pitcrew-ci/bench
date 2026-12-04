@@ -62,10 +62,12 @@ done
 
 w_black_tests() { (cd "$SRC" && "$1/bin/python" -m pytest tests --run-optional no_jupyter --numprocesses auto -p no:cacheprovider -q >"$WORK/black-$2.log" 2>&1); }
 w_mypy() {
-  # The mypy self-check (mypy_self_check.ini) from the source tree, with no cache. The source
-  # tree is on sys.path first, so the checker is pure Python. Type errors are not a failure;
-  # a blocking error is. Only a summary line that names the count of checked files is a pass.
-  (cd "$MYPY_SRC" && "$1/bin/python" -m mypy --config-file mypy_self_check.ini --cache-dir=/dev/null -p mypy >"$WORK/mypy-$2.log" 2>&1) ||
+  # The mypy self-check (mypy_self_check.ini: 4 workers, sqlite cache) from the source tree,
+  # with an empty cache directory. Parallel mode needs a cache, so /dev/null does not work.
+  # The source tree is on sys.path first, so the checker is pure Python. Type errors are not
+  # a failure; a blocking error is. Only a summary line with the count of checked files passes.
+  rm -rf "$WORK/mypy-cache"
+  (cd "$MYPY_SRC" && "$1/bin/python" -m mypy --config-file mypy_self_check.ini --cache-dir="$WORK/mypy-cache" -p mypy >"$WORK/mypy-$2.log" 2>&1) ||
     grep -qE '^(Success|Found .* errors? in .*)\(checked [0-9]+ source files\)' "$WORK/mypy-$2.log"
 }
 
