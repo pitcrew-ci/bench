@@ -9,9 +9,6 @@ on:
   schedule:
     - cron: '37 5 * * *'
   workflow_dispatch:
-  # TEMPORARY: the smoke run of the pull request. Remove in the last commit.
-  push:
-    branches: [feat/runner-census]
 
 permissions:
   contents: read
