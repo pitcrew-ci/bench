@@ -10,7 +10,7 @@ trap 'rm -rf "$tmp"' EXIT
 ids=$(gh api --paginate "repos/$repo/actions/runs/$run/jobs?per_page=100&filter=latest" \
   --jq '.jobs[] | select(.name | startswith("k7 ")) | select(.conclusion == "success") | .id')
 for id in $ids; do
-  gh api "repos/$repo/actions/jobs/$id/logs" >"$tmp/$id.log" 2>/dev/null || continue
+  gh api --allow-escape-sequences "repos/$repo/actions/jobs/$id/logs" >"$tmp/$id.log" 2>/dev/null || continue
   python3 "$(dirname "$0")/k7-collect.py" "$tmp/$id.log" >>"$out" || true
 done
 echo "k7 lines: $(wc -l <"$out")"
