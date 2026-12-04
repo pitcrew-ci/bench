@@ -5,4 +5,3 @@ source "$BENCH_CELL_DIR/../common/lib.sh"
 port=$(svc_port)
 export PGHOST=127.0.0.1 PGPORT="$port" PGUSER=postgres PGPASSWORD=postgres
 PGPASSWORD=postgres dropdb -h 127.0.0.1 -p "$port" -U postgres --if-exists wagtail
-PGPASSWORD=postgres createdb -h 127.0.0.1 -p "$port" -U postgres wagtail
