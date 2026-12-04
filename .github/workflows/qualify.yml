@@ -2,6 +2,7 @@ name: qualify
 
 # The qualification gate of one cell of suite R: prepare, then 5 off runs.
 # The job summary has the time and the status of each run.
+# The job has a PostgreSQL and a MySQL service. The input db says which one the cell uses.
 
 on:
   workflow_dispatch:
@@ -10,6 +11,11 @@ on:
         description: Cell ID, for example r-rails
         type: string
         required: true
+      db:
+        description: Database of the cell (postgres, mysql or none)
+        type: choice
+        options: [postgres, mysql, none]
+        default: postgres
 
 permissions:
   contents: read
@@ -18,12 +24,44 @@ jobs:
   qualify:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    services:
+      pg_off:
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        env:
+          POSTGRES_INITDB_ARGS: --no-sync
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      mysql_off:
+        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
+        if: ${{ inputs.cell == 'r-rails' }}
+        with:
+          ruby-version: '3.4'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ inputs.cell == 'r-keystone' }}
+        with:
+          node-version: '26'
       - name: Run the gate
         env:
           CELL: ${{ inputs.cell }}
+          DB: ${{ inputs.db }}
+          PG_ID: ${{ job.services.pg_off.id }}
+          MYSQL_ID: ${{ job.services.mysql_off.id }}
         run: |
+          if [ "$DB" = mysql ]; then
+            export BENCH_SVC_OFF_ID="$MYSQL_ID" BENCH_SVC_OFF_PORT=3306
+          elif [ "$DB" = postgres ]; then
+            export BENCH_SVC_OFF_ID="$PG_ID" BENCH_SVC_OFF_PORT=5432
+          fi
           python3 -m bench qualify --cell "cells/R/$CELL" --runs 5 --summary "$GITHUB_STEP_SUMMARY"
