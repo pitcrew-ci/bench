@@ -73,6 +73,10 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `t4-go-cold` | T | Go caches on tmpfs, empty caches | [toolchains](/benchmarks/toolchains/) | tmpfs: Not measured before the run | Not measured |
 | `t4-go-warm` | T | Go caches on tmpfs, full caches | [toolchains](/benchmarks/toolchains/) | tmpfs: Not measured before the run | Not measured |
 | `t5-linker` | T | Linker: default ld against mold, Rust program | [toolchains](/benchmarks/toolchains/) | mold: Not measured before the run | Not measured |
+| `m-go-sync` | M | Go program, small files with one Sync for each file (macOS) | [macos](/benchmarks/macos/) | nosync: gain | Not measured |
+| `m-sqlite-fullfsync` | M | SQLite file with fullfsync=ON, autocommit inserts (macOS) | [macos](/benchmarks/macos/) | nosync: gain | Not measured |
+| `m-pg-garage` | M | PostgreSQL 17 from Homebrew, pgbench with one client (macOS) | [macos](/benchmarks/macos/) | garage: gain; nosync: gain | Not measured; Not measured |
+| `m-fio-ramdisk` | M | fio random writes with fsync, RAM disk against the runner disk (macOS) | [macos](/benchmarks/macos/) | tmpfs: gain | Not measured |
 
 ## Host programs (suite H)
 

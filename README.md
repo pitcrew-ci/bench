@@ -19,6 +19,23 @@ baseline.
 The bench gives the same weight to questions 3 and 4 as to questions 1
 and 2. A cell with a bad result stays in the tables.
 
+## Suites
+
+| Letter | Suite | Runner | Workflow |
+| --- | --- | --- | --- |
+| H | Host programs | `ubuntu-24.04` | `suite-host.yml` |
+| S | `services:` containers | `ubuntu-24.04` | `suite-services.yml` |
+| D | Docker setups | `ubuntu-24.04` | `suite-docker.yml` |
+| R | Real upstream projects | `ubuntu-24.04` | `suite-real.yml` |
+| N | Limits | `ubuntu-24.04` | `suite-negative.yml` |
+| T | Toolchains (off by default) | `ubuntu-24.04` | `suite-toolchain.yml` |
+| M | macOS (off by default) | `macos-15`, `macos-26`, `macos-15-intel` | `suite-macos.yml` |
+
+Suite M runs the cells of `cells/M` on three macOS runner labels. Each
+label has its own table. On macOS, `pit` sets no job-wide library
+variable. A nosync variant of suite M starts its program with
+`pit undercut exec`. The variant `tmpfs` uses the HFS+ RAM disk of `pit`.
+
 ## Labels
 
 Each public number has one label.
@@ -57,11 +74,12 @@ Local numbers are not results of a campaign. Do not publish them.
 
 A person starts a campaign with the workflow `campaign.yml`
 (`workflow_dispatch`). The inputs are `campaign`, `window`, `suites`,
-`jobs` and `salt`. At most 8 bench jobs run at the same time. Only one
-campaign runs at a time. The collect workflow opens a pull request with
-the aggregated results. A person reviews and merges it.
-
-The workflow `campaign.yml` is not in the repository yet.
+`job_indexes` and `salt`. At most 8 Linux bench jobs run at the same
+time. Add the letter `M` to `suites` to run suite M. Suite M runs at the
+same time as the Linux suites, with at most 5 macOS jobs. A macOS minute
+costs 10 Linux minutes. Only one campaign runs at a time. The collect
+workflow opens a pull request with the aggregated results. A person
+reviews and merges it.
 
 ## Credits
 

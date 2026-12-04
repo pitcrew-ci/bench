@@ -1,0 +1,8 @@
+{
+  "id": "m-fio-ramdisk", "suite": "M", "kind": "timed",
+  "blocks": 2, "warmup": true, "timeout_s": 600,
+  "variants": [
+    {"id": "off"},
+    {"id": "tmpfs", "tmpfs": ["{work}/data:1g"]}
+  ]
+}
