@@ -31,11 +31,6 @@ on:
         description: Most jobs at the same time
         type: string
         default: '10'
-  push:
-    branches: [exp/x8-services]
-    paths:
-      - experiments/services-start/**
-      - .github/workflows/experiments-services-start.yml
 
 permissions:
   contents: read
@@ -59,15 +54,6 @@ jobs:
           ROUNDS: ${{ inputs.rounds || '10' }}
           PAR: ${{ inputs.max_parallel || '10' }}
         run: |
-          # A push to the experiment branch runs the plan in push-plan.json.
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            f=experiments/services-start/push-plan.json
-            LABELS=$(jq -c '.labels' "$f")
-            DBS=$(jq -c '.dbs' "$f")
-            VARIANTS=$(jq -c '.variants' "$f")
-            ROUNDS=$(jq -r '.rounds' "$f")
-            PAR=$(jq -r '.max_parallel' "$f")
-          fi
           {
             echo "include=$(python3 experiments/services-start/plan.py "$LABELS" "$DBS" "$VARIANTS" "$ROUNDS")"
             echo "par=$((PAR))"
