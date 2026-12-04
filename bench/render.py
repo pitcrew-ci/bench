@@ -438,7 +438,8 @@ variants of its cell on the same machine.
 
 ## Sample size
 
-A campaign has three windows on three different days. Each window runs
+A campaign has three windows. The campaign 2026-12-pit-0.3.1 ran windows
+1 to 3 on 2026-12-04, at the request of the operator. Each window runs
 five jobs for each cell. The Linux suites use one runner label. Suite M
 runs on three macOS runner labels, and each label has its own table. The
 tables never mix two runner labels.

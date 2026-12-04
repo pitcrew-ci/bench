@@ -1,0 +1,51 @@
+name: census-collect
+
+# Download the census artifacts of the last days, write the daily records in
+# results/census, build results/runner-index.json,
+# and open a pull request. The operator reads the diff of the JSON and merges.
+# The workflow does not merge.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Number of days to collect (the artifacts stay 30 days)
+        type: string
+        default: '30'
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DAYS: ${{ inputs.days }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+      - name: Download the census artifacts
+        run: scripts/collect-census.sh "$DAYS" artifacts
+      # The daily records keep the data after the artifacts expire (30 days).
+      # The index is built from all daily records, not from the artifacts.
+      - name: Write the daily records
+        run: python3 -m bench census-day artifacts --out-dir results/census
+      - name: Build the runner index
+        run: python3 -m bench runner-index results/census --out results/runner-index.json
+      - name: Open the pull request
+        run: |
+          branch="results/runner-index-$(date -u +%Y%m%d)-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add results/census results/runner-index.json
+          git commit -m "results: runner index of the last $DAYS days"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Runner index of the last $DAYS days" \
+            --body "Census data of the last $DAYS days. Read the diff of results/runner-index.json and results/census before you merge. Check that no host name, address, serial number, user name or path is present."
