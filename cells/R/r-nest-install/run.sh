@@ -4,5 +4,5 @@ set -euo pipefail
 source "$BENCH_CELL_DIR/../common/lib.sh"
 cd "$BENCH_WORK/src"
 rm -rf node_modules dist
-npm ci --silent
-npm run build --silent
+npm ci --legacy-peer-deps --loglevel=error
+npm run build --loglevel=error
