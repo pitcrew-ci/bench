@@ -31,11 +31,6 @@ on:
         description: Time budget of the rounds of one run job, in seconds
         type: string
         default: '2700'
-  push:
-    branches: [exp/x7-node]
-    paths:
-      - experiments/node-install/**
-      - .github/workflows/experiments-node-install.yml
 
 permissions:
   contents: read
@@ -62,15 +57,6 @@ jobs:
           JOBS: ${{ inputs.jobs || '[1,2,3,4]' }}
           BUDGET: ${{ inputs.budget_s || '2700' }}
         run: |
-          # A push to the experiment branch runs the plan in push-plan.json.
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            f=experiments/node-install/push-plan.json
-            PROJECTS=$(jq -c '.projects' "$f")
-            LABELS=$(jq -c '.labels' "$f")
-            ROUNDS=$(jq -r '.rounds' "$f")
-            JOBS=$(jq -c '.jobs' "$f")
-            BUDGET=$(jq -r '.budget_s' "$f")
-          fi
           {
             echo "projects=$(jq -c . <<<"$PROJECTS")"
             echo "labels=$(jq -c . <<<"$LABELS")"
