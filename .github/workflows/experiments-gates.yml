@@ -156,7 +156,7 @@ jobs:
             opts: "--tmpfs /var/lib/postgresql:rw,size=1g --health-cmd \"pg_isready -U postgres\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=postgres"
     services:
       postgres:
-        image: postgres
+        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9  # 17
         command: "-c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c checkpoint_timeout=30min"
         env:
           POSTGRES_INITDB_ARGS: "--no-sync"
@@ -198,7 +198,7 @@ jobs:
             opts: "--health-cmd \"redis-cli ping\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=redis"
     services:
       redis:
-        image: redis
+        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed  # 8
         command: "--save \"\" --appendonly no"
         ports: ["6379:6379"]
         options: ${{ matrix.opts }}
@@ -237,7 +237,7 @@ jobs:
             opts: "--health-cmd \"valkey-cli ping\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=valkey"
     services:
       valkey:
-        image: valkey/valkey
+        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7  # 8
         command: "--save \"\" --appendonly no"
         ports: ["6379:6379"]
         options: ${{ matrix.opts }}
@@ -276,7 +276,7 @@ jobs:
             opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"mysqladmin ping -h 127.0.0.1 --silent\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=mysql"
     services:
       mysql:
-        image: mysql
+        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5  # 8.4
         command: "--skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF"
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
@@ -317,7 +317,7 @@ jobs:
             opts: "--tmpfs /var/lib/mysql:rw,size=1g --health-cmd \"healthcheck.sh --connect --innodb_initialized\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=mariadb"
     services:
       mariadb:
-        image: mariadb
+        image: mariadb@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24  # 11
         command: "--skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF"
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
@@ -358,7 +358,7 @@ jobs:
             opts: "--tmpfs /data/db:rw,size=1g --health-cmd \"mongosh --quiet --eval 'db.hello().ok'\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=mongodb"
     services:
       mongodb:
-        image: mongo
+        image: mongo@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa  # 8
         command: "--wiredTigerCacheSizeGB 0.5"
         ports: ["27017:27017"]
         options: ${{ matrix.opts }}
@@ -397,7 +397,7 @@ jobs:
             opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=elasticsearch"
     services:
       elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
+        image: docker.elastic.co/elasticsearch/elasticsearch@sha256:8aa3b18f6a26880f4c2fa1ffb37a48213e201b0b6a1a47412c66b1f5d533de91  # 9.5.7
         env:
           ES_JAVA_OPTS: "-Xms512m -Xmx512m -XX:TieredStopAtLevel=1"
           discovery.type: "single-node"
@@ -440,7 +440,7 @@ jobs:
             opts: "--health-cmd \"curl -fs http://localhost:9200/_cluster/health\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=opensearch"
     services:
       opensearch:
-        image: opensearchproject/opensearch
+        image: opensearchproject/opensearch@sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf  # 2.19.8
         env:
           DISABLE_INSTALL_DEMO_CONFIG: "true"
           DISABLE_SECURITY_PLUGIN: "true"
