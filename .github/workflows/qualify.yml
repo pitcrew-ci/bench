@@ -44,6 +44,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the pit version
+        id: lock
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("bench.lock.json"))["pit_version"])')
+          echo "pit_version=$version" >> "$GITHUB_OUTPUT"
+      - uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
+        with:
+          version: ${{ steps.lock.outputs.pit_version }}
       - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
         if: ${{ inputs.cell == 'r-rails' }}
         with:
