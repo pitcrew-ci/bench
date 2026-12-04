@@ -96,6 +96,36 @@ def cmd_render(args):
     return 0
 
 
+def cmd_census(args):
+    from bench import census
+
+    census.write(args.out, args.run_id, args.job_index, args.label, args.pit_version, args.run_attempt)
+    return 0
+
+
+def cmd_runner_index(args):
+    from bench import runner_index
+
+    try:
+        runner_index.write(args.dirs, args.out)
+    except runner_index.PrivacyError as error:
+        print("runner-index: " + str(error), file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_census_day(args):
+    from bench import runner_index
+
+    try:
+        paths = runner_index.write_day_records(args.dirs, args.out_dir)
+    except runner_index.PrivacyError as error:
+        print("census-day: " + str(error), file=sys.stderr)
+        return 1
+    print("census-day: wrote %d day records" % len(paths))
+    return 0
+
+
 def cmd_check(args):
     from bench import check
 
@@ -163,6 +193,25 @@ def build_parser():
     p.add_argument("--results", default="results")
     p.add_argument("--out", default="docs/generated/benchmarks")
     p.set_defaults(func=cmd_render)
+
+    p = sub.add_parser("census", help="Write the census record of one job.")
+    p.add_argument("--out", required=True)
+    p.add_argument("--run-id", required=True, dest="run_id")
+    p.add_argument("--run-attempt", default="1", dest="run_attempt")
+    p.add_argument("--job-index", type=int, required=True, dest="job_index")
+    p.add_argument("--label", required=True)
+    p.add_argument("--pit-version", required=True, dest="pit_version")
+    p.set_defaults(func=cmd_census)
+
+    p = sub.add_parser("runner-index", help="Build results/runner-index.json from artifact folders.")
+    p.add_argument("dirs", nargs="+")
+    p.add_argument("--out", default="results/runner-index.json")
+    p.set_defaults(func=cmd_runner_index)
+
+    p = sub.add_parser("census-day", help="Write the compact daily census records from artifact folders.")
+    p.add_argument("dirs", nargs="+")
+    p.add_argument("--out-dir", default="results/census", dest="out_dir")
+    p.set_defaults(func=cmd_census_day)
 
     p = sub.add_parser("check", help="Check pins and cells.")
     p.add_argument("what", choices=["pins", "cells", "presets", "upstreams"])
