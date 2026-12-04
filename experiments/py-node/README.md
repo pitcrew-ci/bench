@@ -72,9 +72,7 @@ The pit feature for each KEEP or MAYBE row:
 Two jobs of the full run were cancelled: x-py-cov-sysmon job 2 and job 3. Each job ran for
 about 40 minutes and hit the `timeout-minutes: 40` limit of the job (the log shows
 `The operation was canceled.` at 40 minutes). Job 1 of the same experiment ended at 30
-minutes. The cause is that the slow default core on Python 3.12 and 3.14 (ctrace) takes
-more than 90 seconds for each run. The failed sysmon variant did not shorten the round.
-The jobs did not finish round 5. The result files of the cancelled jobs were uploaded and
+minutes. One round has 8 test runs, and the 4 slow ones (default core, ctrace) take about 100 seconds each. A round takes about 8 minutes. Job 2 and job 3 were slower than job 1, so 5 rounds did not fit in 40 minutes. The reason for the speed difference was not measured. The jobs did not finish round 5. The result files of the cancelled jobs were uploaded and
 hold 4 rounds. This is why x-py-cov-sysmon has fewer runs: job 1 has n = 5, job 2 and
 job 3 have n = 3 or 4 (see the n column). The jobs were not run again.
 
