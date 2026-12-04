@@ -1,7 +1,7 @@
 name: suite-services
 
-# Lane A: postgres, mariadb, valkey, elasticsearch, rabbitmq.
-# Lane B: mysql, redis, mongodb, opensearch.
+# Lane A: postgres, mariadb, valkey, elasticsearch, rabbitmq, etcd, clickhouse, memcached.
+# Lane B: mysql, redis, mongodb, opensearch, redpanda, cassandra, mssql, cockroachdb.
 # Each job runs at most 4 matrix jobs. The 2 lanes give at most 8 jobs at the same time.
 # The preset entries are the output of "pit garage preset NAME --format services --no-command".
 # The command entries are the same output with the command key.
@@ -446,6 +446,327 @@ jobs:
           BENCH_SVC_PRESET_PORT: "9201"
         with:
           cell: cells/S/s-opensearch
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  etcd:
+    needs: [rabbitmq]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'etcd') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      etcd_off:
+        image: quay.io/coreos/etcd@sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3   # quay.io/coreos/etcd:v3.6.5
+        env:
+          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
+          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+        ports: ["2379:2379"]
+      etcd_tmpfs:
+        image: quay.io/coreos/etcd@sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3   # quay.io/coreos/etcd:v3.6.5
+        env:
+          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2381
+          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+        ports: ["2381:2379"]
+        options: >-
+          --tmpfs /var/lib/etcd:rw,size=1g
+      etcd_command:
+        image: quay.io/coreos/etcd@sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3   # quay.io/coreos/etcd:v3.6.5
+        env:
+          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2382
+          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+          ETCD_UNSAFE_NO_FSYNC: "true"
+        ports: ["2382:2379"]
+        options: >-
+          --tmpfs /var/lib/etcd:rw,size=1g
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.etcd_off.id }}
+          BENCH_SVC_OFF_PORT: "2379"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.etcd_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "2381"
+          BENCH_SVC_COMMAND_ID: ${{ job.services.etcd_command.id }}
+          BENCH_SVC_COMMAND_PORT: "2382"
+        with:
+          cell: cells/S/s-etcd
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  redpanda:
+    needs: [opensearch]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'redpanda') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      redpanda_off:
+        image: redpandadata/redpanda@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5   # redpandadata/redpanda:v26.3.1
+        command: redpanda start --overprovisioned --reserve-memory 0M --check=false --smp 1 --memory 1G --node-id 0 --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr 127.0.0.1:9092
+        ports: ["9092:9092"]
+        options: >-
+          --health-cmd "rpk cluster health --exit-when-healthy" --health-interval 5s --health-timeout 10s --health-retries 30
+      redpanda_tmpfs:
+        image: redpandadata/redpanda@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5   # redpandadata/redpanda:v26.3.1
+        command: redpanda start --overprovisioned --reserve-memory 0M --check=false --smp 1 --memory 1G --node-id 0 --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr 127.0.0.1:9093
+        ports: ["9093:9092"]
+        options: >-
+          --tmpfs /var/lib/redpanda/data:rw,size=1g,uid=101,gid=101 --health-cmd "rpk cluster health --exit-when-healthy" --health-interval 5s --health-timeout 10s --health-retries 30
+      redpanda_dev:
+        image: redpandadata/redpanda@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5   # redpandadata/redpanda:v26.3.1
+        command: redpanda start --mode dev-container --smp 1 --memory 1G --node-id 0 --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr 127.0.0.1:9094
+        ports: ["9094:9092"]
+        options: >-
+          --health-cmd "rpk cluster health --exit-when-healthy" --health-interval 5s --health-timeout 10s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.redpanda_off.id }}
+          BENCH_SVC_OFF_PORT: "9092"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.redpanda_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "9093"
+          BENCH_SVC_DEV_ID: ${{ job.services.redpanda_dev.id }}
+          BENCH_SVC_DEV_PORT: "9094"
+        with:
+          cell: cells/S/s-redpanda
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  cassandra:
+    needs: [redpanda]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'cassandra') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      cassandra_off:
+        image: cassandra@sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31   # cassandra:5
+        env:
+          HEAP_NEWSIZE: 128M
+          MAX_HEAP_SIZE: 512M
+        ports: ["9042:9042"]
+        options: >-
+          --health-cmd "cqlsh -e \"SELECT release_version FROM system.local\"" --health-interval 5s --health-timeout 20s --health-retries 40
+      cassandra_tmpfs:
+        image: cassandra@sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31   # cassandra:5
+        env:
+          HEAP_NEWSIZE: 128M
+          MAX_HEAP_SIZE: 512M
+        ports: ["9043:9042"]
+        options: >-
+          --tmpfs /var/lib/cassandra:rw,size=1g --health-cmd "cqlsh -e \"SELECT release_version FROM system.local\"" --health-interval 5s --health-timeout 20s --health-retries 40
+      cassandra_command:
+        image: cassandra@sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31   # cassandra:5
+        env:
+          HEAP_NEWSIZE: 128M
+          JVM_EXTRA_OPTS: -Dcassandra.commitlog_sync=periodic -Dcassandra.commitlog_sync_period=60000ms
+          MAX_HEAP_SIZE: 512M
+        ports: ["9044:9042"]
+        options: >-
+          --tmpfs /var/lib/cassandra:rw,size=1g --health-cmd "cqlsh -e \"SELECT release_version FROM system.local\"" --health-interval 5s --health-timeout 20s --health-retries 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.cassandra_off.id }}
+          BENCH_SVC_OFF_PORT: "9042"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.cassandra_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "9043"
+          BENCH_SVC_COMMAND_ID: ${{ job.services.cassandra_command.id }}
+          BENCH_SVC_COMMAND_PORT: "9044"
+        with:
+          cell: cells/S/s-cassandra
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  clickhouse:
+    needs: [etcd]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'clickhouse') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      clickhouse_off:
+        image: clickhouse/clickhouse-server@sha256:e47ce7b84f9a2308207c2da565311711397310dd70842a673ad157928008ff50   # clickhouse/clickhouse-server:26.11.9.22
+        env:
+          CLICKHOUSE_SKIP_USER_SETUP: "1"
+        ports: ["8123:8123"]
+        options: >-
+          --health-cmd "wget --spider -q http://localhost:8123/ping" --health-interval 2s --health-timeout 5s --health-retries 30
+      clickhouse_tmpfs:
+        image: clickhouse/clickhouse-server@sha256:e47ce7b84f9a2308207c2da565311711397310dd70842a673ad157928008ff50   # clickhouse/clickhouse-server:26.11.9.22
+        env:
+          CLICKHOUSE_SKIP_USER_SETUP: "1"
+        ports: ["8124:8123"]
+        options: >-
+          --tmpfs /var/lib/clickhouse:rw,size=1g --health-cmd "wget --spider -q http://localhost:8123/ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.clickhouse_off.id }}
+          BENCH_SVC_OFF_PORT: "8123"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.clickhouse_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "8124"
+        with:
+          cell: cells/S/s-clickhouse
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  mssql:
+    # x86_64 only. The SQL Server image has no arm64 build. The runner label is ubuntu-24.04 (x86_64).
+    # The tmpfs entry has no health options on purpose. SQL Server can refuse a data folder on tmpfs
+    # (O_DIRECT). A failed health check of a service stops the whole job. The cell reads the result.
+    needs: [cassandra]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'mssql') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      mssql_off:
+        image: mcr.microsoft.com/mssql/server@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f   # mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_MEMORY_LIMIT_MB: "1024"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Bench-Pass-1234
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Bench-Pass-1234 -Q \"SELECT 1\"" --health-interval 5s --health-timeout 10s --health-retries 40
+      mssql_tmpfs:
+        image: mcr.microsoft.com/mssql/server@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f   # mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_MEMORY_LIMIT_MB: "1024"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Bench-Pass-1234
+        ports: ["1434:1433"]
+        options: >-
+          --tmpfs /var/opt/mssql:rw,size=2g,uid=10001,gid=0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.mssql_off.id }}
+          BENCH_SVC_OFF_PORT: "1433"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.mssql_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "1434"
+        with:
+          cell: cells/S/s-mssql
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  cockroachdb:
+    needs: [mssql]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'cockroachdb') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      cockroachdb_off:
+        image: cockroachdb/cockroach@sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7   # cockroachdb/cockroach:v26.4.2
+        command: start-single-node --insecure --listen-addr=127.0.0.1:26257 --sql-addr=0.0.0.0:26258 --http-addr=127.0.0.1:8080 --cache=256MiB --max-sql-memory=256MiB
+        ports: ["26257:26258"]
+        options: >-
+          --health-cmd "/cockroach/cockroach sql --insecure --host=127.0.0.1:26258 -e \"SELECT 1\"" --health-interval 3s --health-timeout 10s --health-retries 40
+      cockroachdb_tmpfs:
+        image: cockroachdb/cockroach@sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7   # cockroachdb/cockroach:v26.4.2
+        command: start-single-node --insecure --listen-addr=127.0.0.1:26257 --sql-addr=0.0.0.0:26258 --http-addr=127.0.0.1:8080 --cache=256MiB --max-sql-memory=256MiB
+        ports: ["26258:26258"]
+        options: >-
+          --tmpfs /cockroach/cockroach-data:rw,size=1g --health-cmd "/cockroach/cockroach sql --insecure --host=127.0.0.1:26258 -e \"SELECT 1\"" --health-interval 3s --health-timeout 10s --health-retries 40
+      cockroachdb_command:
+        image: cockroachdb/cockroach@sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7   # cockroachdb/cockroach:v26.4.2
+        command: start-single-node --insecure --listen-addr=127.0.0.1:26257 --sql-addr=0.0.0.0:26258 --http-addr=127.0.0.1:8080 --cache=256MiB --max-sql-memory=256MiB --store=type=mem,size=1GiB
+        ports: ["26259:26258"]
+        options: >-
+          --health-cmd "/cockroach/cockroach sql --insecure --host=127.0.0.1:26258 -e \"SELECT 1\"" --health-interval 3s --health-timeout 10s --health-retries 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.cockroachdb_off.id }}
+          BENCH_SVC_OFF_PORT: "26257"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.cockroachdb_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "26258"
+          BENCH_SVC_COMMAND_ID: ${{ job.services.cockroachdb_command.id }}
+          BENCH_SVC_COMMAND_PORT: "26259"
+        with:
+          cell: cells/S/s-cockroachdb
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+  memcached:
+    needs: [clickhouse]
+    if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'memcached') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    services:
+      memcached_off:
+        image: memcached@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923   # memcached:1.6.45
+        ports: ["11211:11211"]
+        options: >-
+          --health-cmd "bash -c 'echo > /dev/tcp/127.0.0.1/11211'" --health-interval 2s --health-timeout 5s --health-retries 30
+      memcached_tmpfs:
+        image: memcached@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923   # memcached:1.6.45
+        ports: ["11212:11211"]
+        options: >-
+          --tmpfs /tmp:rw,size=64m --health-cmd "bash -c 'echo > /dev/tcp/127.0.0.1/11211'" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cell
+        env:
+          BENCH_SVC_OFF_ID: ${{ job.services.memcached_off.id }}
+          BENCH_SVC_OFF_PORT: "11211"
+          BENCH_SVC_TMPFS_ID: ${{ job.services.memcached_tmpfs.id }}
+          BENCH_SVC_TMPFS_PORT: "11212"
+        with:
+          cell: cells/S/s-memcached
           campaign: ${{ inputs.campaign }}
           window: ${{ inputs.window }}
           job-index: ${{ matrix.job_index }}

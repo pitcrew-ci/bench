@@ -8,6 +8,13 @@
   "elasticsearch": {"image": "docker.elastic.co/elasticsearch/elasticsearch", "tag": "8.19.26", "digest": "sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d"},
   "opensearch": {"image": "opensearchproject/opensearch", "tag": "2.19.8", "digest": "sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf"},
   "rabbitmq": {"image": "rabbitmq", "tag": "4", "digest": "sha256:081a2fa04e33290157429b45fd6ec58ac4ed4007d7851fdc33d9d18f626699d7"},
+  "etcd": {"image": "quay.io/coreos/etcd", "tag": "v3.6.5", "digest": "sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3"},
+  "redpanda": {"image": "redpandadata/redpanda", "tag": "v26.3.1", "digest": "sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5"},
+  "cassandra": {"image": "cassandra", "tag": "5", "digest": "sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31"},
+  "clickhouse": {"image": "clickhouse/clickhouse-server", "tag": "26.11.9.22", "digest": "sha256:e47ce7b84f9a2308207c2da565311711397310dd70842a673ad157928008ff50"},
+  "mssql": {"image": "mcr.microsoft.com/mssql/server", "tag": "2022-latest", "digest": "sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f"},
+  "cockroachdb": {"image": "cockroachdb/cockroach", "tag": "v26.4.2", "digest": "sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7"},
+  "memcached": {"image": "memcached", "tag": "1.6.45", "digest": "sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923"},
   "debian": {"image": "debian", "tag": "12", "digest": "sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75"},
   "alpine": {"image": "alpine", "tag": "3.22", "digest": "sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"}
 }

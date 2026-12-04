@@ -206,6 +206,119 @@
   "note": "RabbitMQ has no pit preset. The tmpfs entry is written by hand."
  },
  {
+  "id": "s-etcd",
+  "suite": "S",
+  "title": "etcd 3.6 services container",
+  "variants": [
+   "off",
+   "tmpfs",
+   "command"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "gain",
+   "command": "gain"
+  },
+  "page": "services",
+  "note": "etcd has no pit preset. The tmpfs entry is written by hand. The command entry adds tmpfs and the flag --unsafe-no-fsync (set with the variable ETCD_UNSAFE_NO_FSYNC). The workload is puts and transactions."
+ },
+ {
+  "id": "s-redpanda",
+  "suite": "S",
+  "title": "Redpanda 26.3 services container",
+  "variants": [
+   "off",
+   "tmpfs",
+   "dev"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "gain",
+   "dev": "gain"
+  },
+  "page": "services",
+  "note": "Redpanda has no pit preset. The off entry uses the flags of --mode dev-container without --unsafe-bypass-fsync and without the write caching property. The dev entry uses --mode dev-container, which is already relaxed. The workload is produce with acks=all."
+ },
+ {
+  "id": "s-cassandra",
+  "suite": "S",
+  "title": "Cassandra 5 services container",
+  "variants": [
+   "off",
+   "tmpfs",
+   "command"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "small gain",
+   "command": "small gain"
+  },
+  "page": "services",
+  "note": "Cassandra has no pit preset. The default image already uses commitlog_sync periodic with a period of 10 s. The command entry adds tmpfs and a period of 60 s. The start of the service is slow. The start time is not part of the timed run."
+ },
+ {
+  "id": "s-clickhouse",
+  "suite": "S",
+  "title": "ClickHouse 26.11 services container",
+  "variants": [
+   "off",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "unknown"
+  },
+  "page": "services",
+  "note": "ClickHouse has no pit preset. The tmpfs entry is written by hand. The workload is many small inserts. Each insert writes one data part."
+ },
+ {
+  "id": "s-mssql",
+  "suite": "S",
+  "title": "SQL Server 2022 services container (x86_64 only)",
+  "variants": [
+   "off",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "unknown"
+  },
+  "page": "services",
+  "note": "SQL Server has no pit preset. The image has no arm64 build. SQL Server can refuse a data folder on tmpfs. A refusal is a result, not an error. Check the license terms of SQL Server about benchmark results before you publish a number."
+ },
+ {
+  "id": "s-cockroachdb",
+  "suite": "S",
+  "title": "CockroachDB 26.4 services container",
+  "variants": [
+   "off",
+   "tmpfs",
+   "command"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "gain",
+   "command": "gain"
+  },
+  "page": "services",
+  "note": "CockroachDB has no pit preset. The tmpfs entry is written by hand. The command entry uses --store=type=mem and no tmpfs. The workload is single-row commits."
+ },
+ {
+  "id": "s-memcached",
+  "suite": "S",
+  "title": "Memcached 1.6 services container (negative control)",
+  "variants": [
+   "off",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "no difference"
+  },
+  "page": "services",
+  "note": "Memcached has no disk. The tmpfs entry mounts /tmp only. This cell is a negative control."
+ },
+ {
   "id": "d-compose-pg-redis",
   "suite": "D",
   "title": "docker compose: PostgreSQL and Redis",
