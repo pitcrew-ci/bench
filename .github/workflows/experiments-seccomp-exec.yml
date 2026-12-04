@@ -1,0 +1,142 @@
+name: experiments-seccomp-exec
+
+# X6: checks K10a, K10b, K10c and K11 for "pit undercut exec --seccomp". A pure Go prototype
+# installs a seccomp filter and runs a command. K10 runs on ubuntu-24.04 and ubuntu-24.04-arm.
+# K11 reads the Docker version of three runner labels. Each job runs the variants interleaved
+# (off, filter, then filter, off ...) and prints one line for each measurement:
+# exp <id> <variant> <metric>=<value>. This workflow runs at most 3 jobs at the same time.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Rounds for each job (each round runs every variant once)
+        type: string
+        default: '5'
+      jobs:
+        description: JSON list of job numbers
+        type: string
+        default: '[1,2,3]'
+      parts:
+        description: Parts of K10 to run (a, b, c)
+        type: string
+        default: a b c
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.p.outputs.jobs }}
+      rounds: ${{ steps.p.outputs.rounds }}
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          ROUNDS: ${{ inputs.rounds || '5' }}
+          JOBS: ${{ inputs.jobs || '[1,2,3]' }}
+          PARTS: ${{ inputs.parts || 'a b c' }}
+        run: |
+          {
+            echo "jobs=$(jq -c . <<<"$JOBS")"
+            echo "rounds=$ROUNDS"
+            echo "parts=$PARTS"
+          } >>"$GITHUB_OUTPUT"
+
+  k11:
+    needs: plan
+    name: K11 ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      X_OUT: ${{ github.workspace }}/x6-results.txt
+      X_RUNNER_LABEL: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: docker version
+        run: |
+          echo "note job k11 runner=${{ matrix.runner }} run=${{ github.run_id }} attempt=${{ github.run_attempt }}" >>"$X_OUT"
+          experiments/seccomp-exec/x6-k11.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x6-k11-${{ matrix.runner }}
+          path: x6-results.txt
+          if-no-files-found: ignore
+
+  k10:
+    needs: [plan, k11]
+    if: ${{ !cancelled() }}
+    name: K10 ${{ matrix.runner }} job ${{ matrix.job }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      X_ROUNDS: ${{ needs.plan.outputs.rounds }}
+      X_PARTS: ${{ needs.plan.outputs.parts }}
+      X_BUDGET_S: '900'
+      X_OUT: ${{ github.workspace }}/x6-results.txt
+      X_RUNNER_LABEL: ${{ matrix.runner }}
+      X_JOB: ${{ matrix.job }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.4
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: note the job
+        run: echo "note job k10 runner=${{ matrix.runner }} job=${{ matrix.job }} run=${{ github.run_id }} attempt=${{ github.run_attempt }}" >>"$X_OUT"
+      - name: experiment
+        run: experiments/seccomp-exec/x6-k10.sh
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/seccomp-exec/aggregate.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x6-k10-${{ matrix.runner }}-${{ matrix.job }}
+          path: x6-results.txt
+          if-no-files-found: ignore
+
+  report:
+    needs: [k11, k10]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: x6-*
+          path: results
+      - name: aggregate
+        run: |
+          shopt -s globstar nullglob
+          python3 experiments/seccomp-exec/aggregate.py results/**/x6-results.txt | tee -a "$GITHUB_STEP_SUMMARY"
