@@ -1,0 +1,202 @@
+name: experiments-node-install
+
+# X7: Node install and start speed. Variants: npm ci, npm ci with quiet settings, pnpm, bun,
+# a restored node_modules folder, and NODE_COMPILE_CACHE (empty or kept). Three pinned public
+# projects, two runner labels. The prep jobs make the pnpm and bun lock files, fill each cache
+# once and save it with the @actions/cache library. The run jobs restore the entries and
+# measure each variant from a clean state, in a rotating order. Each measurement prints one
+# line: exp <id> <variant> <metric>=<value>. The cleanup job deletes the cache entries of the
+# run. At most 10 jobs run at the same time.
+
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: JSON list of projects (helmet, boiler, nest)
+        type: string
+        default: '["helmet","boiler","nest"]'
+      labels:
+        description: JSON list of runner labels
+        type: string
+        default: '["ubuntu-24.04","ubuntu-24.04-arm"]'
+      rounds:
+        description: Most rounds for each run job (each round runs every variant once)
+        type: string
+        default: '4'
+      jobs:
+        description: JSON list of run job numbers for each label and project
+        type: string
+        default: '[1,2,3,4]'
+      budget_s:
+        description: Time budget of the rounds of one run job, in seconds
+        type: string
+        default: '2700'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      projects: ${{ steps.p.outputs.projects }}
+      labels: ${{ steps.p.outputs.labels }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      rounds: ${{ steps.p.outputs.rounds }}
+      budget: ${{ steps.p.outputs.budget }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          PROJECTS: ${{ inputs.projects || '["helmet","boiler","nest"]' }}
+          LABELS: ${{ inputs.labels || '["ubuntu-24.04","ubuntu-24.04-arm"]' }}
+          ROUNDS: ${{ inputs.rounds || '4' }}
+          JOBS: ${{ inputs.jobs || '[1,2,3,4]' }}
+          BUDGET: ${{ inputs.budget_s || '2700' }}
+        run: |
+          {
+            echo "projects=$(jq -c . <<<"$PROJECTS")"
+            echo "labels=$(jq -c . <<<"$LABELS")"
+            echo "jobs=$(jq -c . <<<"$JOBS")"
+            echo "rounds=$ROUNDS"
+            echo "budget=$BUDGET"
+          } >>"$GITHUB_OUTPUT"
+
+  prep:
+    needs: plan
+    name: prep ${{ matrix.label }} ${{ matrix.project }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        label: ${{ fromJSON(needs.plan.outputs.labels) }}
+        project: ${{ fromJSON(needs.plan.outputs.projects) }}
+    env:
+      X_OUT: ${{ github.workspace }}/x7-results.txt
+      X_RUNNER_LABEL: ${{ matrix.label }}
+      X_PROJECT: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: note the job
+        env:
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: echo "note job x7-prep label=$X_RUNNER_LABEL project=$X_PROJECT run=$RUN_ID attempt=$ATTEMPT" >>"$X_OUT"
+      - name: prep (with the cache service token)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { execFileSync } = require('child_process');
+            execFileSync('bash', ['experiments/node-install/x7-prep.sh'], { stdio: 'inherit', env: process.env });
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: x7-lock-${{ matrix.label }}-${{ matrix.project }}
+          path: ${{ runner.temp }}/x7/lock
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x7-res-prep-${{ matrix.label }}-${{ matrix.project }}
+          path: x7-results.txt
+          if-no-files-found: ignore
+
+  run:
+    needs: [plan, prep]
+    if: ${{ !cancelled() }}
+    name: run ${{ matrix.label }} ${{ matrix.project }} job ${{ matrix.job }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        label: ${{ fromJSON(needs.plan.outputs.labels) }}
+        project: ${{ fromJSON(needs.plan.outputs.projects) }}
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      X_ROUNDS: ${{ needs.plan.outputs.rounds }}
+      X_BUDGET_S: ${{ needs.plan.outputs.budget }}
+      X_OUT: ${{ github.workspace }}/x7-results.txt
+      X_RUNNER_LABEL: ${{ matrix.label }}
+      X_PROJECT: ${{ matrix.project }}
+      X_JOB: ${{ matrix.job }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: x7-lock-${{ matrix.label }}-${{ matrix.project }}
+          path: ${{ runner.temp }}/x7lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: note the job
+        env:
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: echo "note job x7-run label=$X_RUNNER_LABEL project=$X_PROJECT job=$X_JOB run=$RUN_ID attempt=$ATTEMPT" >>"$X_OUT"
+      - name: experiment (with the cache service token)
+        env:
+          X7_LOCK_DIR: ${{ runner.temp }}/x7lock
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { execFileSync } = require('child_process');
+            execFileSync('bash', ['experiments/node-install/x7-run.sh'], { stdio: 'inherit', env: process.env });
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/node-install/aggregate.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x7-res-run-${{ matrix.label }}-${{ matrix.project }}-${{ matrix.job }}
+          path: x7-results.txt
+          if-no-files-found: ignore
+
+  report:
+    needs: [prep, run]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: x7-res-*
+          path: results
+      - name: aggregate
+        run: |
+          shopt -s globstar nullglob
+          python3 experiments/node-install/aggregate.py results/**/x7-results.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    needs: [prep, run]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write # only to delete the cache entries of this run
+    steps:
+      - name: delete the cache entries of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: x7-${{ github.run_id }}-
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --key "$PREFIX" -L 100 --json id -q '.[].id' |
+            xargs -r -n1 gh cache delete -R "$GITHUB_REPOSITORY"
