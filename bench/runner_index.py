@@ -4,8 +4,14 @@
 The unit is one job. A folder is a job record when it holds census.json (the
 census workflow) or job.json (a campaign cell) and, next to it, the results
 file pit.otlp.jsonl of pit. Only the fields of the allow-list below are copied.
+
+A census run belongs to one day: the UTC date of the run creation. The file
+run.json (scripts/collect-census.sh) gives that date. The file plan.json (the
+plan job of census.yml) gives the expected job count of each label. The daily
+records in results/census keep the census data after the artifacts expire.
 """
 import json
+import math
 import os
 import random
 import re
@@ -23,9 +29,19 @@ MIN_DATES_COMPARE = 2
 RESAMPLES = 10000
 SEED = 20261203
 DAY_SCHEMA = "pitcrew.census-day/v1"
+PLAN_SCHEMA = "pitcrew.census-plan/v1"
+RUN_SCHEMA = "pitcrew.census-run/v1"
 DAY_FILE = re.compile(r"^\d{4}-\d{2}-\d{2}\.json$")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WANTED_LABELS = ["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "macos-26", "macos-15-intel"]
+MACOS_NOTE = ("macOS fsync does not flush to the disk (no F_FULLFSYNC). "
+              "These rates are not comparable with Linux rates.")
+CALL_FORMULA = "1000 / fsync_rate.p50"
+REASONS = ("no snapshot", "bad snapshot", "no date", "same job again")
+VERDICTS = ("faster", "slower", "no clear difference", "not measured")
+# The facts that are not a part of the host type key. The index keeps each value with a count.
+VALUE_FIELDS = ("arch", "cpu", "swap_mb", "disks", "root_fs", "dmi", "kernel_release",
+                "clock_resolution_ms", "clocksource", "image_version")
 
 # Second allow-list: the only snapshot fields that the index reads.
 ALLOWED = {
@@ -39,9 +55,14 @@ ALLOWED = {
 }
 FS_FIELDS = ("mount", "fstype", "size_mb")
 
+
+def _one_of(words):
+    return "|".join(re.escape(word) for word in words)
+
+
 TEXT = r"[A-Za-z0-9 ().,@:+_/\-]{1,100}"
 PATTERNS = {
-    "runner_label": r"[a-z0-9][a-z0-9.\-]{0,40}",
+    "runner_label": _one_of(WANTED_LABELS),
     "cpu_model": TEXT,
     "cpu_vendor": r"[A-Za-z0-9 ._\-]{1,40}",
     "isa_level": r"[A-Za-z0-9._\-]{1,20}",
@@ -54,8 +75,20 @@ PATTERNS = {
     "disk_driver": r"[A-Za-z0-9_\-]{1,20}",
     "fstype": r"[a-z0-9_\-]{1,20}",
     "kernel_release": r"[0-9][0-9A-Za-z.+_\-]{0,60}",
-    "image_version": r"[0-9A-Za-z._\-]{1,40}",
+    "image_version": r"\d{8}(?:\.\d{1,6}){1,3}|unknown",
     "clocksource": r"[a-z0-9_\-]{1,20}",
+    "run_id": r"\d{1,20}",
+    "pit_version": r"\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.]{1,20})?",
+    "probe_version": r"\d{1,3}",
+    "campaign": r"[a-z0-9][a-z0-9.\-]{0,60}",
+    "date": r"\d{4}-[01]\d-[0-3]\d",
+    "host_type_id": r"[a-z0-9][a-z0-9./+\-]{0,200}",
+    "run_url": r"https://github\.com/[A-Za-z0-9_.\-]{1,100}/[A-Za-z0-9_.\-]{1,100}/actions/runs/\d{1,20}",
+    "generated_at": r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",
+    "bench_commit": r"[0-9a-f]{7,40}",
+    "reason": _one_of(REASONS),
+    "status": r"ok|no artifact",
+    "verdict": _one_of(VERDICTS),
 }
 
 # Patterns for rule 4 of the privacy rules. They run on the whole output text.
@@ -82,11 +115,236 @@ def check_string(kind, value):
     return value
 
 
+def check_int(kind, value):
+    """Return a whole number. Fail for each other value (a digit string is accepted)."""
+    if isinstance(value, str) and re.fullmatch(r"\d{1,9}", value):
+        return int(value)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise PrivacyError("field %s: a value is not a whole number" % kind)
+    return value
+
+
 def scan_text(text):
     """Fail when the text holds one of the forbidden patterns."""
     for name, pattern in FORBIDDEN.items():
         if re.search(pattern, text):
             raise PrivacyError("the output holds a forbidden pattern: " + name)
+
+
+# Fail-closed check of a full document. Each leaf has a path such as
+# "labels[].host_types[].cpu.model". A leaf with no entry in the spec fails.
+# A string leaf must match the pattern of its entry. A dict key must be a plain name.
+class Field:
+    def __init__(self, pattern=None, *types):
+        self.pattern = re.compile(pattern) if pattern else None
+        self.types = set(types)
+
+    def accepts(self, value):
+        if value is None:
+            return "null" in self.types
+        if isinstance(value, bool):
+            return "bool" in self.types
+        if isinstance(value, int):
+            return bool(self.types & {"int", "num"})
+        if isinstance(value, float):
+            return "num" in self.types and math.isfinite(value)
+        if isinstance(value, str):
+            return self.pattern is not None and self.pattern.fullmatch(value) is not None
+        return False
+
+
+def S(kind, *types):
+    return Field(PATTERNS[kind], *types)
+
+
+def T(*types):
+    return Field(None, *types)
+
+
+def EXACT(text):
+    return Field(re.escape(text))
+
+
+KEY = re.compile(r"[a-z][a-z0-9_]{0,40}")
+
+
+def _walk(value, path, spec, maps, where):
+    if isinstance(value, dict):
+        if path in maps:
+            for key, item in value.items():
+                if not re.fullmatch(PATTERNS[maps[path]], key):
+                    raise PrivacyError("%s: a key of %s does not match the pattern" % (where, path))
+                _walk(item, path + "{}", spec, maps, where)
+            return
+        for key, item in value.items():
+            if not isinstance(key, str) or not KEY.fullmatch(key):
+                raise PrivacyError("%s: a key below %s is not a plain name" % (where, path or "the top"))
+            _walk(item, path + "." + key if path else key, spec, maps, where)
+        return
+    if isinstance(value, list):
+        for item in value:
+            _walk(item, path + "[]", spec, maps, where)
+        return
+    field = spec.get(path)
+    if field is None:
+        raise PrivacyError("%s: the field %s has no allow-pattern" % (where, path))
+    if not field.accepts(value):
+        raise PrivacyError("%s: field %s: a value does not match the pattern" % (where, path))
+
+
+def _prefix(prefix, spec):
+    return {prefix + key: field for key, field in spec.items()}
+
+
+FACT_SPEC = {
+    "arch": S("arch"),
+    "cpu.model": S("cpu_model"),
+    "cpu.vendor": S("cpu_vendor"),
+    "cpu.count": T("int"),
+    "cpu.isa_level": S("isa_level"),
+    "cpu.l3_cache": S("l3_cache"),
+    "cpu.threads_per_core": T("int", "null"),
+    "memory_gib": T("int"),
+    "swap_mb": T("int"),
+    "disks[].driver": S("disk_driver"),
+    "disks[].model": S("disk_model"),
+    "disks[].rotational": T("bool"),
+    "disks[].size_mb": T("int", "null"),
+    "root_fs": T("null"),
+    "root_fs.fstype": S("fstype"),
+    "root_fs.size_mb": T("int", "null"),
+    "hypervisor": S("hypervisor"),
+    "dmi": T("null"),
+    "dmi.sys_vendor": S("dmi_sys_vendor"),
+    "dmi.product_name": S("dmi_product_name"),
+    "kernel_release": S("kernel_release"),
+    "clock_resolution_ms": T("int", "null"),
+    "clocksource": S("clocksource"),
+    "image_version": S("image_version"),
+}
+
+
+def _fact_field(key):
+    return re.split(r"[.\[]", key, maxsplit=1)[0]
+
+
+DAY_SPEC = {
+    "schema": EXACT(DAY_SCHEMA),
+    "date": S("date"),
+    "runs[].run_id": S("run_id"),
+    "runs[].status": S("status"),
+    "runs[].pit_versions[]": S("pit_version"),
+    "runs[].probe_versions[]": S("probe_version"),
+    "runs[].labels[].runner_label": S("runner_label"),
+    "runs[].labels[].jobs_expected": T("int", "null"),
+    "runs[].labels[].jobs_received": T("int"),
+    "runs[].labels[].jobs_missing": T("int", "null"),
+    "runs[].hosts[].runner_label": S("runner_label"),
+    "runs[].hosts[].jobs[].job": T("int"),
+    "runs[].hosts[].jobs[].rate": T("num", "null"),
+    "runs[].skipped[].job": T("int"),
+    "runs[].skipped[].runner_label": S("runner_label"),
+    "runs[].skipped[].reason": S("reason"),
+}
+DAY_SPEC.update(_prefix("runs[].hosts[].facts.", FACT_SPEC))
+
+HOST_SPEC = {key: field for key, field in FACT_SPEC.items()
+             if _fact_field(key) in ("arch", "cpu", "memory_gib", "disks", "root_fs", "hypervisor", "dmi")}
+HOST_SPEC.update({
+    "id": S("host_type_id"),
+    "swap_mb[]": T("int"),
+    "kernel_releases[]": S("kernel_release"),
+    "clock.resolution_ms[]": T("int"),
+    "clock.clocksource[]": S("clocksource"),
+    "seen.jobs": T("int"),
+    "seen.share": T("num"),
+    "seen.date_first": S("date"),
+    "seen.date_last": S("date"),
+    "seen.by_source[].run_id": S("run_id"),
+    "seen.by_source[].jobs": T("int"),
+    "seen.by_source[].of": T("int"),
+    "metrics.fsync_rate.label": EXACT("measured"),
+    "metrics.fsync_rate.unit": EXACT("calls/s"),
+    "metrics.fsync_rate.method": EXACT(METHOD),
+    "metrics.fsync_rate.n": T("int"),
+    "metrics.fsync_rate.min": T("num", "null"),
+    "metrics.fsync_rate.p50": T("num", "null"),
+    "metrics.fsync_rate.p95": T("num", "null"),
+    "metrics.fsync_rate.max": T("num", "null"),
+    "metrics.fsync_rate.run_ids[]": S("run_id"),
+    "metrics.fsync_call_ms.label": EXACT("derived"),
+    "metrics.fsync_call_ms.formula": EXACT(CALL_FORMULA),
+    "metrics.fsync_call_ms.value": T("num", "null"),
+})
+for _name in VALUE_FIELDS:
+    HOST_SPEC["values.%s[].jobs" % _name] = T("int")
+    for _key, _field in FACT_SPEC.items():
+        if _fact_field(_key) == _name:
+            HOST_SPEC["values.%s[].value%s" % (_name, _key[len(_name):])] = _field
+
+LABEL_SPEC = {
+    "runner_label": S("runner_label"),
+    "jobs": T("int"),
+    "jobs_expected": T("int", "null"),
+    "jobs_missing": T("int", "null"),
+    "date_first": S("date"),
+    "date_last": S("date"),
+    "image_versions{}": T("int"),
+    "comparisons[].metric": EXACT("fsync_rate"),
+    "comparisons[].base": S("host_type_id"),
+    "comparisons[].other": S("host_type_id"),
+    "comparisons[].label": EXACT("derived"),
+    "comparisons[].ratio_p50": T("num", "null"),
+    "comparisons[].ci95": T("null"),
+    "comparisons[].ci95[]": T("num"),
+    "comparisons[].n_base": T("int"),
+    "comparisons[].n_other": T("int"),
+    "comparisons[].verdict": S("verdict"),
+}
+LABEL_SPEC.update(_prefix("host_types[].", HOST_SPEC))
+
+INDEX_SPEC = {
+    "schema": EXACT(SCHEMA),
+    "generated_at": S("generated_at"),
+    "bench_commit": S("bench_commit", "null"),
+    "sources[].campaign": S("campaign"),
+    "sources[].window": T("int", "null"),
+    "sources[].run_id": S("run_id"),
+    "sources[].run_url": S("run_url"),
+    "sources[].status": S("status"),
+    "sources[].date_first": S("date", "null"),
+    "sources[].date_last": S("date", "null"),
+    "sources[].pit_versions[]": S("pit_version"),
+    "sources[].probe_versions[]": S("probe_version"),
+    "sources[].artifacts": T("int"),
+    "sources[].jobs": T("int"),
+    "sources[].jobs_expected": T("int", "null"),
+    "sources[].jobs_missing": T("int", "null"),
+    "sources[].skipped[].runner_label": S("runner_label"),
+    "sources[].skipped[].reason": S("reason"),
+    "sources[].skipped[].count": T("int"),
+    "macos.note": EXACT(MACOS_NOTE),
+    "no_snapshot[].runner_label": S("runner_label"),
+    "no_snapshot[].jobs": T("int"),
+    "not_measured[]": S("runner_label"),
+    "coverage[].runner_label": S("runner_label"),
+    "coverage[].jobs_expected": T("int"),
+    "coverage[].jobs_received": T("int"),
+    "coverage[].jobs_missing": T("int"),
+}
+INDEX_SPEC.update(_prefix("labels[].", LABEL_SPEC))
+INDEX_SPEC.update(_prefix("macos.labels[].", LABEL_SPEC))
+INDEX_MAPS = {"labels[].image_versions": "image_version", "macos.labels[].image_versions": "image_version"}
+
+
+def validate_day(record, where="day record"):
+    """Fail when a field of a daily record has no allow-pattern or does not match it."""
+    _walk(record, "", DAY_SPEC, {}, where)
+
+
+def validate_index(index):
+    """Fail when a field of the index has no allow-pattern or does not match it."""
+    _walk(index, "", INDEX_SPEC, INDEX_MAPS, "runner index")
 
 
 def _plain(value):
@@ -166,6 +424,8 @@ def extract(snapshot):
             "product_name": check_string("dmi_product_name", virt["dmi_product_name"] or "unknown"),
         }
     hypervisor = cpu["lscpu_hypervisor_vendor"] or virt["vm"] or "none"
+    image = meta["image_version"]
+    date = meta["start_utc"]
     return {
         "arch": check_string("arch", meta["runner_arch"] or "unknown"),
         "cpu": {
@@ -185,8 +445,8 @@ def extract(snapshot):
         "kernel_release": check_string("kernel_release", osd["kernel_release"] or ""),
         "clock_resolution_ms": _int(meta["clock_resolution_ms"]),
         "clocksource": check_string("clocksource", clock["clocksource"] or "unknown"),
-        "image_version": meta["image_version"],
-        "date": (meta["start_utc"] or "")[:10] or None,
+        "image_version": check_string("image_version", image) if image else None,
+        "date": check_string("date", str(date)[:10]) if date else None,
     }
 
 
@@ -216,171 +476,328 @@ def _load(path):
         return json.load(handle)
 
 
+RECORD_FILES = (("census.json", "census"), ("job.json", "bench"), ("plan.json", "plan"), ("run.json", "run"))
+
+
 def find_units(dirs):
-    """Yield (record, kind, folder) for each census.json or job.json below the folders."""
+    """Yield (record, kind, folder) for each record file below the folders.
+
+    The kinds are census (census.json), bench (job.json), plan (plan.json),
+    run (run.json) and day (a daily record YYYY-MM-DD.json).
+    """
     for top in dirs:
         for dirpath, subdirs, files in os.walk(top):
             subdirs.sort()
-            for name, kind in (("census.json", "census"), ("job.json", "bench")):
+            found = False
+            for name, kind in RECORD_FILES:
                 if name in files:
                     yield _load(os.path.join(dirpath, name)), kind, dirpath
-                    break
-            else:
-                for name in sorted(files):
-                    if DAY_FILE.match(name):
-                        record = _load(os.path.join(dirpath, name))
-                        if record.get("schema") == DAY_SCHEMA:
-                            yield record, "day", dirpath
+                    found = True
+            if found:
+                continue
+            for name in sorted(files):
+                if DAY_FILE.match(name):
+                    record = _load(os.path.join(dirpath, name))
+                    if record.get("schema") == DAY_SCHEMA:
+                        yield record, "day", dirpath
 
 
-def _date_of(value):
-    if isinstance(value, str) and re.match(r"\d{4}-\d{2}-\d{2}", value):
-        return value[:10]
-    return None
+def _image(facts, record):
+    image = record.get("image_version")
+    if image in (None, "unknown", "local"):
+        image = None
+    return check_string("image_version", facts["image_version"] or image or "unknown")
+
+
+def _rate(value, method):
+    """The raw fsync rate, rounded to 0.1. A record of another method gives no rate."""
+    if method != METHOD:
+        return None
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not value > 0:
+        return None
+    return round(float(value), 1)
+
+
+def _probe(snapshot):
+    value = (snapshot.get("meta") or {}).get("probe_version")
+    return None if value is None else check_string("probe_version", str(value))
+
+
+def _census_job(record, folder):
+    """Return (run_id, job index, job) for one census.json. A skipped job has no facts."""
+    run_id = check_string("run_id", str(record.get("run_id")))
+    job = {
+        "label": check_string("runner_label", record.get("runner_label")),
+        "attempt": check_int("run_attempt", record.get("run_attempt", "1")),
+        "date": check_string("date", record.get("date")),
+        "pit": check_string("pit_version", record.get("pit_version")),
+        "probe": None, "facts": None, "rate": None, "skip": None,
+    }
+    index = check_int("job_index", record.get("job_index"))
+    snapshot = read_snapshot(os.path.join(folder, "pit.otlp.jsonl"))
+    if snapshot is None:
+        job["skip"] = "no snapshot"
+        return run_id, index, job
+    try:
+        facts = extract(snapshot)
+    except PrivacyError:
+        raise
+    except ValueError:
+        job["skip"] = "bad snapshot"
+        return run_id, index, job
+    del facts["date"]
+    facts["image_version"] = _image(facts, record)
+    job["facts"] = facts
+    job["probe"] = _probe(snapshot)
+    job["rate"] = _rate(record.get("fsync_rate"), record.get("fsync_method", METHOD))
+    return run_id, index, job
+
+
+def _plan(record):
+    expected = {}
+    for item in record.get("jobs_expected") or []:
+        label = check_string("runner_label", item.get("runner_label"))
+        expected[label] = expected.get(label, 0) + check_int("jobs", item.get("jobs"))
+    return check_string("run_id", str(record.get("run_id"))), expected
+
+
+def _new_run():
+    return {"date": None, "expected": None, "pit": set(), "probe": set(), "jobs": {}}
+
+
+def _put_job(jobs, index, job):
+    """Merge by job index. The later attempt wins. A job read from a daily record has attempt 0."""
+    old = jobs.get(index)
+    if old is None or job["attempt"] >= old["attempt"]:
+        jobs[index] = job
+
+
+def _read_day(record, stored):
+    validate_day(record, "day record " + str(record.get("date")))
+    date = record["date"]
+    for item in record["runs"]:
+        run = stored.setdefault(item["run_id"], _new_run())
+        run["date"] = min(run["date"] or date, date)
+        expected = {e["runner_label"]: e["jobs_expected"] for e in item["labels"] if e["jobs_expected"] is not None}
+        if expected:
+            run["expected"] = expected
+        run["pit"].update(item["pit_versions"])
+        run["probe"].update(item["probe_versions"])
+        for host in item["hosts"]:
+            for job in host["jobs"]:
+                run["jobs"][job["job"]] = {"label": host["runner_label"], "attempt": 0, "date": date, "pit": None,
+                                           "probe": None, "facts": dict(host["facts"]), "rate": job["rate"],
+                                           "skip": None}
+        for job in item["skipped"]:
+            run["jobs"][job["job"]] = {"label": job["runner_label"], "attempt": 0, "date": date, "pit": None,
+                                       "probe": None, "facts": None, "rate": None, "skip": job["reason"]}
+
+
+def gather(dirs):
+    """Read the folders. Return (census runs, campaign records).
+
+    The census runs are merged by run ID and job index: the daily records
+    first, then the new artifacts. A job of a daily record stays when its
+    artifact has expired.
+    """
+    stored, fresh, plans, created, bench = {}, {}, {}, {}, []
+    for record, kind, folder in find_units(dirs):
+        if kind == "census":
+            run_id, index, job = _census_job(record, folder)
+            _put_job(fresh.setdefault(run_id, _new_run())["jobs"], index, job)
+        elif kind == "plan":
+            run_id, expected = _plan(record)
+            plans[run_id] = expected
+        elif kind == "run":
+            run_id = check_string("run_id", str(record.get("run_id")))
+            created[run_id] = check_string("date", record.get("created"))
+        elif kind == "day":
+            _read_day(record, stored)
+        else:
+            bench.append((record, folder))
+    runs = {}
+    for run_id in set(stored) | set(fresh) | set(plans) | set(created):
+        run = _new_run()
+        old = stored.get(run_id)
+        if old is not None:
+            run["jobs"].update(old["jobs"])
+            run["pit"].update(old["pit"])
+            run["probe"].update(old["probe"])
+        new_jobs = (fresh.get(run_id) or _new_run())["jobs"]
+        for index, job in new_jobs.items():
+            _put_job(run["jobs"], index, job)
+            run["pit"].add(job["pit"])
+            if job["probe"] is not None:
+                run["probe"].add(job["probe"])
+        run["expected"] = plans.get(run_id) or (old["expected"] if old else None)
+        job_dates = [job["date"] for job in new_jobs.values()]
+        run["date"] = created.get(run_id) or (old["date"] if old else None) or (min(job_dates) if job_dates else None)
+        runs[run_id] = run
+    return runs, bench
+
+
+def _run_order(run_id):
+    return (len(run_id), run_id)
+
+
+def _received(run):
+    counts = {}
+    for job in run["jobs"].values():
+        counts[job["label"]] = counts.get(job["label"], 0) + 1
+    return counts
+
+
+def _coverage(expected, received):
+    """One row for each label: the planned jobs, the jobs with an artifact, and the difference."""
+    rows = []
+    for label in sorted(set(received) | set(expected or {})):
+        planned = None if expected is None else expected.get(label, 0)
+        got = received.get(label, 0)
+        rows.append({"runner_label": label, "jobs_expected": planned, "jobs_received": got,
+                     "jobs_missing": None if planned is None else max(0, planned - got)})
+    return rows
 
 
 def collect(dirs):
     """Read the folders. Return (units, sources, skipped) with one unit for each job."""
-    units, seen, sources, skipped = [], set(), {}, {}
+    units, sources, skipped = [], {}, {}
 
     def skip(source, label, reason, count=1):
         key = (source, label, reason)
         skipped[key] = skipped.get(key, 0) + count
 
-    for record, kind, folder in find_units(dirs):
-        if kind == "day":
-            _expand_day(record, units, seen, sources, skip)
-            continue
-        run_id = str(record.get("run_id", "local"))
-        campaign = "census" if kind == "census" else str(record.get("campaign", "unknown"))
-        window = None if kind == "census" else record.get("window")
+    runs, bench = gather(dirs)
+    for run_id in sorted(runs, key=_run_order):
+        run = runs[run_id]
+        source = ("census", None, run_id)
+        received = _received(run)
+        info = sources[source] = {"artifacts": len(run["jobs"]), "jobs": 0, "pit": run["pit"],
+                                  "probe": run["probe"], "coverage": _coverage(run["expected"], received)}
+        for index in sorted(run["jobs"]):
+            job = run["jobs"][index]
+            if job["facts"] is None:
+                skip(source, job["label"], job["skip"])
+                continue
+            if run["date"] is None:
+                skip(source, job["label"], "no date")
+                continue
+            facts = dict(job["facts"])
+            facts["date"] = run["date"]
+            units.append({"label": job["label"], "run_id": run_id, "facts": facts, "rate": job["rate"],
+                          "source": source})
+            info["jobs"] += 1
+    _bench_units(bench, units, sources, skip)
+    return units, sources, skipped
+
+
+def _bench_units(bench, units, sources, skip):
+    """Read the job.json records of campaign cells. The VM key counts the jobs; the output does not hold it."""
+    seen = set()
+    for record, folder in bench:
+        run_id = check_string("run_id", str(record.get("run_id")))
+        campaign = check_string("campaign", record.get("campaign"))
+        window = record.get("window")
+        window = None if window is None else check_int("window", window)
+        label = check_string("runner_label", record.get("runner_label"))
         source = (campaign, window, run_id)
-        entry = sources.setdefault(source, {"artifacts": 0, "jobs": 0, "pit": set(), "probe": set(), "date": None})
+        entry = sources.setdefault(source, {"artifacts": 0, "jobs": 0, "pit": set(), "probe": set(),
+                                            "coverage": None})
         entry["artifacts"] += 1
-        entry["date"] = entry["date"] or _date_of(record.get("date"))
-        label = record.get("runner_label")
+        record_date = record.get("date")
+        record_date = None if record_date is None else check_string("date", str(record_date)[:10])
         snapshot = read_snapshot(os.path.join(folder, "pit.otlp.jsonl"))
         if snapshot is None:
             skip(source, label, "no snapshot")
             continue
-        if kind == "census":
-            unit_key = ("census", run_id, str(record.get("run_attempt", "1")), str(record.get("job_index")))
-            rate = record.get("fsync_rate")
-        else:
-            # The VM key counts the jobs. The index file does not hold it.
-            cpu_model = (snapshot.get("cpu") or {}).get("model")
-            unit_key = ("bench", run_id, str((snapshot.get("timing") or {}).get("boot_ms")), cpu_model)
-            rate = record.get("fsync_rate_start")
+        unit_key = (run_id, str((snapshot.get("timing") or {}).get("boot_ms")), (snapshot.get("cpu") or {}).get("model"))
         if unit_key in seen:
             skip(source, label, "same job again")
             continue
         try:
-            check_string("runner_label", label)
             facts = extract(snapshot)
         except PrivacyError:
             raise
-        except ValueError as error:
-            skip(source, label, str(error))
+        except ValueError:
+            skip(source, label, "bad snapshot")
             continue
         seen.add(unit_key)
-        if not isinstance(rate, (int, float)) or isinstance(rate, bool) or rate <= 0:
-            rate = None
-        image = record.get("image_version")
-        if image in (None, "unknown", "local"):
-            image = None
-        facts["image_version"] = check_string("image_version", facts["image_version"] or image or "unknown")
-        facts["date"] = _date_of(record.get("date")) or facts["date"]
+        facts["image_version"] = _image(facts, record)
+        facts["date"] = record_date or facts["date"]
         if facts["date"] is None:
             skip(source, label, "no date")
             continue
         entry["jobs"] += 1
-        entry["pit"].add(str(record.get("pit_version")))
-        entry["probe"].add(str((snapshot.get("meta") or {}).get("probe_version")))
-        units.append({"label": label, "run_id": run_id, "facts": facts, "rate": rate, "source": source})
-    return units, sources, skipped
+        if record.get("pit_version") is not None:
+            entry["pit"].add(check_string("pit_version", record.get("pit_version")))
+        probe = _probe(snapshot)
+        if probe is not None:
+            entry["probe"].add(probe)
+        units.append({"label": label, "run_id": run_id, "facts": facts,
+                      "rate": _rate(record.get("fsync_rate_start"), record.get("fsync_method", METHOD)),
+                      "source": source})
 
 
-def _expand_day(record, units, seen, sources, skip):
-    """Turn a daily record back into units. The record holds the checked facts and the rates only."""
-    for run in record.get("runs", []):
-        source = ("census", None, str(run["run_id"]))
-        key = ("day", record["date"], source)
-        if key in seen:
+def _run_record(run_id, run):
+    """The daily record of one census run: the checked facts, grouped, with the job index and the rate of each job."""
+    hosts, skipped = {}, []
+    for index in sorted(run["jobs"]):
+        job = run["jobs"][index]
+        if job["facts"] is None:
+            skipped.append({"job": index, "runner_label": job["label"], "reason": job["skip"]})
             continue
-        seen.add(key)
-        entry = sources.setdefault(source, {"artifacts": 0, "jobs": 0, "pit": set(), "probe": set(), "date": None})
-        entry["artifacts"] += run.get("artifacts", 0)
-        entry["date"] = record["date"]
-        entry["pit"].update(run.get("pit_versions", []))
-        entry["probe"].update(run.get("probe_versions", []))
-        for item in run.get("skipped", []):
-            skip(source, item["runner_label"], item["reason"], item["count"])
-    for item in record.get("entries", []):
-        source = ("census", None, str(item["run_id"]))
-        facts = dict(item["facts"])
-        facts["date"] = record["date"]
-        rates = item.get("rates", [])
-        for number in range(item["jobs"]):
-            rate = rates[number] if number < len(rates) else None
-            units.append({"label": item["runner_label"], "run_id": str(item["run_id"]), "facts": facts,
-                          "rate": rate, "source": source})
-        sources[source]["jobs"] += item["jobs"]
+        key = json.dumps([job["label"], job["facts"]], sort_keys=True)
+        host = hosts.setdefault(key, {"runner_label": job["label"], "facts": job["facts"], "jobs": []})
+        host["jobs"].append({"job": index, "rate": job["rate"]})
+    return {
+        "run_id": run_id,
+        "status": "ok" if run["jobs"] else "no artifact",
+        "labels": _coverage(run["expected"], _received(run)),
+        "pit_versions": sorted(run["pit"]),
+        "probe_versions": sorted(run["probe"]),
+        "hosts": [hosts[key] for key in sorted(hosts)],
+        "skipped": skipped,
+    }
 
 
 def day_records(dirs):
-    """Return {date: record}: the checked facts of each host type of each run, with the raw rates.
+    """Return {date: record}. Each census run is in the record of the date of its creation.
 
-    The record has no time finer than the day and no job rows. Runs of one day
-    that are already in an older record stay when the artifacts have expired.
+    The record has no time finer than the day. Campaign records (job.json) are not in it.
     """
-    units, sources, skipped = collect(dirs)
+    runs, _bench = gather(dirs)
     days = {}
-
-    def day(date):
-        return days.setdefault(date, {"schema": DAY_SCHEMA, "date": date, "runs": [], "entries": []})
-
-    for source, info in sorted(sources.items(), key=lambda kv: kv[0][2]):
-        mine = [u for u in units if u["source"] == source]
-        date = info["date"] or (mine[0]["facts"]["date"] if mine else None)
-        if date is None:
+    for run_id in sorted(runs, key=_run_order):
+        run = runs[run_id]
+        if run["date"] is None:
             continue
-        day(date)["runs"].append({
-            "run_id": source[2], "artifacts": info["artifacts"], "jobs": info["jobs"],
-            "pit_versions": sorted(info["pit"]), "probe_versions": sorted(info["probe"]),
-            "skipped": [{"runner_label": l, "reason": r, "count": c}
-                        for (s, l, r), c in sorted(skipped.items(), key=lambda kv: str(kv[0])) if s == source],
-        })
-    groups = {}
-    for u in units:
-        key = (u["facts"]["date"], u["run_id"], host_key(u["label"], u["facts"]))
-        groups.setdefault(key, []).append(u)
-    for (date, run_id, _key), group in sorted(groups.items(), key=lambda kv: json.dumps(kv[0])):
-        facts = {k: v for k, v in group[0]["facts"].items() if k != "date"}
-        day(date)["entries"].append({
-            "run_id": run_id, "runner_label": group[0]["label"], "jobs": len(group), "facts": facts,
-            "rates": sorted(round(u["rate"], 1) for u in group if u["rate"] is not None),
-        })
+        record = days.setdefault(run["date"], {"schema": DAY_SCHEMA, "date": run["date"], "runs": []})
+        record["runs"].append(_run_record(run_id, run))
     return days
 
 
 def write_day_records(dirs, out_dir):
-    """Write one file for each day. Merge with an existing file: a run that has no new artifacts stays."""
-    os.makedirs(out_dir, exist_ok=True)
-    written = []
-    for date, record in sorted(day_records(dirs).items()):
-        path = os.path.join(out_dir, date + ".json")
-        if os.path.exists(path):
-            old = _load(path)
-            new_ids = {r["run_id"] for r in record["runs"]}
-            record["runs"] += [r for r in old.get("runs", []) if r["run_id"] not in new_ids]
-            record["entries"] += [e for e in old.get("entries", []) if e["run_id"] not in new_ids]
-            record["runs"].sort(key=lambda r: r["run_id"])
-        text = json.dumps(record, indent=1) + "\n"
+    """Merge the folders with the daily records in out_dir, and write one file for each day.
+
+    The merge key is the run ID and the job index. The same input gives the same
+    files, byte for byte. All files are checked before the first file is written.
+    """
+    inputs = list(dirs) + ([out_dir] if os.path.isdir(out_dir) else [])
+    texts = {}
+    for date, record in sorted(day_records(inputs).items()):
+        validate_day(record, "day record " + date)
+        text = json.dumps(record, indent=1, sort_keys=True) + "\n"
         scan_text(text)
+        texts[os.path.join(out_dir, date + ".json")] = text
+    os.makedirs(out_dir, exist_ok=True)
+    for name in sorted(os.listdir(out_dir)):
+        path = os.path.join(out_dir, name)
+        # A file whose runs all moved to the date of their creation.
+        if DAY_FILE.match(name) and path not in texts and _load(path).get("schema") == DAY_SCHEMA:
+            os.remove(path)
+    for path, text in sorted(texts.items()):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
-        written.append(path)
-    return written
+    return sorted(texts)
 
 
 def _stat(values, p):
@@ -437,43 +854,77 @@ def _first_last(dates):
     return {"date_first": min(dates), "date_last": max(dates)}
 
 
+def _counts(units, field):
+    counts = {}
+    for u in units:
+        key = json.dumps(u["facts"][field], sort_keys=True)
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def _values(units):
+    """Each value of each fact that is not in the host type key, with its job count, sorted."""
+    return {field: [{"value": json.loads(key), "jobs": n} for key, n in sorted(_counts(units, field).items())]
+            for field in VALUE_FIELDS}
+
+
+def _most(units, field):
+    """The most frequent value of a fact. A tie gives the first value in sort order."""
+    counts = _counts(units, field)
+    return json.loads(min(counts, key=lambda key: (-counts[key], key)))
+
+
 def _host_type(ident, key, units, label_jobs, runs_total):
-    facts = units[0]["facts"]
     by_run = {}
     for u in units:
         by_run[u["run_id"]] = by_run.get(u["run_id"], 0) + 1
     metric = fsync_metric(units)
     seen = {"jobs": len(units), "share": round(len(units) / label_jobs, 4)}
     seen.update(_first_last([u["facts"]["date"] for u in units]))
-    seen["by_source"] = [{"run_id": r, "jobs": by_run[r], "of": runs_total[r]} for r in sorted(by_run)]
+    seen["by_source"] = [{"run_id": r, "jobs": by_run[r], "of": runs_total[r]} for r in sorted(by_run, key=_run_order)]
     resolutions = {u["facts"]["clock_resolution_ms"] for u in units} - {None}
+    # The single fields show the most frequent value. "values" holds each value with its count.
     return {
         "id": ident,
-        "arch": facts["arch"],
-        "cpu": facts["cpu"],
+        "arch": _most(units, "arch"),
+        "cpu": _most(units, "cpu"),
         "memory_gib": key[3],
         "swap_mb": sorted({u["facts"]["swap_mb"] for u in units}),
-        "disks": facts["disks"],
-        "root_fs": facts["root_fs"],
-        "hypervisor": facts["hypervisor"],
-        "dmi": facts["dmi"],
+        "disks": _most(units, "disks"),
+        "root_fs": _most(units, "root_fs"),
+        "hypervisor": key[5],
+        "dmi": _most(units, "dmi"),
         "kernel_releases": sorted({u["facts"]["kernel_release"] for u in units}),
         "clock": {
             "resolution_ms": sorted(resolutions),
             "clocksource": sorted({u["facts"]["clocksource"] for u in units}),
         },
+        "values": _values(units),
         "seen": seen,
         "metrics": {
             "fsync_rate": metric,
             "fsync_call_ms": {
-                "label": "derived", "formula": "1000 / fsync_rate.p50",
+                "label": "derived", "formula": CALL_FORMULA,
                 "value": round(1000 / metric["p50"], 4) if metric["p50"] else None,
             },
         },
     }
 
 
-def _label_entry(label, mine):
+def _label_coverage(sources):
+    """{label: (expected, received, missing)} over the census runs with a known plan."""
+    totals = {}
+    for info in sources.values():
+        for row in info["coverage"] or []:
+            if row["jobs_expected"] is None:
+                continue
+            old = totals.get(row["runner_label"], (0, 0, 0))
+            totals[row["runner_label"]] = (old[0] + row["jobs_expected"], old[1] + row["jobs_received"],
+                                           old[2] + row["jobs_missing"])
+    return totals
+
+
+def _label_entry(label, mine, coverage):
     groups = {}
     for u in mine:
         groups.setdefault(host_key(label, u["facts"]), []).append(u)
@@ -496,7 +947,9 @@ def _label_entry(label, mine):
     for u in mine:
         version = u["facts"]["image_version"]
         images[version] = images.get(version, 0) + 1
-    entry = {"runner_label": label, "jobs": len(mine)}
+    planned = coverage.get(label)
+    entry = {"runner_label": label, "jobs": len(mine),
+             "jobs_expected": planned[0] if planned else None, "jobs_missing": planned[2] if planned else None}
     entry.update(_first_last([u["facts"]["date"] for u in mine]))
     entry.update({"image_versions": dict(sorted(images.items())), "host_types": types, "comparisons": comps})
     return entry
@@ -505,7 +958,8 @@ def _label_entry(label, mine):
 def build(dirs, generated_at=None, bench_commit=None, repo=None):
     repo = repo or os.environ.get("GITHUB_REPOSITORY", "pitcrew-ci/bench")
     units, sources, skipped = collect(dirs)
-    entries = [_label_entry(label, [u for u in units if u["label"] == label])
+    coverage = _label_coverage(sources)
+    entries = [_label_entry(label, [u for u in units if u["label"] == label], coverage)
                for label in sorted({u["label"] for u in units})]
     labels = [e for e in entries if not e["runner_label"].startswith("macos")]
     macos = [e for e in entries if e["runner_label"].startswith("macos")]
@@ -514,16 +968,20 @@ def build(dirs, generated_at=None, bench_commit=None, repo=None):
         if reason == "no snapshot":
             no_snapshot[label] = no_snapshot.get(label, 0) + count
     src_list = []
-    for source in sorted(sources, key=lambda s: (s[0], str(s[1]), s[2])):
+    for source in sorted(sources, key=lambda s: (s[0], str(s[1]), _run_order(s[2]))):
         campaign, window, run_id = source
         info = sources[source]
         dates = [u["facts"]["date"] for u in units if u["source"] == source]
+        rows = [r for r in info["coverage"] or [] if r["jobs_expected"] is not None]
         src_list.append({
             "campaign": campaign, "window": window, "run_id": run_id,
             "run_url": "https://github.com/%s/actions/runs/%s" % (repo, run_id),
+            "status": "ok" if info["artifacts"] else "no artifact",
             "date_first": min(dates) if dates else None, "date_last": max(dates) if dates else None,
             "pit_versions": sorted(info["pit"]), "probe_versions": sorted(info["probe"]),
             "artifacts": info["artifacts"], "jobs": info["jobs"],
+            "jobs_expected": sum(r["jobs_expected"] for r in rows) if rows else None,
+            "jobs_missing": sum(r["jobs_missing"] for r in rows) if rows else None,
             "skipped": [{"runner_label": l, "reason": r, "count": c}
                         for (s, l, r), c in sorted(skipped.items(), key=lambda kv: str(kv[0])) if s == source],
         })
@@ -534,12 +992,10 @@ def build(dirs, generated_at=None, bench_commit=None, repo=None):
         "bench_commit": bench_commit if bench_commit is not None else _git_head(),
         "sources": src_list,
         "labels": labels,
-        "macos": {
-            "note": "macOS fsync does not flush to the disk (no F_FULLFSYNC). "
-                    "These rates are not comparable with Linux rates.",
-            "labels": macos,
-        },
+        "macos": {"note": MACOS_NOTE, "labels": macos},
         "no_snapshot": [{"runner_label": l, "jobs": c} for l, c in sorted(no_snapshot.items())],
+        "coverage": [{"runner_label": l, "jobs_expected": e, "jobs_received": r, "jobs_missing": m}
+                     for l, (e, r, m) in sorted(coverage.items())],
         "not_measured": [name for name in WANTED_LABELS if name not in covered],
     }
 
@@ -556,8 +1012,10 @@ def _git_head():
 
 
 def write(dirs, out_path, **kwargs):
-    """Build the index, scan the text, and write the file. A failed check writes nothing."""
-    text = json.dumps(build(dirs, **kwargs), indent=1) + "\n"
+    """Build the index, check each field and scan the text, then write the file. A failed check writes nothing."""
+    index = build(dirs, **kwargs)
+    validate_index(index)
+    text = json.dumps(index, indent=1) + "\n"
     scan_text(text)
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as handle:

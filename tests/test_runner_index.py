@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
+import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -39,12 +42,16 @@ def snapshot(model="Fixture CPU A", nproc=4, mb=16000, disk="Fixture Disk", labe
     }
 
 
-def write_job(root, run_id, index, label, rate, snap, day="2026-01-02"):
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def write_job(root, run_id, index, label, rate, snap, day="2026-01-02", extra=None):
     folder = os.path.join(root, "census-%s-%s" % (run_id, index))
     os.makedirs(folder)
     record = {"schema": "pitcrew.census/v1", "run_id": run_id, "run_attempt": "1", "job_index": index,
               "runner_label": label, "pit_version": "0.0.1", "image_version": "20260101.1",
               "date": day, "fsync_rate": rate}
+    record.update(extra or {})
     with open(os.path.join(folder, "census.json"), "w") as handle:
         json.dump(record, handle)
     if snap is not None:
@@ -172,6 +179,259 @@ class RunnerIndexTest(unittest.TestCase):
         self.assertEqual(cli.main(["runner-index", self.inp, "--out", out]), 0)
         with open(out) as handle:
             self.assertEqual(json.load(handle)["schema"], "pitcrew.runner-index/v1")
+
+
+def write_json(folder, name, record):
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name), "w") as handle:
+        json.dump(record, handle)
+
+
+def write_run(root, run_id, created):
+    """The file that scripts/collect-census.sh writes for each run."""
+    write_json(os.path.join(root, run_id), "run.json",
+               {"schema": "pitcrew.census-run/v1", "run_id": run_id, "created": created})
+
+
+def write_plan(root, run_id, counts):
+    """The file that the plan job of census.yml uploads."""
+    write_json(os.path.join(root, run_id, "census-plan-%s-1" % run_id), "plan.json",
+               {"schema": "pitcrew.census-plan/v1", "run_id": run_id,
+                "jobs_expected": [{"runner_label": l, "jobs": n} for l, n in counts]})
+
+
+def read(path):
+    with open(path) as handle:
+        return handle.read()
+
+
+class FixRoundOneTest(unittest.TestCase):
+    """Tests for the findings I-1 to I-5 of the R2 review."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.inp = os.path.join(self.tmp.name, "in")
+        self.days = os.path.join(self.tmp.name, "days")
+        os.makedirs(self.inp)
+
+    def index(self, dirs):
+        return runner_index.build(dirs, generated_at="2026-01-05T00:00:00Z", bench_commit="c" * 40)
+
+    # I-1
+    def test_run_over_two_dates_is_in_one_day_file_and_a_second_collect_is_the_same(self):
+        write_run(self.inp, "11", "2026-01-02")
+        write_job(os.path.join(self.inp, "11"), "11", 1, "ubuntu-24.04", 100, snapshot(), day="2026-01-02")
+        write_job(os.path.join(self.inp, "11"), "11", 2, "ubuntu-24.04", 200, snapshot(day="2026-01-03"),
+                  day="2026-01-03")
+        paths = runner_index.write_day_records([self.inp], self.days)
+        self.assertEqual([os.path.basename(p) for p in paths], ["2026-01-02.json"])
+        first = read(paths[0])
+        runner_index.write_day_records([self.inp], self.days)
+        self.assertEqual(sorted(os.listdir(self.days)), ["2026-01-02.json"])
+        self.assertEqual(read(paths[0]), first)
+        index = self.index([self.days])
+        self.assertEqual(index["labels"][0]["jobs"], 2)
+        self.assertEqual(index["labels"][0]["date_first"], "2026-01-02")
+        self.assertEqual(index["labels"][0]["date_last"], "2026-01-02")
+
+    def test_a_collect_after_one_artifact_expired_keeps_the_old_job(self):
+        write_run(self.inp, "11", "2026-01-02")
+        for i in (1, 2):
+            write_job(os.path.join(self.inp, "11"), "11", i, "ubuntu-24.04", 100 * i, snapshot())
+        runner_index.write_day_records([self.inp], self.days)
+        before = read(os.path.join(self.days, "2026-01-02.json"))
+        shutil.rmtree(os.path.join(self.inp, "11", "census-11-2"))
+        runner_index.write_day_records([self.inp], self.days)
+        self.assertEqual(read(os.path.join(self.days, "2026-01-02.json")), before)
+
+    # I-2
+    def test_day_records_keep_each_kernel_and_image_with_counts(self):
+        two = snapshot()
+        two["os"]["kernel_release"] = "6.1.0-other"
+        two["meta"]["image_version"] = "20260108.2"
+        write_job(self.inp, "11", 1, "ubuntu-24.04", 100, snapshot())
+        write_job(self.inp, "11", 2, "ubuntu-24.04", 110, snapshot())
+        write_job(self.inp, "11", 3, "ubuntu-24.04", 120, two)
+        direct = self.index([self.inp])
+        runner_index.write_day_records([self.inp], self.days)
+        again = self.index([self.days])
+        self.assertEqual(again["labels"], direct["labels"])
+        label = again["labels"][0]
+        self.assertEqual(label["image_versions"], {"20260101.1": 2, "20260108.2": 1})
+        host = label["host_types"][0]
+        self.assertEqual(host["kernel_releases"], ["6.0.0-fixture", "6.1.0-other"])
+        self.assertEqual(host["values"]["kernel_release"],
+                         [{"value": "6.0.0-fixture", "jobs": 2}, {"value": "6.1.0-other", "jobs": 1}])
+        self.assertEqual(host["values"]["image_version"],
+                         [{"value": "20260101.1", "jobs": 2}, {"value": "20260108.2", "jobs": 1}])
+
+    # I-3
+    def fake_gh(self, runs, artifacts):
+        """Put a gh stub first in PATH. It lists the runs and copies the artifacts of a run."""
+        bindir = os.path.join(self.tmp.name, "bin")
+        os.makedirs(bindir)
+        with open(os.path.join(self.tmp.name, "runs.json"), "w") as handle:
+            json.dump(runs, handle)
+        stub = os.path.join(bindir, "gh")
+        with open(stub, "w") as handle:
+            handle.write("""#!/usr/bin/env bash
+set -eu
+if [ "$1 $2" = "run list" ]; then cat "$FAKE_ROOT/runs.json"; exit 0; fi
+if [ "$1 $2" = "run download" ]; then
+  echo "$3" >> "$FAKE_ROOT/downloads.txt"
+  if [ -d "$FAKE_ROOT/art/$3" ]; then cp -r "$FAKE_ROOT/art/$3/." "$5/"; exit 0; fi
+  echo "no artifact matches any of the names or patterns provided" >&2; exit 1
+fi
+exit 3
+""")
+        os.chmod(stub, 0o755)
+        for run_id in artifacts:
+            write_job(os.path.join(self.tmp.name, "art", run_id), run_id, 1, "ubuntu-24.04", 100, snapshot())
+        env = dict(os.environ, FAKE_ROOT=self.tmp.name, PATH=bindir + os.pathsep + os.environ["PATH"])
+        return env
+
+    def test_collect_skips_a_run_with_no_artifact_and_keeps_cancelled_runs(self):
+        if shutil.which("bash") is None:
+            self.skipTest("no bash")
+        runs = [{"databaseId": 21, "createdAt": "2026-01-02T05:37:00Z", "conclusion": "cancelled"},
+                {"databaseId": 22, "createdAt": "2026-01-03T05:37:00Z", "conclusion": "failure"},
+                {"databaseId": 23, "createdAt": "2026-01-04T05:37:00Z", "conclusion": "success"}]
+        env = self.fake_gh(runs, ["21", "23"])
+        dest = os.path.join(self.tmp.name, "dl")
+        result = subprocess.run(["bash", os.path.join(ROOT, "scripts", "collect-census.sh"), "29", dest],
+                                env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("run 22 has no census artifact", result.stderr)
+        self.assertIn("1 runs with no artifact", result.stdout)
+        self.assertEqual(read(os.path.join(self.tmp.name, "downloads.txt")).split(), ["21", "22", "23"])
+        for run_id, day in (("21", "2026-01-02"), ("22", "2026-01-03"), ("23", "2026-01-04")):
+            with open(os.path.join(dest, run_id, "run.json")) as handle:
+                self.assertEqual(json.load(handle)["created"], day)
+        runner_index.write_day_records([dest], self.days)
+        self.assertEqual(sorted(os.listdir(self.days)), ["2026-01-02.json", "2026-01-03.json", "2026-01-04.json"])
+        with open(os.path.join(self.days, "2026-01-03.json")) as handle:
+            self.assertEqual(json.load(handle)["runs"][0]["status"], "no artifact")
+        index = self.index([self.days])
+        self.assertEqual([(s["run_id"], s["status"]) for s in index["sources"]],
+                         [("21", "ok"), ("22", "no artifact"), ("23", "ok")])
+        self.assertEqual(index["labels"][0]["jobs"], 2)
+
+    # I-4
+    def test_missing_jobs_are_counted_from_the_plan(self):
+        write_run(self.inp, "11", "2026-01-02")
+        write_plan(self.inp, "11", [("ubuntu-24.04", 3), ("macos-26", 1)])
+        run_dir = os.path.join(self.inp, "11")
+        write_job(run_dir, "11", 1, "ubuntu-24.04", 100, snapshot())
+        write_job(run_dir, "11", 2, "ubuntu-24.04", None, None)
+        direct = self.index([self.inp])
+        runner_index.write_day_records([self.inp], self.days)
+        with open(os.path.join(self.days, "2026-01-02.json")) as handle:
+            day = json.load(handle)
+        self.assertEqual(day["runs"][0]["labels"], [
+            {"runner_label": "macos-26", "jobs_expected": 1, "jobs_received": 0, "jobs_missing": 1},
+            {"runner_label": "ubuntu-24.04", "jobs_expected": 3, "jobs_received": 2, "jobs_missing": 1}])
+        for index in (direct, self.index([self.days])):
+            label = index["labels"][0]
+            self.assertEqual((label["jobs"], label["jobs_expected"], label["jobs_missing"]), (1, 3, 1))
+            self.assertEqual(index["coverage"], [
+                {"runner_label": "macos-26", "jobs_expected": 1, "jobs_received": 0, "jobs_missing": 1},
+                {"runner_label": "ubuntu-24.04", "jobs_expected": 3, "jobs_received": 2, "jobs_missing": 1}])
+            self.assertEqual(index["no_snapshot"], [{"runner_label": "ubuntu-24.04", "jobs": 1}])
+
+    def test_census_workflow_uploads_what_it_has(self):
+        text = read(os.path.join(ROOT, ".github", "workflows", "census.yml"))
+        steps = re.split(r"\n      - ", text)
+
+        def step(name):
+            found = [s for s in steps if "name: " + name in s]
+            self.assertEqual(len(found), 1, name)
+            return found[0]
+
+        telemetry = step("Telemetry snapshot")
+        self.assertRegex(telemetry, r"\n        timeout-minutes: [12]\n")
+        self.assertIn("\n        continue-on-error: true\n", telemetry)
+        for name in ("Census record and fsync rate", "Upload the census files"):
+            self.assertIn("\n        if: ${{ !cancelled() }}\n", step(name))
+        self.assertIn("plan.json", text)
+        self.assertNotIn(".conclusion", read(os.path.join(ROOT, "scripts", "collect-census.sh")))
+
+    # I-5
+    def assert_refused(self, dirs):
+        out = os.path.join(self.tmp.name, "out", "runner-index.json")
+        with self.assertRaises(runner_index.PrivacyError):
+            runner_index.write(dirs, out, generated_at="2026-01-05T00:00:00Z", bench_commit="c" * 40)
+        self.assertFalse(os.path.exists(out))
+
+    def test_free_text_in_a_census_field_fails_the_build(self):
+        cases = [
+            {"run_id": "11 x"},
+            {"pit_version": "John Smith laptop"},
+            {"date": "John Smith"},
+            {"runner_label": "John Smith laptop"},
+            {"job_index": "John"},
+        ]
+        for number, extra in enumerate(cases):
+            with self.subTest(extra=extra):
+                inp = os.path.join(self.tmp.name, "case%d" % number)
+                write_job(inp, "11", 1, "ubuntu-24.04", 100, snapshot(), extra=extra)
+                self.assert_refused([inp])
+
+    def test_label_of_a_job_with_no_snapshot_is_checked(self):
+        write_job(self.inp, "11", 1, "Jane Doe", None, None)
+        self.assert_refused([self.inp])
+
+    def test_free_text_in_a_snapshot_field_fails_the_build(self):
+        for field, section, value in (("image_version", "meta", "John_Smith_laptop"),
+                                      ("start_utc", "meta", "John Smith laptop"),
+                                      ("probe_version", "meta", "John Smith laptop")):
+            with self.subTest(field=field):
+                inp = os.path.join(self.tmp.name, field)
+                snap = snapshot()
+                snap[section][field] = value
+                write_job(inp, "11", 1, "ubuntu-24.04", 100, snap)
+                self.assert_refused([inp])
+
+    def test_free_text_in_a_campaign_job_fails_the_build(self):
+        for key, value in (("campaign", "John Smith laptop"), ("run_id", "John"), ("window", "Jane")):
+            with self.subTest(key=key):
+                folder = os.path.join(self.tmp.name, key, "bench-1")
+                record = {"campaign": "2026-12-pit-0.3.1", "window": 1, "run_id": "11",
+                          "runner_label": "ubuntu-24.04", "pit_version": "0.3.1", "fsync_rate_start": 100}
+                record[key] = value
+                write_json(folder, "job.json", record)
+                write_job(folder, "x", 0, "ubuntu-24.04", 1, snapshot())
+                os.remove(os.path.join(folder, "census-x-0", "census.json"))
+                shutil.move(os.path.join(folder, "census-x-0", "pit.otlp.jsonl"), folder)
+                self.assert_refused([os.path.join(self.tmp.name, key)])
+
+    def test_hand_edit_of_a_day_record_fails_the_build(self):
+        write_job(self.inp, "11", 1, "ubuntu-24.04", 100, snapshot())
+        runner_index.write_day_records([self.inp], self.days)
+        path = os.path.join(self.days, "2026-01-02.json")
+        good = read(path)
+        edits = [
+            lambda d: d["runs"][0]["hosts"][0]["facts"].update(kernel_release="John Smith laptop"),
+            lambda d: d["runs"][0]["hosts"][0]["facts"].update(owner="John Smith laptop"),
+            lambda d: d["runs"][0].update(note="John Smith laptop"),
+            lambda d: d["runs"][0]["hosts"][0]["facts"]["cpu"].update(serial=12345),
+            lambda d: d["runs"][0].update(run_id="John"),
+        ]
+        for number, edit in enumerate(edits):
+            with self.subTest(number=number):
+                record = json.loads(good)
+                edit(record)
+                with open(path, "w") as handle:
+                    json.dump(record, handle)
+                self.assert_refused([self.days])
+
+    def test_every_string_of_the_index_has_a_pattern(self):
+        write_job(self.inp, "11", 1, "ubuntu-24.04", 100, snapshot())
+        index = self.index([self.inp])
+        runner_index.validate_index(index)
+        index["labels"][0]["note"] = "John Smith laptop"
+        with self.assertRaises(runner_index.PrivacyError):
+            runner_index.validate_index(index)
 
 
 class CensusTest(unittest.TestCase):

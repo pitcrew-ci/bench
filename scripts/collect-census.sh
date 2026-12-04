@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Download the census artifacts of the runs of the last N days.
 # Usage: scripts/collect-census.sh DAYS [DEST]
+#
+# The script uses each completed run. It does not drop a run by its conclusion:
+# a cancelled run can hold good artifacts. For each run it writes DEST/<run id>/run.json
+# with the UTC date of the run creation. bench census-day puts the run in the record of that date.
+# A run with no census artifact (the artifacts expired, or each job failed before the upload)
+# gets a log line and a count. The script then continues with the next run.
 set -euo pipefail
 
 days=${1:?usage: collect-census.sh DAYS [DEST]}
@@ -10,18 +16,38 @@ case $days in
 esac
 
 since=$(date -u -d "$days days ago" +%Y-%m-%d)
-ids=$(gh run list --workflow census.yml --status completed --created ">=$since" --limit 200 \
-  --json databaseId,conclusion --jq '.[] | select(.conclusion != "cancelled") | .databaseId')
+list=$(gh run list --workflow census.yml --status completed --created ">=$since" --limit 200 \
+  --json databaseId,createdAt)
+runs=$(printf '%s' "$list" | python3 -I -c '
+import json, sys
+for run in json.load(sys.stdin):
+    print(run["databaseId"], str(run["createdAt"])[:10])
+')
 
-if [ -z "$ids" ]; then
+if [ -z "$runs" ]; then
   echo "collect-census: no census run since $since" >&2
   exit 1
 fi
 
 mkdir -p "$dest"
 count=0
-for id in $ids; do
-  gh run download "$id" --dir "$dest/$id" --pattern 'census-*'
-  count=$((count + 1))
-done
-echo "collect-census: downloaded $count runs into $dest"
+empty=0
+while read -r id created; do
+  case $id in
+    ''|*[!0-9]*) echo "collect-census: a run ID is not a number" >&2; exit 2 ;;
+  esac
+  case $created in
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+    *) echo "collect-census: run $id has no creation date" >&2; exit 2 ;;
+  esac
+  mkdir -p "$dest/$id"
+  printf '{"schema": "pitcrew.census-run/v1", "run_id": "%s", "created": "%s"}\n' "$id" "$created" \
+    > "$dest/$id/run.json"
+  if gh run download "$id" --dir "$dest/$id" --pattern 'census-*'; then
+    count=$((count + 1))
+  else
+    echo "collect-census: run $id has no census artifact; skipped" >&2
+    empty=$((empty + 1))
+  fi
+done <<< "$runs"
+echo "collect-census: $count runs with artifacts, $empty runs with no artifact, into $dest"

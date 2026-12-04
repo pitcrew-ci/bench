@@ -3,7 +3,7 @@ name: census
 # One small job on each runner label every day. Each job records the telemetry
 # snapshot of pit and the raw fsync rate. The jobs give the data of the runner
 # index on days without a campaign. The raw files stay 30 days.
-# census-collect.yml gathers them.
+# census-collect.yml collects them.
 
 on:
   schedule:
@@ -24,17 +24,31 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
+      # plan.json holds the expected job count of each label. The index counts
+      # the jobs with no artifact from it.
       - id: plan
         run: |
+          mkdir -p "$RUNNER_TEMP/plan"
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
+          import json, os
           counts = [("ubuntu-24.04", 20), ("ubuntu-24.04-arm", 10), ("macos-15", 3), ("macos-26", 2), ("macos-15-intel", 2)]
           rows = []
           for label, count in counts:
               for _ in range(count):
                   rows.append({"label": label, "index": len(rows) + 1})
+          plan = {"schema": "pitcrew.census-plan/v1", "run_id": os.environ["GITHUB_RUN_ID"],
+                  "jobs_expected": [{"runner_label": label, "jobs": count} for label, count in counts]}
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "plan", "plan.json"), "w") as handle:
+              json.dump(plan, handle, indent=1)
           print("matrix=" + json.dumps({"include": rows}))
           PY
+      - name: Upload the plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: census-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/plan/plan.json
+          retention-days: 30
+          if-no-files-found: error
 
   census:
     needs: [plan]
@@ -59,14 +73,17 @@ jobs:
         uses: pitcrew-ci/action@57965f4f8affcd5d7f075b11db378e9822235f35 # v0.3.1
         with:
           version: ${{ steps.lock.outputs.pit_version }}
-      # The probe of pit telemetry is not tested on macOS. A failure there leaves no snapshot
-      # and the job counts as skipped in the index.
+      # A failure or a time-out of the snapshot does not stop the job. The job then uploads
+      # census.json with no snapshot, and the index counts the job as "no snapshot".
+      # The step limit is below the job limit, so the next steps have time to run.
       - name: Telemetry snapshot
-        continue-on-error: ${{ runner.os == 'macOS' }}
+        timeout-minutes: 2
+        continue-on-error: true
         run: |
           rm -rf "$RUNNER_TEMP/pitcrew"
           pit telemetry
       - name: Census record and fsync rate
+        if: ${{ !cancelled() }}
         env:
           LABEL: ${{ matrix.label }}
           INDEX: ${{ matrix.index }}
@@ -79,9 +96,10 @@ jobs:
             cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$out/pit.otlp.jsonl"
           fi
       - name: Upload the census files
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: census-${{ github.run_id }}-${{ matrix.index }}
+          name: census-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.index }}
           path: ${{ runner.temp }}/census/*.json*
           retention-days: 30
           if-no-files-found: error
