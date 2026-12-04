@@ -377,16 +377,17 @@ jobs:
       matrix:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
+      # The preset health command has db.hello().ok with no quotes. A shell rejects it. Here it has quotes.
       mongodb_off:
         image: mongo@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa   # mongo:8
         ports: ["27017:27017"]
         options: >-
-          --health-cmd "mongosh --quiet --eval db.hello().ok" --health-interval 2s --health-timeout 5s --health-retries 30
+          --health-cmd "mongosh --quiet --eval 'db.hello().ok'" --health-interval 2s --health-timeout 5s --health-retries 30
       mongodb_preset:
         image: mongo@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa   # mongo:8
         ports: ["27018:27017"]
         options: >-
-          --tmpfs /data/db:rw,size=1g --health-cmd "mongosh --quiet --eval db.hello().ok" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mongodb
+          --tmpfs /data/db:rw,size=1g --health-cmd "mongosh --quiet --eval 'db.hello().ok'" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mongodb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -420,7 +421,6 @@ jobs:
           DISABLE_SECURITY_PLUGIN: "true"
           OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
           discovery.type: single-node
-          ingest.geoip.downloader.enabled: "false"
         ports: ["9200:9200"]
         options: >-
           --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30
@@ -431,7 +431,6 @@ jobs:
           DISABLE_SECURITY_PLUGIN: "true"
           OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
           discovery.type: single-node
-          ingest.geoip.downloader.enabled: "false"
         ports: ["9201:9200"]
         options: >-
           --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=opensearch

@@ -177,6 +177,12 @@ def pit_entry(pit, name, no_command):
     return parse_services_text(body)
 
 
+# Differences from the pit output that the bench keeps on purpose.
+# opensearch: pit sets ingest.geoip.downloader.enabled, but OpenSearch 2.19 does not know the setting
+# and stops at start. The bench leaves it out.
+IGNORED_ENV = {"opensearch": {"ingest.geoip.downloader.enabled"}}
+
+
 def check_presets(root=ROOT, pit=None):
     """Compare each preset and command entry of suite S with the output of pit."""
     errors = []
@@ -205,6 +211,8 @@ def check_presets(root=ROOT, pit=None):
             if got["image"] != want["image"]:
                 errors.append("%s: image %s differs from pit %s" % (key, got["image"], want["image"]))
             for k, v in want["env"].items():
+                if k in IGNORED_ENV.get(name, ()):
+                    continue
                 if got["env"].get(k) != v:
                     errors.append("%s: env %s differs from pit" % (key, k))
             if sorted(got["tmpfs"]) != sorted(want["tmpfs"]):
