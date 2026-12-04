@@ -5,7 +5,7 @@
 # pbs and pbs-v3 (python-build-standalone 3.12 install_only, x86_64 and x86_64_v3; these
 # builds use PGO, LTO and, on x86_64 Linux, BOLT). The patch versions differ; see the notes.
 # Workloads (X_WL): black-tests (the black test suite, pure Python, pytest -n auto) and
-# mypy (the mypy self-check from the source tree at v2.4.1, pure Python, one process).
+# mypy (the mypy self-check from the source tree at v2.4.1, pure Python, 4 workers).
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
