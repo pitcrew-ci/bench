@@ -9,7 +9,7 @@ The harness writes one span for each run. The span name is
 | --- | --- | --- |
 | `pitcrew.bench.campaign` | string | The campaign name. |
 | `pitcrew.bench.window` | int | The window number in the campaign. |
-| `pitcrew.bench.suite` | string | The suite letter (`H`, `S`, `D`, `R`, `N`). |
+| `pitcrew.bench.suite` | string | The suite letter (`H`, `S`, `D`, `R`, `N`, `T`, `M`). |
 | `pitcrew.bench.cell` | string | The cell ID. |
 | `pitcrew.bench.variant` | string | The variant ID. The baseline is `off`. |
 | `pitcrew.bench.job_index` | int | The job index in the window. |
@@ -20,8 +20,9 @@ The harness writes one span for each run. The span name is
 | `pitcrew.bench.status` | string | `ok`, `failed` or `expected_fail`. |
 | `pitcrew.bench.exit_code` | int | The exit code of `run.sh`. |
 | `pitcrew.bench.nosync_calls` | int | The sum of the calls in the nosync record files of the run. |
-| `pitcrew.bench.data_fstype` | string | File system type of the `data` folder of the work folder after `up.sh` (`ext4`, `tmpfs`, ...), or `none`. |
+| `pitcrew.bench.data_fstype` | string | File system type of the `data` folder of the work folder after `up.sh` (`ext4`, `tmpfs`, `apfs`, `hfs`, ...), or `none`. |
 | `pitcrew.bench.data_bytes` | int | The size of the data folder after the run, if the cell sets it. |
+| `pitcrew.bench.metric.<name>` | double | A number of the run that is not a time, if the cell writes it to `metrics.txt` (one `name value` line for each number). Example: `pitcrew.bench.metric.tps` of `m-pg-garage`. |
 
 ## Resource attributes
 
@@ -30,7 +31,7 @@ The harness writes one span for each run. The span name is
 | `service.name` | string | Always `pitcrew-bench`. |
 | `service.version` | string | The version of the bench harness. |
 | `pitcrew.bench.pit_version` | string | The `pit` version of `bench.lock.json`. |
-| `pitcrew.bench.runner_label` | string | The runner label. |
+| `pitcrew.bench.runner_label` | string | The runner label: `BENCH_RUNNER_LABEL` (suite M), else the label of `bench.lock.json`. |
 | `pitcrew.bench.fsync_rate` | double | The raw fsync calls for each second at the start of the job. |
 
 ## Other files in one artifact

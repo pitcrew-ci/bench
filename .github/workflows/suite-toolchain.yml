@@ -71,7 +71,7 @@ jobs:
         id: hit
         run: echo "go=$(find "$RUNNER_TOOL_CACHE/go" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -n 1)" >> "$GITHUB_OUTPUT"
       - name: Install pit and record runner facts
-        uses: pitcrew-ci/action@36760e8bae88de8bea750da2d49142fc41c66e20 # v0.1.0
+        uses: pitcrew-ci/action@57965f4f8affcd5d7f075b11db378e9822235f35 # v0.3.1
         with:
           version: 0.1.2
       - name: Record runner facts

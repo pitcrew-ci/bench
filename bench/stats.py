@@ -197,71 +197,104 @@ def verdict_of(saved_ci, saved_median, off_median):
     return "no clear difference"
 
 
+def _metric_medians(samples, cell, variant):
+    """Return the median of each metric of the counted ok runs, or None when the runs have no metric."""
+    values = {}
+    for s in _counted(samples, cell, variant):
+        if s["status"] != "ok":
+            continue
+        for name, value in (s.get("metrics") or {}).items():
+            values.setdefault(name, []).append(value)
+    if not values:
+        return None
+    return {name: _round(statistics.median(v)) for name, v in sorted(values.items())}
+
+
 def summarize(samples, campaign, kinds=None, resamples=10000, seed=20261203, now=None):
+    """Summarize each cell and variant. The runs of two runner labels are never mixed.
+
+    Each entry names its runner label. A cell that runs on more than one
+    label (suite M) has one entry for each label.
+    """
     kinds = kinds or {}
     cells = []
-    seen = []
+    groups = []
     for s in samples:
-        if s["cell"] not in seen:
-            seen.append(s["cell"])
-    for cell in seen:
-        variants = []
-        for s in samples:
-            if s["cell"] == cell and s["variant"] not in variants:
-                variants.append(s["variant"])
-        if kinds.get(cell) == "check":
-            for variant in variants:
-                counts = {}
-                for s in _counted(samples, cell, variant):
-                    counts[s["status"]] = counts.get(s["status"], 0) + 1
-                cells.append(
-                    {"cell": cell, "variant": variant, "kind": "check", "status_counts": counts}
-                )
-            continue
-        suite = next(s["suite"] for s in samples if s["cell"] == cell)
-        off_all = _counted(samples, cell, "off")
-        off_failed = sum(1 for s in off_all if s["status"] == "failed")
-        off_share = off_failed / len(off_all) if off_all else 0.0
-        for variant in variants:
-            if variant == "off":
-                continue
-            prs = pairs(samples, cell, variant)
-            jobs = sorted({p["job_id"] for p in prs})
-            all_jobs = {s["job_id"] for s in samples if s["cell"] == cell}
-            off_block = _run_block(samples, cell, "off", resamples, seed)
-            on_block = _run_block(samples, cell, variant, resamples, seed)
-            if prs:
-                s_med = statistics.median([p["saved_s"] for p in prs])
-                s_lo, s_hi = cluster_bootstrap(prs, "saved_s", resamples, seed)
-                r_med = statistics.median([p["ratio"] for p in prs])
-                r_lo, r_hi = cluster_bootstrap(prs, "ratio", resamples, seed)
-            else:
-                s_med = r_med = None
-                s_lo = s_hi = r_lo = r_hi = None
-            if off_share > MAX_OFF_FAILED_SHARE or len(jobs) < MIN_JOBS or not prs:
-                verdict = "unstable"
-            else:
-                verdict = verdict_of((s_lo, s_hi), s_med, off_block["p50"])
-            entry = {
-                "cell": cell,
-                "variant": variant,
-                "jobs": len(jobs),
-                "pairs": len(prs),
-                "runs": on_block["runs"],
-                "failed_runs": sum(1 for s in _counted(samples, cell, variant) if s["status"] == "failed"),
-                "off_failed_runs": off_failed,
-                "jobs_in_data": len(all_jobs),
-                "off": off_block,
-                "on": on_block,
-                "saved_s": {"median": _round(s_med), "ci": _ci(s_lo, s_hi)},
-                "ratio": {"median": _round(r_med), "ci": _ci(r_lo, r_hi)},
-                "verdict": verdict,
-                "fsync_rate": _fsync_block(samples, cell, prs),
-                "billed_minutes_changed": _billed_changed(samples, cell, variant) if suite == "R" else None,
-            }
+        key = (s["cell"], s.get("runner_label"))
+        if key not in groups:
+            groups.append(key)
+    for cell, label in groups:
+        part = [s for s in samples if s["cell"] == cell and s.get("runner_label") == label]
+        for entry in _cell_entries(part, cell, kinds, resamples, seed):
+            entry["runner_label"] = label
             cells.append(entry)
     stamp = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"schema": SCHEMA, "campaign": campaign, "generated_at": stamp, "cells": cells}
+
+
+def _cell_entries(samples, cell, kinds, resamples, seed):
+    """Return the summary entries of one cell. All samples have one runner label."""
+    cells = []
+    variants = []
+    for s in samples:
+        if s["cell"] == cell and s["variant"] not in variants:
+            variants.append(s["variant"])
+    if kinds.get(cell) == "check":
+        for variant in variants:
+            counts = {}
+            for s in _counted(samples, cell, variant):
+                counts[s["status"]] = counts.get(s["status"], 0) + 1
+            cells.append(
+                {"cell": cell, "variant": variant, "kind": "check", "status_counts": counts}
+            )
+        return cells
+    suite = next(s["suite"] for s in samples if s["cell"] == cell)
+    off_all = _counted(samples, cell, "off")
+    off_failed = sum(1 for s in off_all if s["status"] == "failed")
+    off_share = off_failed / len(off_all) if off_all else 0.0
+    for variant in variants:
+        if variant == "off":
+            continue
+        prs = pairs(samples, cell, variant)
+        jobs = sorted({p["job_id"] for p in prs})
+        all_jobs = {s["job_id"] for s in samples if s["cell"] == cell}
+        off_block = _run_block(samples, cell, "off", resamples, seed)
+        on_block = _run_block(samples, cell, variant, resamples, seed)
+        if prs:
+            s_med = statistics.median([p["saved_s"] for p in prs])
+            s_lo, s_hi = cluster_bootstrap(prs, "saved_s", resamples, seed)
+            r_med = statistics.median([p["ratio"] for p in prs])
+            r_lo, r_hi = cluster_bootstrap(prs, "ratio", resamples, seed)
+        else:
+            s_med = r_med = None
+            s_lo = s_hi = r_lo = r_hi = None
+        if off_share > MAX_OFF_FAILED_SHARE or len(jobs) < MIN_JOBS or not prs:
+            verdict = "unstable"
+        else:
+            verdict = verdict_of((s_lo, s_hi), s_med, off_block["p50"])
+        entry = {
+            "cell": cell,
+            "variant": variant,
+            "jobs": len(jobs),
+            "pairs": len(prs),
+            "runs": on_block["runs"],
+            "failed_runs": sum(1 for s in _counted(samples, cell, variant) if s["status"] == "failed"),
+            "off_failed_runs": off_failed,
+            "jobs_in_data": len(all_jobs),
+            "off": off_block,
+            "on": on_block,
+            "saved_s": {"median": _round(s_med), "ci": _ci(s_lo, s_hi)},
+            "ratio": {"median": _round(r_med), "ci": _ci(r_lo, r_hi)},
+            "verdict": verdict,
+            "fsync_rate": _fsync_block(samples, cell, prs),
+            "billed_minutes_changed": _billed_changed(samples, cell, variant) if suite == "R" else None,
+        }
+        off_metrics = _metric_medians(samples, cell, "off")
+        on_metrics = _metric_medians(samples, cell, variant)
+        if off_metrics or on_metrics:
+            entry["metrics"] = {"off": off_metrics, "on": on_metrics}
+        cells.append(entry)
+    return cells
 
 
 def write_summary(samples_path, out_path, kinds=None, resamples=10000, seed=20261203):

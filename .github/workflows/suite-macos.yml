@@ -1,0 +1,91 @@
+name: suite-macos
+
+# Suite M: the cells of pit on macOS runners. One job runs the four cells of
+# suite M on one runner label, one after the other, like suite-host.yml.
+# macOS minutes cost 10 times the Linux minutes. One job takes about 25
+# minutes; see the pull request that added this file for the measured times.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      window:
+        type: string
+        required: true
+      job_indexes:
+        type: string
+        default: '[1,2,3,4,5]'
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      window:
+        description: Window number
+        type: string
+        required: true
+      job_indexes:
+        description: JSON list of job indexes
+        type: string
+        default: '[1,2,3,4,5]'
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # The macOS runner pool of an organization runs 5 jobs at the same time.
+      max-parallel: 5
+      matrix:
+        # The cells of suite M in cells/cells.json name the same labels ("runners").
+        runner: [macos-15, macos-26, macos-15-intel]
+        job_index: ${{ fromJSON(inputs.job_indexes) }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Go toolchain builds the program of m-go-sync in prepare.sh.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25'
+          cache: false
+      - name: Install PostgreSQL 17 and fio
+        run: brew install postgresql@17 fio
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/M/m-go-sync
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+          runner-label: ${{ matrix.runner }}
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/M/m-sqlite-fullfsync
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+          runner-label: ${{ matrix.runner }}
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/M/m-pg-garage
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+          runner-label: ${{ matrix.runner }}
+      - uses: ./.github/actions/cell
+        with:
+          cell: cells/M/m-fio-ramdisk
+          campaign: ${{ inputs.campaign }}
+          window: ${{ inputs.window }}
+          job-index: ${{ matrix.job_index }}
+          runner-label: ${{ matrix.runner }}

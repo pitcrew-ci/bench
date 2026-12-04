@@ -916,5 +916,87 @@
    "mold": "Not measured before the run"
   },
   "page": "toolchains"
+ },
+ {
+  "id": "m-go-sync",
+  "suite": "M",
+  "title": "Go program, small files with one Sync for each file (macOS)",
+  "variants": [
+   "off",
+   "nosync"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "gain"
+  },
+  "page": "macos",
+  "runners": [
+   "macos-15",
+   "macos-26",
+   "macos-15-intel"
+  ],
+  "note": "The nosync variant starts the program with `pit undercut exec`. On macOS, File.Sync calls fcntl F_FULLFSYNC."
+ },
+ {
+  "id": "m-sqlite-fullfsync",
+  "suite": "M",
+  "title": "SQLite file with fullfsync=ON, autocommit inserts (macOS)",
+  "variants": [
+   "off",
+   "nosync"
+  ],
+  "kind": "timed",
+  "expected": {
+   "nosync": "gain"
+  },
+  "page": "macos",
+  "runners": [
+   "macos-15",
+   "macos-26",
+   "macos-15-intel"
+  ],
+  "note": "The Homebrew python3 is a launcher, so the nosync variant uses `pit undercut exec --inherit`."
+ },
+ {
+  "id": "m-pg-garage",
+  "suite": "M",
+  "title": "PostgreSQL 17 from Homebrew, pgbench with one client (macOS)",
+  "variants": [
+   "off",
+   "garage",
+   "nosync"
+  ],
+  "kind": "timed",
+  "expected": {
+   "garage": "gain",
+   "nosync": "gain"
+  },
+  "page": "macos",
+  "runners": [
+   "macos-15",
+   "macos-26",
+   "macos-15-intel"
+  ],
+  "note": "garage: the settings of `pit garage preset postgres --format conf` in postgresql.conf. nosync: `pit undercut exec` starts the postgres program. The tps of pgbench is in the raw data (pitcrew.bench.metric.tps)."
+ },
+ {
+  "id": "m-fio-ramdisk",
+  "suite": "M",
+  "title": "fio random writes with fsync, RAM disk against the runner disk (macOS)",
+  "variants": [
+   "off",
+   "tmpfs"
+  ],
+  "kind": "timed",
+  "expected": {
+   "tmpfs": "gain"
+  },
+  "page": "macos",
+  "runners": [
+   "macos-15",
+   "macos-26",
+   "macos-15-intel"
+  ],
+  "note": "tmpfs: the HFS+ RAM disk of `pit undercut --tmpfs`. off: the APFS disk of the runner."
  }
 ]

@@ -1,6 +1,6 @@
 name: campaign
 
-# A campaign window runs the suites one after the other.
+# A campaign window runs the Linux suites one after the other, and suite M (macOS) at the same time.
 # The largest number of jobs at the same time, from each max-parallel and each needs chain:
 #   host: 5 (matrix of 5 job indexes)
 #   services: 8 (2 lanes, 4 jobs each, the cells of a lane run one after the other)
@@ -8,7 +8,10 @@ name: campaign
 #   real: 8 (2 lanes, 4 jobs each)
 #   negative: 8 (timed 6 and checks 2; the container job waits for both)
 #   toolchain: 8 (suite T, off by default; add the letter T to suites)
-# The suites wait for each other (needs), so the campaign has 8 jobs or fewer at the same time.
+#   macos: 5 (suite M, off by default; add the letter M to suites; max-parallel 5 over 3 labels x the job indexes)
+# The Linux suites wait for each other (needs), so they have 8 jobs or fewer at the same time.
+# The job macos has no needs. It uses the macOS runner pool, so it runs at the same time as
+# the Linux chain: the campaign has 8 Linux jobs and 5 macOS jobs or fewer at the same time.
 # The input salt is part of each cache key. No cell uses a cache now, so no cell reads it.
 
 run-name: campaign ${{ inputs.campaign }} w${{ inputs.window }}
@@ -94,6 +97,14 @@ jobs:
     needs: [negative]
     if: ${{ !cancelled() && contains(inputs.suites, 'T') }}
     uses: ./.github/workflows/suite-toolchain.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      window: ${{ inputs.window }}
+      job_indexes: ${{ inputs.job_indexes }}
+
+  macos:
+    if: ${{ !cancelled() && contains(inputs.suites, 'M') }}
+    uses: ./.github/workflows/suite-macos.yml
     with:
       campaign: ${{ inputs.campaign }}
       window: ${{ inputs.window }}

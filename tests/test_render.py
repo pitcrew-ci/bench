@@ -81,7 +81,7 @@ class RenderNoDataTest(unittest.TestCase):
     def test_all_pages_exist(self):
         self.assertEqual(
             sorted(self.pages),
-            ["docker.md", "index.md", "limits.md", "method.md", "real-world.md", "runners.md", "services.md", "toolchains.md"],
+            ["docker.md", "index.md", "limits.md", "macos.md", "method.md", "real-world.md", "runners.md", "services.md", "toolchains.md"],
         )
 
 
