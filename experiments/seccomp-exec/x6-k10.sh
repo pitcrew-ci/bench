@@ -116,15 +116,28 @@ if part c; then
   done
   # A headless browser with its own sandbox (no --no-sandbox). The off run is the control.
   browser=""
-  for b in google-chrome google-chrome-stable chromium-browser chromium chrome; do
+  for b in google-chrome google-chrome-stable chromium-browser chromium chrome firefox; do
     if command -v "$b" >/dev/null; then browser="$b"; break; fi
   done
+  # Firefox has its own sandbox too; it prints the page with --screenshot (the file is the proof).
+  fx_run() { # fx_run <variant>
+    local rc=0
+    rm -f shot.png
+    if [ "$1" = filter ]; then
+      timeout 90 "$SE" -- "$browser" --headless --screenshot "$PWD/shot.png" "file://$PWD/page.html" >"br-$1.html" 2>"br-$1.err" || rc=$?
+    else
+      timeout 90 "$browser" --headless --screenshot "$PWD/shot.png" "file://$PWD/page.html" >"br-$1.html" 2>"br-$1.err" || rc=$?
+    fi
+    emit "$E" "$1" browser_rc "$rc"
+    emit "$E" "$1" browser_marker "$([ -s shot.png ] && echo 1 || echo 0)"
+  }
   if [ -z "$browser" ]; then
     note "k10c browser none-found"
   else
     note "k10c browser $browser $("$browser" --version 2>&1 | head -1 | tr ' ' '_')"
     printf '<!doctype html><title>x6</title><p id=m>x6-marker</p>\n' >page.html
     for v in off filter; do
+      if [ "$browser" = firefox ]; then fx_run "$v"; continue; fi
       rc=0
       if [ "$v" = filter ]; then
         timeout 90 "$SE" -- "$browser" --headless=new --disable-gpu --dump-dom "file://$PWD/page.html" >br-$v.html 2>br-$v.err || rc=$?

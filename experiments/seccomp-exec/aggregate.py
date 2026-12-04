@@ -61,7 +61,7 @@ def main(paths):
     out.append("| label | jobs | n off | n filter | median off ms | median filter ms | fall % | children ok | rule |")
     out.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for lb in labels:
-        js = [j for j in jobs if j["label"] == lb]
+        js = [j for j in jobs if j["label"] == lb and ("x-seccomp-exec-verify", "off", "zero_lines") in j["exp"]]
         off = pooled(jobs, lb, ("x-seccomp-exec-gain", "off", "ms"))
         flt = pooled(jobs, lb, ("x-seccomp-exec-gain", "filter", "ms"))
         if not off or not flt:
