@@ -21,11 +21,6 @@ on:
         description: Rounds per job (each round runs every variant once)
         type: string
         default: '5'
-  push:
-    branches: [exp/x3b-go-runner]
-    paths:
-      - experiments/go-runner/**
-      - .github/workflows/experiments-go-runner.yml
 
 permissions:
   contents: read
@@ -43,17 +38,10 @@ jobs:
           persist-credentials: false
       - id: p
         env:
-          EVENT: ${{ github.event_name }}
           IN_EXP: ${{ inputs.experiments }}
           IN_JOBS: ${{ inputs.jobs }}
           IN_ROUNDS: ${{ inputs.rounds }}
         run: |
-          sel=experiments/go-runner/push-select.json
-          if [ "$EVENT" = push ]; then
-            IN_EXP=$(jq -r 'if (.experiments | type) == "string" then .experiments else (.experiments | tojson) end' "$sel")
-            IN_JOBS=$(jq -r .jobs "$sel")
-            IN_ROUNDS=$(jq -r .rounds "$sel")
-          fi
           python3 experiments/go-runner/plan.py "$IN_EXP" "$IN_JOBS" >>"$GITHUB_OUTPUT"
           echo "rounds=$IN_ROUNDS" >>"$GITHUB_OUTPUT"
 
