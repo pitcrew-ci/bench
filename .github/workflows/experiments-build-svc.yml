@@ -1,0 +1,209 @@
+name: experiments-build-svc
+
+# X3c: measure speed-ups for image builds and database services.
+# Each job runs the variants in turns (off, variant, off, variant ...) and prints one line
+# per measurement: exp <id> <variant> <metric>=<value>. See experiments/build-svc/README.md.
+# Other runs use the same runner pool, so the whole workflow runs at most 3 jobs at the
+# same time: the "main" jobs first, then the "cache" jobs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiments:
+        description: JSON list of experiment ids, or "all"
+        type: string
+        default: all
+      rounds:
+        description: Rounds per job (each round runs every variant once)
+        type: string
+        default: '5'
+      jobs:
+        description: Jobs per experiment
+        type: string
+        default: '3'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      main: ${{ steps.p.outputs.main }}
+      cache: ${{ steps.p.outputs.cache }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          WANT: ${{ inputs.experiments }}
+          ROUNDS: ${{ inputs.rounds }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          python3 experiments/build-svc/plan.py "$WANT" "$ROUNDS" "$JOBS" | tee -a "$GITHUB_OUTPUT"
+
+  main:
+    name: ${{ matrix.slug }} ${{ matrix.job }}
+    needs: plan
+    if: needs.plan.outputs.main != '{}'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.main) }}
+    env:
+      X_ROUNDS: ${{ matrix.rounds }}
+      X_JOB: ${{ matrix.job }}
+      X_OUT: ${{ github.workspace }}/x3c-results.txt
+      X_ARCHIVE_DIR: ${{ github.workspace }}/x3c-archive
+      B_LOGS: ${{ github.workspace }}/x3c-logs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.exp == 'x-buildkit-hostcache-bridge'
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: runner facts
+        env:
+          SLUG: ${{ matrix.slug }}
+        run: |
+          source experiments/build-svc/lib.sh
+          facts_x3
+          note "job exp=$SLUG job=$X_JOB rounds=$X_ROUNDS run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+      - name: experiment
+        timeout-minutes: 34
+        env:
+          SCRIPT: ${{ matrix.script }}
+          ARG: ${{ matrix.arg }}
+        run: |
+          read -r -a args <<<"$ARG"
+          "experiments/build-svc/$SCRIPT" "${args[@]}"
+      - name: start of the cache save
+        if: matrix.exp == 'x-cache-mount-inject'
+        run: echo "X_T0=$(date +%s%3N)" >>"$GITHUB_ENV"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.exp == 'x-cache-mount-inject'
+        with:
+          path: x3c-archive/mounts-zstd3.tar.zst
+          key: x3c-inject-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.job }}
+      - name: end of the cache save
+        if: matrix.exp == 'x-cache-mount-inject'
+        run: |
+          source experiments/build-svc/lib.sh
+          emit x-cache-mount-inject transfer save_ms $(($(now_ms) - X_T0))
+          emit x-cache-mount-inject transfer archive_mb $(($(stat -c %s x3c-archive/mounts-zstd3.tar.zst) / 1048576))
+          rm -f x3c-archive/mounts-zstd3.tar.zst
+          echo "X_T0=$(now_ms)" >>"$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.exp == 'x-cache-mount-inject'
+        with:
+          path: x3c-archive/mounts-zstd3.tar.zst
+          key: x3c-inject-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.job }}
+          fail-on-cache-miss: true
+      - name: end of the cache restore
+        if: matrix.exp == 'x-cache-mount-inject'
+        run: |
+          source experiments/build-svc/lib.sh
+          emit x-cache-mount-inject transfer restore_ms $(($(now_ms) - X_T0))
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/docker/summary.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x3c-${{ matrix.slug }}-${{ matrix.job }}
+          path: |
+            x3c-results.txt
+            x3c-logs/
+          if-no-files-found: ignore
+
+  # The registry variant pushes to ghcr.io/pitcrew-ci/bench-cache. Only this job can write packages.
+  cache:
+    name: x-buildkit-cache-backend-${{ matrix.arg }} ${{ matrix.job }}
+    needs: [plan, main]
+    if: ${{ !cancelled() && needs.plan.outputs.cache != '{}' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.cache) }}
+    env:
+      X_ROUNDS: ${{ matrix.rounds }}
+      X_JOB: ${{ matrix.job }}
+      X_OUT: ${{ github.workspace }}/x3c-results.txt
+      B_LOGS: ${{ github.workspace }}/x3c-logs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: give the cache service variables to the run steps (for buildx type=gha)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            for (const k of ['ACTIONS_RUNTIME_TOKEN', 'ACTIONS_RESULTS_URL', 'ACTIONS_CACHE_URL', 'ACTIONS_CACHE_SERVICE_V2']) {
+              if (process.env[k]) core.exportVariable(k, process.env[k]);
+            }
+      - name: log in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: runner facts
+        env:
+          SC: ${{ matrix.arg }}
+        run: |
+          source experiments/build-svc/lib.sh
+          facts_x3
+          note "job exp=x-buildkit-cache-backend-$SC job=$X_JOB rounds=$X_ROUNDS run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+      - name: experiment
+        timeout-minutes: 34
+        env:
+          SC: ${{ matrix.arg }}
+        run: experiments/build-svc/x-buildkit-cache-backend.sh "$SC"
+      - name: log out
+        if: always()
+        run: docker logout ghcr.io
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/docker/summary.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x3c-x-buildkit-cache-backend-${{ matrix.arg }}-${{ matrix.job }}
+          path: |
+            x3c-results.txt
+            x3c-logs/
+          if-no-files-found: ignore
+
+  # Remove the actions cache entries of this branch: the cache is shared by the repository.
+  cleanup:
+    needs: [main, cache]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: delete the cache entries of this ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --limit 1000 --json id,key,sizeInBytes \
+            --jq '.[] | "\(.id) \(.sizeInBytes) \(.key)"' >caches.txt || true
+          echo "entries=$(wc -l <caches.txt) bytes=$(awk '{s += $2} END {print s + 0}' caches.txt)"
+          awk '{print $1}' caches.txt | while read -r id; do
+            gh cache delete -R "$GITHUB_REPOSITORY" "$id" >/dev/null || true
+          done

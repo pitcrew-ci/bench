@@ -1,0 +1,24 @@
+# Three services built from one context and one Dockerfile, as in an app with an API,
+# a worker and a migration job. The context is prometheus/node_exporter.
+x-build: &build
+  context: ${X_CTX}
+  dockerfile: Dockerfile.go
+  args:
+    GOLANG: ${X_GOLANG}
+    RUNTIME: ${X_RUNTIME}
+services:
+  api:
+    image: x3c-bake-api
+    build:
+      <<: *build
+      target: runtime
+  worker:
+    image: x3c-bake-worker
+    build:
+      <<: *build
+      target: runtime
+  migrate:
+    image: x3c-bake-migrate
+    build:
+      <<: *build
+      target: tools

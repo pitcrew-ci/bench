@@ -1,0 +1,9 @@
+# Copy the cache mounts of Dockerfile.go-mounts out of BuildKit (use --output type=tar).
+ARG BUSYBOX
+FROM ${BUSYBOX} AS x
+ARG NONCE
+RUN --mount=type=cache,id=gomod,target=/go/pkg/mod \
+    --mount=type=cache,id=gobuild,target=/root/.cache/go-build \
+    echo "x3c extract ${NONCE}" && mkdir -p /out && cp -a /go/pkg/mod /out/gomod && cp -a /root/.cache/go-build /out/gobuild
+FROM scratch
+COPY --from=x /out /

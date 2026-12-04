@@ -1,0 +1,19 @@
+# As Dockerfile.go-mounts, but each cache mount starts from a named build context:
+# gomodcache and gocache (for example the Go caches of the runner host).
+ARG GOLANG
+ARG RUNTIME
+FROM ${GOLANG} AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,id=gomod-b,target=/go/pkg/mod,from=gomodcache go mod download
+COPY . .
+ARG PKG=.
+RUN --mount=type=cache,id=gomod-b,target=/go/pkg/mod,from=gomodcache \
+    --mount=type=cache,id=gobuild-b,target=/root/.cache/go-build,from=gocache \
+    rc=0; CGO_ENABLED=0 go build -x -trimpath -o /out/app ${PKG} 2>/tmp/build.log || rc=$?; \
+    echo "x3c compiled=$(grep -c '/compile ' /tmp/build.log)"; \
+    [ "$rc" -eq 0 ] || tail -n 50 /tmp/build.log; exit "$rc"
+
+FROM ${RUNTIME} AS runtime
+COPY --from=build /out/app /usr/local/bin/app
+ENTRYPOINT ["/usr/local/bin/app"]

@@ -1,0 +1,19 @@
+# A Go service image with BuildKit cache mounts for the module cache and the build cache.
+# The build step prints the count of compiled packages: "x3c compiled=<n>".
+ARG GOLANG
+ARG RUNTIME
+FROM ${GOLANG} AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,id=gomod,target=/go/pkg/mod go mod download
+COPY . .
+ARG PKG=.
+RUN --mount=type=cache,id=gomod,target=/go/pkg/mod \
+    --mount=type=cache,id=gobuild,target=/root/.cache/go-build \
+    rc=0; CGO_ENABLED=0 go build -x -trimpath -o /out/app ${PKG} 2>/tmp/build.log || rc=$?; \
+    echo "x3c compiled=$(grep -c '/compile ' /tmp/build.log)"; \
+    [ "$rc" -eq 0 ] || tail -n 50 /tmp/build.log; exit "$rc"
+
+FROM ${RUNTIME} AS runtime
+COPY --from=build /out/app /usr/local/bin/app
+ENTRYPOINT ["/usr/local/bin/app"]
