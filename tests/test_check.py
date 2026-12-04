@@ -54,6 +54,40 @@ class PinsTest(unittest.TestCase):
         bad = GOOD.replace("@" + DIGEST, ":17")
         self.assertTrue(any("no digest" in e for e in self.errors(bad)))
 
+    def matrix_workflow(self, comment):
+        return GOOD + """\
+  b:
+    services:
+      db:
+        image: ${{ matrix.image }}%s
+""" % comment
+
+    def errors_with_plan(self, workflow):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_root(tmp, workflow)
+            write(tmp, "experiments/keep-checks/plan.py", "")
+            return check.check_pins(tmp)
+
+    def test_matrix_image_with_pins_comment(self):
+        wf = self.matrix_workflow("  # pins: experiments/keep-checks/plan.py")
+        self.assertEqual(self.errors_with_plan(wf), [])
+
+    def test_matrix_image_without_comment(self):
+        self.assertTrue(any("no digest" in e for e in self.errors_with_plan(self.matrix_workflow(""))))
+
+    def test_matrix_image_pins_path_missing(self):
+        wf = self.matrix_workflow("  # pins: experiments/none.py")
+        self.assertTrue(any("does not exist" in e for e in self.errors_with_plan(wf)))
+
+    def test_other_expression_with_pins_comment(self):
+        wf = self.matrix_workflow("  # pins: experiments/keep-checks/plan.py").replace(
+            "${{ matrix.image }}", "${{ matrix.image }}:x")
+        self.assertTrue(any("not exactly" in e for e in self.errors_with_plan(wf)))
+
+    def test_literal_image_with_pins_comment(self):
+        bad = GOOD.replace("@" + DIGEST, ":17  # pins: experiments/keep-checks/plan.py")
+        self.assertTrue(any("no digest" in e for e in self.errors_with_plan(bad)))
+
     def test_short_ref(self):
         bad = GOOD.replace("actions/checkout@" + SHA, "actions/checkout@v7")
         self.assertTrue(any("40-hex" in e for e in self.errors(bad)))
