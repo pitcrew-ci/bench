@@ -67,6 +67,9 @@ The full list of metrics (all medians, all job medians) is in the job artifacts 
 - x-cache-mount-inject: the pack, the inject and the unpack steps cost 33 s. The build step alone
   is 80 % faster. The transfer to the actions cache (3 measurements) was 2.4 s to save and 2.6 s to
   restore for 289 MB. The change in each round is a go.mod line. A real version bump compiles more packages.
+  The method comes from public earlier work, for example
+  [reproducible-containers/buildkit-cache-dance](https://github.com/reproducible-containers/buildkit-cache-dance).
+  This experiment uses the same idea with its own helper builds and contains no code from that project.
 - x-buildx-load: the default builder does not support the gha or registry cache export. The "off"
   total contains the builder setup (4 s) in cold runs.
 - x-buildkit-hostcache-bridge: the build step compiles 1 package instead of 1121 with matching flags.
