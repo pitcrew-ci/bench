@@ -21,13 +21,6 @@ on:
         description: Parts of K10 to run (a, b, c)
         type: string
         default: a b c
-  push:
-    branches: [exp/x6-seccomp-exec]
-    paths:
-      - experiments/seccomp-exec/**
-      - experiments/py-node/lib.sh
-      - experiments/docker/lib.sh
-      - .github/workflows/experiments-seccomp-exec.yml
 
 permissions:
   contents: read
@@ -50,13 +43,6 @@ jobs:
           JOBS: ${{ inputs.jobs || '[1,2,3]' }}
           PARTS: ${{ inputs.parts || 'a b c' }}
         run: |
-          # A push to the experiment branch runs the plan in push-plan.json.
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            f=experiments/seccomp-exec/push-plan.json
-            ROUNDS=$(jq -r '.rounds' "$f")
-            JOBS=$(jq -c '.jobs' "$f")
-            PARTS=$(jq -r '.parts' "$f")
-          fi
           {
             echo "jobs=$(jq -c . <<<"$JOBS")"
             echo "rounds=$ROUNDS"
