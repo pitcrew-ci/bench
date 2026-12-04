@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)(?:\s*#\s*(\S+))?")
 IMAGE = re.compile(r"^(\s*)image:\s*(\S+)")
+MATRIX_IMAGE = re.compile(r"^\s*image:\s*\$\{\{\s*matrix\.image\s*\}\}\s*(?:#\s*pins:\s*(\S+)\s*)?$")
 SERVICES = re.compile(r"^(\s*)(?:services|container):\s*$")
 
 
@@ -62,6 +63,16 @@ def check_pins(root=ROOT):
                 m = IMAGE.match(line)
                 if m:
                     image = m.group(2)
+                    if "${{" in line:
+                        # An image from a matrix is allowed only with a comment that names the file that pins it.
+                        mm = MATRIX_IMAGE.match(line)
+                        if not mm:
+                            errors.append("%s:%d: service image %s is not exactly ${{ matrix.image }}" % (rel, number, image))
+                        elif not mm.group(1):
+                            errors.append("%s:%d: service image %s has no digest" % (rel, number, image))
+                        elif not os.path.exists(os.path.join(root, mm.group(1))):
+                            errors.append("%s:%d: pins path %s does not exist" % (rel, number, mm.group(1)))
+                        continue
                     name, _, digest = image.partition("@")
                     if not digest:
                         errors.append("%s:%d: service image %s has no digest" % (rel, number, name))

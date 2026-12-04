@@ -42,33 +42,10 @@ runs:
       run: |
         rm -rf "$RUNNER_TEMP/pitcrew"
         pit telemetry --disk-test
-    - name: Run the cell
-      shell: bash
-      working-directory: ${{ github.workspace }}
-      env:
-        CELL: ${{ inputs.cell }}
-        CAMPAIGN: ${{ inputs.campaign }}
-        WINDOW: ${{ inputs.window }}
-        JOB_INDEX: ${{ inputs.job-index }}
-        BENCH_RUNNER_LABEL: ${{ inputs.runner-label }}
-      run: |
-        out="$RUNNER_TEMP/bench-out-$(basename "$CELL")"
-        python3 -m bench run --cell "$CELL" --out "$out" \
-          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
-    - name: Copy the pit results file
-      if: always()
-      shell: bash
-      env:
-        CELL: ${{ inputs.cell }}
-      run: |
-        out="$RUNNER_TEMP/bench-out-$(basename "$CELL")"
-        mkdir -p "$out"
-        if [ -f "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" ]; then
-          cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$out/pit.otlp.jsonl"
-        fi
-    - name: Name the artifact
+    # One id names the output folder and the artifact. A suite M job adds the
+    # runner label, because three labels run the same cell and job index.
+    - name: Name the cell output
       id: names
-      if: always()
       shell: bash
       env:
         CELL: ${{ inputs.cell }}
@@ -78,15 +55,37 @@ runs:
         LABEL: ${{ inputs.runner-label }}
       run: |
         id=$(basename "$CELL")
-        # The jobs of one suite M window run the same cell and job index on three labels.
         if [ -n "$LABEL" ]; then id="${id}-${LABEL}"; fi
         echo "name=bench-${CAMPAIGN}-w${WINDOW}-${id}-${JOB_INDEX}" >> "$GITHUB_OUTPUT"
-        echo "path=$RUNNER_TEMP/bench-out-${id}/*.json*" >> "$GITHUB_OUTPUT"
+        echo "out=$RUNNER_TEMP/bench-out-${id}" >> "$GITHUB_OUTPUT"
+    - name: Run the cell
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        CELL: ${{ inputs.cell }}
+        CAMPAIGN: ${{ inputs.campaign }}
+        WINDOW: ${{ inputs.window }}
+        JOB_INDEX: ${{ inputs.job-index }}
+        BENCH_RUNNER_LABEL: ${{ inputs.runner-label }}
+        OUT: ${{ steps.names.outputs.out }}
+      run: |
+        python3 -m bench run --cell "$CELL" --out "$OUT" \
+          --campaign "$CAMPAIGN" --window "$WINDOW" --job-index "$JOB_INDEX"
+    - name: Copy the pit results file
+      if: always()
+      shell: bash
+      env:
+        OUT: ${{ steps.names.outputs.out }}
+      run: |
+        mkdir -p "$OUT"
+        if [ -f "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" ]; then
+          cp "$RUNNER_TEMP/pitcrew/results.otlp.jsonl" "$OUT/pit.otlp.jsonl"
+        fi
     - name: Upload the raw files
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ steps.names.outputs.name }}
-        path: ${{ steps.names.outputs.path }}
+        path: ${{ steps.names.outputs.out }}/*.json*
         retention-days: 30
-        if-no-files-found: warn
+        if-no-files-found: error
