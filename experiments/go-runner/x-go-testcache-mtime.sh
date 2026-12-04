@@ -56,4 +56,5 @@ checkout
 sleep 2
 (cd "$SRC" && GODEBUG=gocachetest=1 go test ./... >"$G_WORK/why.log" 2>&1) || true
 note "verify off_testcache_lines=$(grep -c 'testcache' "$G_WORK/why.log" || true)"
-grep 'testcache' "$G_WORK/why.log" | grep -v 'cached' | head -5 | while read -r l; do note "verify $(echo "$l" | tr ' ' '_' | cut -c1-200)"; done
+grep 'testcache' "$G_WORK/why.log" | grep -iE 'file|stat|env|chdir' | head -5 >"$G_WORK/why5" || true
+while read -r l; do note "verify $(echo "$l" | tr ' ' '_' | cut -c1-200)"; done <"$G_WORK/why5"

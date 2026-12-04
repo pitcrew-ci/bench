@@ -113,7 +113,7 @@ jobs:
           JOB: ${{ matrix.job }}
         run: |
           Add-Content -Path $env:X_OUT -Value "note job exp=$env:EXP job=$env:JOB run=$env:GITHUB_RUN_ID attempt=$env:GITHUB_RUN_ATTEMPT"
-          bench/experiments/go-runner/windows/$env:EXP.ps1 -Rounds $env:X_ROUNDS -Out $env:X_OUT
+          & "bench/experiments/go-runner/windows/$($env:EXP).ps1" -Rounds $env:X_ROUNDS -Out $env:X_OUT
       - name: summary
         if: always()
         shell: bash

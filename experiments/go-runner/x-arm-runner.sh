@@ -20,11 +20,15 @@ fetch_src "$RG_REPO" "$RG_SHA" "$RG"
 (cd "$RG" && cargo fetch --locked -q)
 note "workload $HUGO_REPO@$HUGO_SHA go build; $RG_REPO@$RG_SHA cargo build --release"
 
-for _ in $(seq 1 "$X_ROUNDS"); do
+# Round 0 warms the page cache and is not recorded.
+for r in $(seq 0 "$X_ROUNDS"); do
   (cd "$HUGO" && go clean -cache)
   rm -rf "$RG/target"
   sync
-  emit "$EXP" "$V" go_ms "$(ms bash -c "cd '$HUGO' && go build -o hugo .")"
-  emit "$EXP" "$V" cargo_ms "$(ms bash -c "cd '$RG' && cargo build --release --locked --offline -q")"
+  tg=$(ms bash -c "cd '$HUGO' && go build -o hugo .")
+  tc=$(ms bash -c "cd '$RG' && cargo build --release --locked --offline -q")
+  [ "$r" = 0 ] && continue
+  emit "$EXP" "$V" go_ms "$tg"
+  emit "$EXP" "$V" cargo_ms "$tc"
 done
 note "verify arch=$(uname -m) hugo_bin=$(file -b "$HUGO/hugo" | cut -d, -f1-2 | tr ' ' '_')"

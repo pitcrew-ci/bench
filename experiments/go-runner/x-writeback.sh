@@ -2,22 +2,26 @@
 # x-writeback: higher dirty-page limits and a longer ext4 journal commit
 # interval, so that a job that writes GBs does not wait for the disk.
 # Workloads (all on the root file system, in RUNNER_TEMP):
-#   restore_ms: tar -I zstd -xf of a cache archive (the Go module cache of
-#               hugo, about 0.5 to 1 GB and 30,000+ files), as a cache restore
+#   restore_ms: tar -I zstd -xf of a cache archive (the Go module cache and
+#               the Go build cache after a build of hugo), as a cache restore
 #   build_ms:   cargo build (debug) of ripgrep with a new target folder
 # Before each run: the outputs of the last run are removed and sync runs.
 #   off:   the runner default
 #   dirty: vm.dirty_background_ratio=50 vm.dirty_ratio=80
 #          vm.dirty_expire_centisecs=60000 vm.dirty_writeback_centisecs=6000
 #   mount: dirty + remount / with noatime,commit=600,nobarrier
+# The runner default of / can already have nobarrier and a long commit
+# interval; the facts line root_opts records it.
 set -euo pipefail
 # shellcheck source=experiments/go-runner/lib.sh
 source "$(dirname "$0")/lib.sh"
 EXP=x-writeback
 SYSCTLS="vm.dirty_background_ratio vm.dirty_ratio vm.dirty_expire_centisecs vm.dirty_writeback_centisecs"
 ORIG_OPTS=$(findmnt -no OPTIONS /)
-# A remount keeps an option that it does not name, so name barrier and commit.
-RESET_OPTS="$ORIG_OPTS,barrier"
+# A remount keeps an option that it does not name, so name barrier and
+# commit when the runner default does not name them.
+RESET_OPTS="$ORIG_OPTS"
+case "$ORIG_OPTS" in *barrier*) ;; *) RESET_OPTS="$RESET_OPTS,barrier" ;; esac
 case "$ORIG_OPTS" in *commit=*) ;; *) RESET_OPTS="$RESET_OPTS,commit=5" ;; esac
 # shellcheck disable=SC2086
 note "facts sysctl=$(sysctl -n $SYSCTLS | tr '\n' ',') root_opts=$ORIG_OPTS"
@@ -29,12 +33,15 @@ done
 declare -A DEF
 for k in $SYSCTLS; do DEF[$k]=$(sysctl -n "$k"); done
 
-# The cache archive.
+# The cache archive: the Go module cache and the Go build cache after a
+# build of hugo, as actions/setup-go saves and restores them.
 HUGO="$G_WORK/hugo"
 fetch_src "$HUGO_REPO" "$HUGO_SHA" "$HUGO"
-(cd "$HUGO" && GOMODCACHE="$G_WORK/mc-src" GOTOOLCHAIN=local go mod download)
-tar -C "$G_WORK" -I 'zstd -T0 -3' -cf "$G_WORK/cache.tar.zst" mc-src
-chmod -R u+w "$G_WORK/mc-src" && rm -rf "$G_WORK/mc-src"
+mkdir -p "$G_WORK/c-src"
+(cd "$HUGO" && GOMODCACHE="$G_WORK/c-src/mod" GOCACHE="$G_WORK/c-src/build" GOTOOLCHAIN=local GOFLAGS=-mod=mod go build -o /dev/null .)
+tar -C "$G_WORK" -I 'zstd -T0 -3' -cf "$G_WORK/cache.tar.zst" c-src
+note "workload cache_src_mb=$(du -sm "$G_WORK/c-src" | cut -f1)"
+chmod -R u+w "$G_WORK/c-src" && rm -rf "$G_WORK/c-src"
 note "workload archive_mb=$(($(stat -c %s "$G_WORK/cache.tar.zst") / 1048576)) files=$(tar -I zstd -tf "$G_WORK/cache.tar.zst" | wc -l)"
 
 RG="$G_WORK/rg"

@@ -39,18 +39,23 @@ build() {
   t0=$(now_ms)
   with_env "$v" /usr/bin/time -o "$tf" -f '%U %S %M' go build -o gh ./cmd/gh
   t1=$(now_ms)
+  [ "$REC" = 1 ] || return 0
   emit "$EXP" "$v" build_ms $((t1 - t0))
   emit "$EXP" "$v" cpu_ms "$(awk '{printf "%d", ($1 + $2) * 1000}' "$tf")"
   emit "$EXP" "$v" peak_rss_mb "$(awk '{printf "%d", $3 / 1024}' "$tf")"
 }
 
+# Round 0 warms the page cache and is not recorded.
+REC=0
+for v in off gogc400 toolgc; do build "$v"; done
+REC=1
 for _ in $(seq 1 "$X_ROUNDS"); do
   for v in off gogc400 toolgc; do build "$v"; done
 done
 
-# Verify: the GC cycles of the compiler for one small package tree.
+# Verify: the GC cycles of all processes in one cold build (gctrace lines).
 for v in off gogc400 toolgc; do
   go clean -cache
-  with_env "$v" env GODEBUG=gctrace=1 go build ./internal/ghrepo 2>"$G_WORK/gc-$v.log" || true
+  with_env "$v" env GODEBUG=gctrace=1 go build -o gh ./cmd/gh 2>"$G_WORK/gc-$v.log" || true
   note "verify $v gc_cycles=$(grep -c '^gc ' "$G_WORK/gc-$v.log" || true)"
 done

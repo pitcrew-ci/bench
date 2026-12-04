@@ -46,6 +46,7 @@ timed() {
   pid=$!
   t=$(ms "$@")
   kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
+  [ "$REC" = 1 ] || return 0
   while read -r a; do if [ "${a:-0}" -gt "$peak" ]; then peak=$a; fi; done <"$sampler"
   emit "$EXP" "$v" "$m" "$t"
   emit "$EXP" "$v" "${m%_ms}_anonhuge_peak_mb" $((peak / 1024))
@@ -63,6 +64,10 @@ one_round() {
   timed "$v" cargo_ms bash -c "cd '$RG' && cargo build --locked --offline -q"
 }
 
+# Round 0 warms the page cache and is not recorded.
+REC=0
+for v in off always defer; do one_round "$v"; done
+REC=1
 for _ in $(seq 1 "$X_ROUNDS"); do
   for v in off always defer; do one_round "$v"; done
 done

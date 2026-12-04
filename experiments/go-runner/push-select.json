@@ -1,1 +1,1 @@
-{"experiments": "all", "jobs": "[1]", "rounds": "1"}
+{"experiments": ["x-writeback","x-zram-swappiness","x-win-devdrive","x-go-testcache-mtime","x-go-gc"], "jobs": "[1]", "rounds": "1"}

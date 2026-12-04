@@ -5,21 +5,22 @@
 # anonymous memory, as large service containers do, and reads 5 % of it
 # each second. This part is synthetic; the build is real.
 # Workload: cold go build ./cmd/gh of cli/cli v2.106.1 (empty GOCACHE).
-#   off:   the runner swap file, vm.swappiness at the default
-#   swap1: the runner swap file, vm.swappiness=1
+#   off:   the runner default swap devices, vm.swappiness at the default
+#   swap1: the runner default swap devices, vm.swappiness=1
 #   zram:  no swap file; an 8 GiB zram device (lz4), vm.swappiness=80,
 #          vm.page-cluster=0
 set -euo pipefail
 # shellcheck source=experiments/go-runner/lib.sh
 source "$(dirname "$0")/lib.sh"
 EXP=x-zram-swappiness
-HOLD_FREE_MB="${X_HOLD_FREE_MB:-3000}"
+HOLD_FREE_MB="${X_HOLD_FREE_MB:-1200}"
 export GOMODCACHE="$G_WORK/modcache" GOCACHE="$G_WORK/gocache" GOTOOLCHAIN=local
 
 DEF_SWAPPINESS=$(sysctl -n vm.swappiness)
 DEF_CLUSTER=$(sysctl -n vm.page-cluster)
-SWAPFILE=$(swapon --noheadings --show=NAME | grep -v zram | head -1 || true)
-note "facts swappiness=$DEF_SWAPPINESS page_cluster=$DEF_CLUSTER swapfile=${SWAPFILE:-none}"
+# The runner default swap devices (a file, a zram device or none).
+DEF_SWAPS=$(swapon --noheadings --show=NAME | tr '\n' ' ')
+note "facts swappiness=$DEF_SWAPPINESS page_cluster=$DEF_CLUSTER default_swaps=${DEF_SWAPS:-none}"
 
 CLI="$G_WORK/cli"
 fetch_src "$CLI_REPO" "$CLI_SHA" "$CLI"
@@ -41,7 +42,7 @@ set_variant() {
   sudo swapoff -a
   case "$1" in
     off|swap1)
-      [ -n "$SWAPFILE" ] && sudo swapon "$SWAPFILE"
+      for s in $DEF_SWAPS; do sudo swapon "$s"; done
       sudo sysctl -qw vm.page-cluster="$DEF_CLUSTER"
       if [ "$1" = off ]; then sudo sysctl -qw vm.swappiness="$DEF_SWAPPINESS"; else sudo sysctl -qw vm.swappiness=1; fi ;;
     zram)
@@ -54,7 +55,7 @@ vm() { awk -v k="$1" '$1 == k {print $2}' /proc/vmstat; }
 psi_full() { awk '/^full/ {sub("total=", "", $5); print $5}' /proc/pressure/memory 2>/dev/null || echo 0; }
 
 one_round() {
-  local v="$1" hold pid t si so mf ps rc=0 t0
+  local v="$1" rec="$2" hold pid t si so mf ps rc=0 t0
   set_variant "$v"
   (cd "$CLI" && go clean -cache)
   sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
@@ -67,6 +68,7 @@ one_round() {
   t0=$(now_ms)
   (cd "$CLI" && go build -o gh ./cmd/gh) >"$G_WORK/b.log" 2>&1 || rc=$?
   t=$(($(now_ms) - t0))
+  if [ "$rec" != 1 ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; return 0; fi
   emit "$EXP" "$v" build_ms "$t"
   emit "$EXP" "$v" build_rc "$rc"
   emit "$EXP" "$v" hold_mb "$hold"
@@ -82,8 +84,10 @@ one_round() {
   wait "$pid" 2>/dev/null || true
 }
 
+# Round 0 warms the page cache and is not recorded.
+one_round off 0
 for _ in $(seq 1 "$X_ROUNDS"); do
-  for v in $VARIANTS; do one_round "$v"; done
+  for v in $VARIANTS; do one_round "$v" 1; done
 done
 note "verify swaps_after=$(swapon --noheadings --show=NAME,PRIO | tr ' \n' '_,')"
 set_variant off
