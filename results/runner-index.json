@@ -1,0 +1,2209 @@
+{
+ "schema": "pitcrew.runner-index/v1",
+ "generated_at": "2026-12-04T21:28:29Z",
+ "bench_commit": "168c0bcb765c898b2c6955e963e9596ab11c31a0",
+ "sources": [
+  {
+   "campaign": "census",
+   "window": null,
+   "run_id": "47414957639",
+   "run_url": "https://github.com/pitcrew-ci/bench/actions/runs/47414957639",
+   "status": "ok",
+   "date_first": "2026-12-04",
+   "date_last": "2026-12-04",
+   "pit_versions": [
+    "0.3.1"
+   ],
+   "probe_versions": [
+    "2"
+   ],
+   "artifacts": 35,
+   "jobs": 35,
+   "jobs_expected": null,
+   "jobs_missing": null,
+   "skipped": []
+  },
+  {
+   "campaign": "census",
+   "window": null,
+   "run_id": "47424383717",
+   "run_url": "https://github.com/pitcrew-ci/bench/actions/runs/47424383717",
+   "status": "ok",
+   "date_first": "2026-12-04",
+   "date_last": "2026-12-04",
+   "pit_versions": [
+    "0.3.1"
+   ],
+   "probe_versions": [
+    "2"
+   ],
+   "artifacts": 37,
+   "jobs": 37,
+   "jobs_expected": 37,
+   "jobs_missing": 0,
+   "skipped": []
+  }
+ ],
+ "labels": [
+  {
+   "runner_label": "ubuntu-24.04",
+   "jobs": 39,
+   "jobs_expected": 20,
+   "jobs_missing": 0,
+   "date_first": "2026-12-04",
+   "date_last": "2026-12-04",
+   "image_versions": {
+    "20261129.29.1": 39
+   },
+   "host_types": [
+    {
+     "id": "ubuntu-24.04/xeon-6975p-c/4c/15g/amazon-ec2-nvme-instance-storage+amazon-elastic-block-store+unknown",
+     "arch": "X64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "x86-64-v4",
+      "l3_cache": "480 MiB (1 instance)",
+      "model": "Intel(R) Xeon(R) 6975P-C",
+      "threads_per_core": 2,
+      "vendor": "GenuineIntel"
+     },
+     "memory_gib": 15,
+     "swap_mb": [
+      0,
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "nvme",
+       "model": "Amazon EC2 NVMe Instance Storage",
+       "rotational": false,
+       "size_mb": 226020
+      },
+      {
+       "driver": "nvme",
+       "model": "Amazon Elastic Block Store",
+       "rotational": false,
+       "size_mb": 153600
+      },
+      {
+       "driver": "unknown",
+       "model": "unknown",
+       "rotational": false,
+       "size_mb": 0
+      },
+      {
+       "driver": "unknown",
+       "model": "unknown",
+       "rotational": false,
+       "size_mb": 152574
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "KVM",
+     "dmi": {
+      "product_name": "m8id.xlarge",
+      "sys_vendor": "Amazon EC2"
+     },
+     "kernel_releases": [
+      "7.0.0-1018-aws"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "tsc"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "X64",
+        "jobs": 14
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "x86-64-v4",
+         "l3_cache": "480 MiB (1 instance)",
+         "model": "Intel(R) Xeon(R) 6975P-C",
+         "threads_per_core": 2,
+         "vendor": "GenuineIntel"
+        },
+        "jobs": 14
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 0,
+        "jobs": 12
+       },
+       {
+        "value": 3071,
+        "jobs": 2
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "nvme",
+          "model": "Amazon EC2 NVMe Instance Storage",
+          "rotational": false,
+          "size_mb": 226020
+         },
+         {
+          "driver": "nvme",
+          "model": "Amazon Elastic Block Store",
+          "rotational": false,
+          "size_mb": 153600
+         },
+         {
+          "driver": "unknown",
+          "model": "unknown",
+          "rotational": false,
+          "size_mb": 0
+         },
+         {
+          "driver": "unknown",
+          "model": "unknown",
+          "rotational": false,
+          "size_mb": 152574
+         }
+        ],
+        "jobs": 12
+       },
+       {
+        "value": [
+         {
+          "driver": "nvme",
+          "model": "Amazon EC2 NVMe Instance Storage",
+          "rotational": false,
+          "size_mb": 226020
+         },
+         {
+          "driver": "nvme",
+          "model": "Amazon Elastic Block Store",
+          "rotational": false,
+          "size_mb": 153600
+         },
+         {
+          "driver": "unknown",
+          "model": "unknown",
+          "rotational": false,
+          "size_mb": 3072
+         },
+         {
+          "driver": "unknown",
+          "model": "unknown",
+          "rotational": false,
+          "size_mb": 152574
+         }
+        ],
+        "jobs": 2
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 14
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "m8id.xlarge",
+         "sys_vendor": "Amazon EC2"
+        },
+        "jobs": 14
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1018-aws",
+        "jobs": 14
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 14
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "tsc",
+        "jobs": 14
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.29.1",
+        "jobs": 14
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 14,
+      "share": 0.359,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 9,
+        "of": 19
+       },
+       {
+        "run_id": "47424383717",
+        "jobs": 5,
+        "of": 20
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 14,
+       "min": 5368.5,
+       "p50": 6154.9,
+       "p95": 6280.6,
+       "max": 6309.3,
+       "run_ids": [
+        "47414957639",
+        "47424383717"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": 0.1625
+      }
+     }
+    },
+    {
+     "id": "ubuntu-24.04/epyc-7763/4c/16g/virtual-disk",
+     "arch": "X64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "x86-64-v3",
+      "l3_cache": "32 MiB (1 instance)",
+      "model": "AMD EPYC 7763 64-Core Processor",
+      "threads_per_core": 2,
+      "vendor": "AuthenticAMD"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "sd",
+       "model": "Virtual Disk",
+       "rotational": true,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "Microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "tsc"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "X64",
+        "jobs": 11
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "x86-64-v3",
+         "l3_cache": "32 MiB (1 instance)",
+         "model": "AMD EPYC 7763 64-Core Processor",
+         "threads_per_core": 2,
+         "vendor": "AuthenticAMD"
+        },
+        "jobs": 11
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 11
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "sd",
+          "model": "Virtual Disk",
+          "rotational": true,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 11
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 11
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 11
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 11
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 11
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "tsc",
+        "jobs": 11
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.29.1",
+        "jobs": 11
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 11,
+      "share": 0.2821,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 4,
+        "of": 19
+       },
+       {
+        "run_id": "47424383717",
+        "jobs": 7,
+        "of": 20
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 11,
+       "min": 2933.2,
+       "p50": 3189.7,
+       "p95": 3414.4,
+       "max": 3425.8,
+       "run_ids": [
+        "47414957639",
+        "47424383717"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": 0.3135
+      }
+     }
+    },
+    {
+     "id": "ubuntu-24.04/epyc-9v74/4c/16g/msft-nvme-accelerator-v1-0",
+     "arch": "X64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "x86-64-v4",
+      "l3_cache": "32 MiB (1 instance)",
+      "model": "AMD EPYC 9V74 80-Core Processor",
+      "threads_per_core": 2,
+      "vendor": "AuthenticAMD"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "nvme",
+       "model": "MSFT NVMe Accelerator v1.0",
+       "rotational": false,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "Microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "tsc"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "X64",
+        "jobs": 6
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "x86-64-v4",
+         "l3_cache": "32 MiB (1 instance)",
+         "model": "AMD EPYC 9V74 80-Core Processor",
+         "threads_per_core": 2,
+         "vendor": "AuthenticAMD"
+        },
+        "jobs": 6
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 6
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "nvme",
+          "model": "MSFT NVMe Accelerator v1.0",
+          "rotational": false,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 6
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 6
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 6
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 6
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 6
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "tsc",
+        "jobs": 6
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.29.1",
+        "jobs": 6
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 6,
+      "share": 0.1538,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 1,
+        "of": 19
+       },
+       {
+        "run_id": "47424383717",
+        "jobs": 5,
+        "of": 20
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 6,
+       "min": 2039.0,
+       "p50": null,
+       "p95": null,
+       "max": 3033.1,
+       "run_ids": [
+        "47414957639",
+        "47424383717"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": null
+      }
+     }
+    },
+    {
+     "id": "ubuntu-24.04/epyc-9v45/4c/16g/msft-nvme-accelerator-v1-0",
+     "arch": "X64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "x86-64-v4",
+      "l3_cache": "32 MiB (1 instance)",
+      "model": "AMD EPYC 9V45 96-Core Processor",
+      "threads_per_core": 2,
+      "vendor": "AuthenticAMD"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "nvme",
+       "model": "MSFT NVMe Accelerator v1.0",
+       "rotational": false,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "Microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "tsc"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "X64",
+        "jobs": 4
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "x86-64-v4",
+         "l3_cache": "32 MiB (1 instance)",
+         "model": "AMD EPYC 9V45 96-Core Processor",
+         "threads_per_core": 2,
+         "vendor": "AuthenticAMD"
+        },
+        "jobs": 4
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 4
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "nvme",
+          "model": "MSFT NVMe Accelerator v1.0",
+          "rotational": false,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 4
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 4
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 4
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 4
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 4
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "tsc",
+        "jobs": 4
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.29.1",
+        "jobs": 4
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 4,
+      "share": 0.1026,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 1,
+        "of": 19
+       },
+       {
+        "run_id": "47424383717",
+        "jobs": 3,
+        "of": 20
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 4,
+       "min": 2454.6,
+       "p50": null,
+       "p95": null,
+       "max": 3528.3,
+       "run_ids": [
+        "47414957639",
+        "47424383717"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": null
+      }
+     }
+    },
+    {
+     "id": "ubuntu-24.04/xeon-platinum-8573c/4c/16g/virtual-disk",
+     "arch": "X64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "x86-64-v4",
+      "l3_cache": "260 MiB (1 instance)",
+      "model": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "threads_per_core": 2,
+      "vendor": "GenuineIntel"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "sd",
+       "model": "Virtual Disk",
+       "rotational": true,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "Microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "tsc"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "X64",
+        "jobs": 2
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "x86-64-v4",
+         "l3_cache": "260 MiB (1 instance)",
+         "model": "INTEL(R) XEON(R) PLATINUM 8573C",
+         "threads_per_core": 2,
+         "vendor": "GenuineIntel"
+        },
+        "jobs": 2
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 2
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "sd",
+          "model": "Virtual Disk",
+          "rotational": true,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 2
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 2
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 2
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 2
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 2
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "tsc",
+        "jobs": 2
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.29.1",
+        "jobs": 2
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 2,
+      "share": 0.0513,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 2,
+        "of": 19
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 2,
+       "min": 2067.7,
+       "p50": null,
+       "p95": null,
+       "max": 2546.8,
+       "run_ids": [
+        "47414957639"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": null
+      }
+     }
+    },
+    {
+     "id": "ubuntu-24.04/epyc-9v74/4c/16g/virtual-disk",
+     "arch": "X64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "x86-64-v3",
+      "l3_cache": "32 MiB (1 instance)",
+      "model": "AMD EPYC 9V74 80-Core Processor",
+      "threads_per_core": 2,
+      "vendor": "AuthenticAMD"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "sd",
+       "model": "Virtual Disk",
+       "rotational": true,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "Microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "tsc"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "X64",
+        "jobs": 1
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "x86-64-v3",
+         "l3_cache": "32 MiB (1 instance)",
+         "model": "AMD EPYC 9V74 80-Core Processor",
+         "threads_per_core": 2,
+         "vendor": "AuthenticAMD"
+        },
+        "jobs": 1
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 1
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "sd",
+          "model": "Virtual Disk",
+          "rotational": true,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 1
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 1
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 1
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 1
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 1
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "tsc",
+        "jobs": 1
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.29.1",
+        "jobs": 1
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 1,
+      "share": 0.0256,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 1,
+        "of": 19
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 1,
+       "min": 4808.1,
+       "p50": null,
+       "p95": null,
+       "max": 4808.1,
+       "run_ids": [
+        "47414957639"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": null
+      }
+     }
+    },
+    {
+     "id": "ubuntu-24.04/xeon-6973p-c/4c/16g/msft-nvme-accelerator-v1-0",
+     "arch": "X64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "x86-64-v4",
+      "l3_cache": "480 MiB (1 instance)",
+      "model": "Intel(R) Xeon(R) 6973P-C",
+      "threads_per_core": 2,
+      "vendor": "GenuineIntel"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "nvme",
+       "model": "MSFT NVMe Accelerator v1.0",
+       "rotational": false,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "Microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "tsc"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "X64",
+        "jobs": 1
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "x86-64-v4",
+         "l3_cache": "480 MiB (1 instance)",
+         "model": "Intel(R) Xeon(R) 6973P-C",
+         "threads_per_core": 2,
+         "vendor": "GenuineIntel"
+        },
+        "jobs": 1
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 1
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "nvme",
+          "model": "MSFT NVMe Accelerator v1.0",
+          "rotational": false,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 1
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 1
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 1
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 1
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 1
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "tsc",
+        "jobs": 1
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.29.1",
+        "jobs": 1
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 1,
+      "share": 0.0256,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 1,
+        "of": 19
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 1,
+       "min": 1606.1,
+       "p50": null,
+       "p95": null,
+       "max": 1606.1,
+       "run_ids": [
+        "47414957639"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": null
+      }
+     }
+    }
+   ],
+   "comparisons": [
+    {
+     "metric": "fsync_rate",
+     "base": "ubuntu-24.04/xeon-6975p-c/4c/15g/amazon-ec2-nvme-instance-storage+amazon-elastic-block-store+unknown",
+     "other": "ubuntu-24.04/epyc-7763/4c/16g/virtual-disk",
+     "label": "derived",
+     "ratio_p50": null,
+     "ci95": null,
+     "n_base": 14,
+     "n_other": 11,
+     "verdict": "not measured"
+    },
+    {
+     "metric": "fsync_rate",
+     "base": "ubuntu-24.04/xeon-6975p-c/4c/15g/amazon-ec2-nvme-instance-storage+amazon-elastic-block-store+unknown",
+     "other": "ubuntu-24.04/epyc-9v74/4c/16g/msft-nvme-accelerator-v1-0",
+     "label": "derived",
+     "ratio_p50": null,
+     "ci95": null,
+     "n_base": 14,
+     "n_other": 6,
+     "verdict": "not measured"
+    },
+    {
+     "metric": "fsync_rate",
+     "base": "ubuntu-24.04/xeon-6975p-c/4c/15g/amazon-ec2-nvme-instance-storage+amazon-elastic-block-store+unknown",
+     "other": "ubuntu-24.04/epyc-9v45/4c/16g/msft-nvme-accelerator-v1-0",
+     "label": "derived",
+     "ratio_p50": null,
+     "ci95": null,
+     "n_base": 14,
+     "n_other": 4,
+     "verdict": "not measured"
+    },
+    {
+     "metric": "fsync_rate",
+     "base": "ubuntu-24.04/xeon-6975p-c/4c/15g/amazon-ec2-nvme-instance-storage+amazon-elastic-block-store+unknown",
+     "other": "ubuntu-24.04/xeon-platinum-8573c/4c/16g/virtual-disk",
+     "label": "derived",
+     "ratio_p50": null,
+     "ci95": null,
+     "n_base": 14,
+     "n_other": 2,
+     "verdict": "not measured"
+    },
+    {
+     "metric": "fsync_rate",
+     "base": "ubuntu-24.04/xeon-6975p-c/4c/15g/amazon-ec2-nvme-instance-storage+amazon-elastic-block-store+unknown",
+     "other": "ubuntu-24.04/epyc-9v74/4c/16g/virtual-disk",
+     "label": "derived",
+     "ratio_p50": null,
+     "ci95": null,
+     "n_base": 14,
+     "n_other": 1,
+     "verdict": "not measured"
+    },
+    {
+     "metric": "fsync_rate",
+     "base": "ubuntu-24.04/xeon-6975p-c/4c/15g/amazon-ec2-nvme-instance-storage+amazon-elastic-block-store+unknown",
+     "other": "ubuntu-24.04/xeon-6973p-c/4c/16g/msft-nvme-accelerator-v1-0",
+     "label": "derived",
+     "ratio_p50": null,
+     "ci95": null,
+     "n_base": 14,
+     "n_other": 1,
+     "verdict": "not measured"
+    }
+   ]
+  },
+  {
+   "runner_label": "ubuntu-24.04-arm",
+   "jobs": 20,
+   "jobs_expected": 10,
+   "jobs_missing": 0,
+   "date_first": "2026-12-04",
+   "date_last": "2026-12-04",
+   "image_versions": {
+    "20261129.199.1": 20
+   },
+   "host_types": [
+    {
+     "id": "ubuntu-24.04-arm/neoverse-n2/4c/16g/virtual-disk",
+     "arch": "ARM64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "unknown",
+      "l3_cache": "128 MiB (1 instance)",
+      "model": "Neoverse-N2",
+      "threads_per_core": 1,
+      "vendor": "unknown"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "sd",
+       "model": "Virtual Disk",
+       "rotational": true,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "arch_sys_counter"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "ARM64",
+        "jobs": 15
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "unknown",
+         "l3_cache": "128 MiB (1 instance)",
+         "model": "Neoverse-N2",
+         "threads_per_core": 1,
+         "vendor": "unknown"
+        },
+        "jobs": 15
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 15
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "sd",
+          "model": "Virtual Disk",
+          "rotational": true,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 15
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 15
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 15
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 15
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 15
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "arch_sys_counter",
+        "jobs": 15
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.199.1",
+        "jobs": 15
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 15,
+      "share": 0.75,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 7,
+        "of": 10
+       },
+       {
+        "run_id": "47424383717",
+        "jobs": 8,
+        "of": 10
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 15,
+       "min": 1642.0,
+       "p50": 3398.7,
+       "p95": 3939.2,
+       "max": 4121.8,
+       "run_ids": [
+        "47414957639",
+        "47424383717"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": 0.2942
+      }
+     }
+    },
+    {
+     "id": "ubuntu-24.04-arm/neoverse-v3/4c/16g/msft-nvme-accelerator-v1-0",
+     "arch": "ARM64",
+     "cpu": {
+      "count": 4,
+      "isa_level": "unknown",
+      "l3_cache": "96 MiB (1 instance)",
+      "model": "Neoverse-V3",
+      "threads_per_core": 1,
+      "vendor": "unknown"
+     },
+     "memory_gib": 16,
+     "swap_mb": [
+      3071
+     ],
+     "disks": [
+      {
+       "driver": "nvme",
+       "model": "MSFT NVMe Accelerator v1.0",
+       "rotational": false,
+       "size_mb": 153600
+      }
+     ],
+     "root_fs": {
+      "fstype": "ext4",
+      "size_mb": 147718
+     },
+     "hypervisor": "microsoft",
+     "dmi": {
+      "product_name": "Virtual Machine",
+      "sys_vendor": "Microsoft Corporation"
+     },
+     "kernel_releases": [
+      "7.0.0-1020-azure"
+     ],
+     "clock": {
+      "resolution_ms": [
+       1
+      ],
+      "clocksource": [
+       "arch_sys_counter"
+      ]
+     },
+     "values": {
+      "arch": [
+       {
+        "value": "ARM64",
+        "jobs": 5
+       }
+      ],
+      "cpu": [
+       {
+        "value": {
+         "count": 4,
+         "isa_level": "unknown",
+         "l3_cache": "96 MiB (1 instance)",
+         "model": "Neoverse-V3",
+         "threads_per_core": 1,
+         "vendor": "unknown"
+        },
+        "jobs": 5
+       }
+      ],
+      "swap_mb": [
+       {
+        "value": 3071,
+        "jobs": 5
+       }
+      ],
+      "disks": [
+       {
+        "value": [
+         {
+          "driver": "nvme",
+          "model": "MSFT NVMe Accelerator v1.0",
+          "rotational": false,
+          "size_mb": 153600
+         }
+        ],
+        "jobs": 5
+       }
+      ],
+      "root_fs": [
+       {
+        "value": {
+         "fstype": "ext4",
+         "size_mb": 147718
+        },
+        "jobs": 5
+       }
+      ],
+      "dmi": [
+       {
+        "value": {
+         "product_name": "Virtual Machine",
+         "sys_vendor": "Microsoft Corporation"
+        },
+        "jobs": 5
+       }
+      ],
+      "kernel_release": [
+       {
+        "value": "7.0.0-1020-azure",
+        "jobs": 5
+       }
+      ],
+      "clock_resolution_ms": [
+       {
+        "value": 1,
+        "jobs": 5
+       }
+      ],
+      "clocksource": [
+       {
+        "value": "arch_sys_counter",
+        "jobs": 5
+       }
+      ],
+      "image_version": [
+       {
+        "value": "20261129.199.1",
+        "jobs": 5
+       }
+      ]
+     },
+     "seen": {
+      "jobs": 5,
+      "share": 0.25,
+      "date_first": "2026-12-04",
+      "date_last": "2026-12-04",
+      "by_source": [
+       {
+        "run_id": "47414957639",
+        "jobs": 3,
+        "of": 10
+       },
+       {
+        "run_id": "47424383717",
+        "jobs": 2,
+        "of": 10
+       }
+      ]
+     },
+     "metrics": {
+      "fsync_rate": {
+       "label": "measured",
+       "unit": "calls/s",
+       "method": "fsync-4k-5s/v1",
+       "n": 5,
+       "min": 3971.0,
+       "p50": null,
+       "p95": null,
+       "max": 4467.9,
+       "run_ids": [
+        "47414957639",
+        "47424383717"
+       ]
+      },
+      "fsync_call_ms": {
+       "label": "derived",
+       "formula": "1000 / fsync_rate.p50",
+       "value": null
+      }
+     }
+    }
+   ],
+   "comparisons": [
+    {
+     "metric": "fsync_rate",
+     "base": "ubuntu-24.04-arm/neoverse-n2/4c/16g/virtual-disk",
+     "other": "ubuntu-24.04-arm/neoverse-v3/4c/16g/msft-nvme-accelerator-v1-0",
+     "label": "derived",
+     "ratio_p50": null,
+     "ci95": null,
+     "n_base": 15,
+     "n_other": 5,
+     "verdict": "not measured"
+    }
+   ]
+  }
+ ],
+ "macos": {
+  "note": "macOS fsync does not flush to the disk (no F_FULLFSYNC). These rates are not comparable with Linux rates.",
+  "labels": [
+   {
+    "runner_label": "macos-15",
+    "jobs": 5,
+    "jobs_expected": 3,
+    "jobs_missing": 0,
+    "date_first": "2026-12-04",
+    "date_last": "2026-12-04",
+    "image_versions": {
+     "20261130.0572.1": 5
+    },
+    "host_types": [
+     {
+      "id": "macos-15/apple-m1-virtual/3c/7g/no-disk",
+      "arch": "ARM64",
+      "cpu": {
+       "count": 3,
+       "isa_level": "unknown",
+       "l3_cache": "unknown",
+       "model": "Apple M1 (Virtual)",
+       "threads_per_core": null,
+       "vendor": "unknown"
+      },
+      "memory_gib": 7,
+      "swap_mb": [
+       0
+      ],
+      "disks": [],
+      "root_fs": {
+       "fstype": "apfs",
+       "size_mb": 327180
+      },
+      "hypervisor": "none",
+      "dmi": null,
+      "kernel_releases": [
+       "24.6.0"
+      ],
+      "clock": {
+       "resolution_ms": [
+        1
+       ],
+       "clocksource": [
+        "unknown"
+       ]
+      },
+      "values": {
+       "arch": [
+        {
+         "value": "ARM64",
+         "jobs": 5
+        }
+       ],
+       "cpu": [
+        {
+         "value": {
+          "count": 3,
+          "isa_level": "unknown",
+          "l3_cache": "unknown",
+          "model": "Apple M1 (Virtual)",
+          "threads_per_core": null,
+          "vendor": "unknown"
+         },
+         "jobs": 5
+        }
+       ],
+       "swap_mb": [
+        {
+         "value": 0,
+         "jobs": 5
+        }
+       ],
+       "disks": [
+        {
+         "value": [],
+         "jobs": 5
+        }
+       ],
+       "root_fs": [
+        {
+         "value": {
+          "fstype": "apfs",
+          "size_mb": 327180
+         },
+         "jobs": 5
+        }
+       ],
+       "dmi": [
+        {
+         "value": null,
+         "jobs": 5
+        }
+       ],
+       "kernel_release": [
+        {
+         "value": "24.6.0",
+         "jobs": 5
+        }
+       ],
+       "clock_resolution_ms": [
+        {
+         "value": 1,
+         "jobs": 5
+        }
+       ],
+       "clocksource": [
+        {
+         "value": "unknown",
+         "jobs": 5
+        }
+       ],
+       "image_version": [
+        {
+         "value": "20261130.0572.1",
+         "jobs": 5
+        }
+       ]
+      },
+      "seen": {
+       "jobs": 5,
+       "share": 1.0,
+       "date_first": "2026-12-04",
+       "date_last": "2026-12-04",
+       "by_source": [
+        {
+         "run_id": "47414957639",
+         "jobs": 2,
+         "of": 2
+        },
+        {
+         "run_id": "47424383717",
+         "jobs": 3,
+         "of": 3
+        }
+       ]
+      },
+      "metrics": {
+       "fsync_rate": {
+        "label": "measured",
+        "unit": "calls/s",
+        "method": "fsync-4k-5s/v1",
+        "n": 5,
+        "min": 6142.1,
+        "p50": null,
+        "p95": null,
+        "max": 16680.8,
+        "run_ids": [
+         "47414957639",
+         "47424383717"
+        ]
+       },
+       "fsync_call_ms": {
+        "label": "derived",
+        "formula": "1000 / fsync_rate.p50",
+        "value": null
+       }
+      }
+     }
+    ],
+    "comparisons": []
+   },
+   {
+    "runner_label": "macos-15-intel",
+    "jobs": 4,
+    "jobs_expected": 2,
+    "jobs_missing": 0,
+    "date_first": "2026-12-04",
+    "date_last": "2026-12-04",
+    "image_versions": {
+     "20260824.0482.1": 4
+    },
+    "host_types": [
+     {
+      "id": "macos-15-intel/i7-8700b/4c/14g/no-disk",
+      "arch": "X64",
+      "cpu": {
+       "count": 4,
+       "isa_level": "unknown",
+       "l3_cache": "unknown",
+       "model": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+       "threads_per_core": null,
+       "vendor": "unknown"
+      },
+      "memory_gib": 14,
+      "swap_mb": [
+       0
+      ],
+      "disks": [],
+      "root_fs": {
+       "fstype": "apfs",
+       "size_mb": 332471
+      },
+      "hypervisor": "none",
+      "dmi": null,
+      "kernel_releases": [
+       "24.6.0"
+      ],
+      "clock": {
+       "resolution_ms": [
+        1
+       ],
+       "clocksource": [
+        "unknown"
+       ]
+      },
+      "values": {
+       "arch": [
+        {
+         "value": "X64",
+         "jobs": 4
+        }
+       ],
+       "cpu": [
+        {
+         "value": {
+          "count": 4,
+          "isa_level": "unknown",
+          "l3_cache": "unknown",
+          "model": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+          "threads_per_core": null,
+          "vendor": "unknown"
+         },
+         "jobs": 4
+        }
+       ],
+       "swap_mb": [
+        {
+         "value": 0,
+         "jobs": 4
+        }
+       ],
+       "disks": [
+        {
+         "value": [],
+         "jobs": 4
+        }
+       ],
+       "root_fs": [
+        {
+         "value": {
+          "fstype": "apfs",
+          "size_mb": 332471
+         },
+         "jobs": 4
+        }
+       ],
+       "dmi": [
+        {
+         "value": null,
+         "jobs": 4
+        }
+       ],
+       "kernel_release": [
+        {
+         "value": "24.6.0",
+         "jobs": 4
+        }
+       ],
+       "clock_resolution_ms": [
+        {
+         "value": 1,
+         "jobs": 4
+        }
+       ],
+       "clocksource": [
+        {
+         "value": "unknown",
+         "jobs": 4
+        }
+       ],
+       "image_version": [
+        {
+         "value": "20260824.0482.1",
+         "jobs": 4
+        }
+       ]
+      },
+      "seen": {
+       "jobs": 4,
+       "share": 1.0,
+       "date_first": "2026-12-04",
+       "date_last": "2026-12-04",
+       "by_source": [
+        {
+         "run_id": "47414957639",
+         "jobs": 2,
+         "of": 2
+        },
+        {
+         "run_id": "47424383717",
+         "jobs": 2,
+         "of": 2
+        }
+       ]
+      },
+      "metrics": {
+       "fsync_rate": {
+        "label": "measured",
+        "unit": "calls/s",
+        "method": "fsync-4k-5s/v1",
+        "n": 4,
+        "min": 2124.4,
+        "p50": null,
+        "p95": null,
+        "max": 3420.5,
+        "run_ids": [
+         "47414957639",
+         "47424383717"
+        ]
+       },
+       "fsync_call_ms": {
+        "label": "derived",
+        "formula": "1000 / fsync_rate.p50",
+        "value": null
+       }
+      }
+     }
+    ],
+    "comparisons": []
+   },
+   {
+    "runner_label": "macos-26",
+    "jobs": 4,
+    "jobs_expected": 2,
+    "jobs_missing": 0,
+    "date_first": "2026-12-04",
+    "date_last": "2026-12-04",
+    "image_versions": {
+     "20261130.0538.1": 4
+    },
+    "host_types": [
+     {
+      "id": "macos-26/apple-m1-virtual/3c/7g/no-disk",
+      "arch": "ARM64",
+      "cpu": {
+       "count": 3,
+       "isa_level": "unknown",
+       "l3_cache": "unknown",
+       "model": "Apple M1 (Virtual)",
+       "threads_per_core": null,
+       "vendor": "unknown"
+      },
+      "memory_gib": 7,
+      "swap_mb": [
+       0
+      ],
+      "disks": [],
+      "root_fs": {
+       "fstype": "apfs",
+       "size_mb": 327180
+      },
+      "hypervisor": "none",
+      "dmi": null,
+      "kernel_releases": [
+       "25.6.0"
+      ],
+      "clock": {
+       "resolution_ms": [
+        1
+       ],
+       "clocksource": [
+        "unknown"
+       ]
+      },
+      "values": {
+       "arch": [
+        {
+         "value": "ARM64",
+         "jobs": 4
+        }
+       ],
+       "cpu": [
+        {
+         "value": {
+          "count": 3,
+          "isa_level": "unknown",
+          "l3_cache": "unknown",
+          "model": "Apple M1 (Virtual)",
+          "threads_per_core": null,
+          "vendor": "unknown"
+         },
+         "jobs": 4
+        }
+       ],
+       "swap_mb": [
+        {
+         "value": 0,
+         "jobs": 4
+        }
+       ],
+       "disks": [
+        {
+         "value": [],
+         "jobs": 4
+        }
+       ],
+       "root_fs": [
+        {
+         "value": {
+          "fstype": "apfs",
+          "size_mb": 327180
+         },
+         "jobs": 4
+        }
+       ],
+       "dmi": [
+        {
+         "value": null,
+         "jobs": 4
+        }
+       ],
+       "kernel_release": [
+        {
+         "value": "25.6.0",
+         "jobs": 4
+        }
+       ],
+       "clock_resolution_ms": [
+        {
+         "value": 1,
+         "jobs": 4
+        }
+       ],
+       "clocksource": [
+        {
+         "value": "unknown",
+         "jobs": 4
+        }
+       ],
+       "image_version": [
+        {
+         "value": "20261130.0538.1",
+         "jobs": 4
+        }
+       ]
+      },
+      "seen": {
+       "jobs": 4,
+       "share": 1.0,
+       "date_first": "2026-12-04",
+       "date_last": "2026-12-04",
+       "by_source": [
+        {
+         "run_id": "47414957639",
+         "jobs": 2,
+         "of": 2
+        },
+        {
+         "run_id": "47424383717",
+         "jobs": 2,
+         "of": 2
+        }
+       ]
+      },
+      "metrics": {
+       "fsync_rate": {
+        "label": "measured",
+        "unit": "calls/s",
+        "method": "fsync-4k-5s/v1",
+        "n": 4,
+        "min": 7156.1,
+        "p50": null,
+        "p95": null,
+        "max": 12482.3,
+        "run_ids": [
+         "47414957639",
+         "47424383717"
+        ]
+       },
+       "fsync_call_ms": {
+        "label": "derived",
+        "formula": "1000 / fsync_rate.p50",
+        "value": null
+       }
+      }
+     }
+    ],
+    "comparisons": []
+   }
+  ]
+ },
+ "no_snapshot": [],
+ "coverage": [
+  {
+   "runner_label": "macos-15",
+   "jobs_expected": 3,
+   "jobs_received": 3,
+   "jobs_missing": 0
+  },
+  {
+   "runner_label": "macos-15-intel",
+   "jobs_expected": 2,
+   "jobs_received": 2,
+   "jobs_missing": 0
+  },
+  {
+   "runner_label": "macos-26",
+   "jobs_expected": 2,
+   "jobs_received": 2,
+   "jobs_missing": 0
+  },
+  {
+   "runner_label": "ubuntu-24.04",
+   "jobs_expected": 20,
+   "jobs_received": 20,
+   "jobs_missing": 0
+  },
+  {
+   "runner_label": "ubuntu-24.04-arm",
+   "jobs_expected": 10,
+   "jobs_received": 10,
+   "jobs_missing": 0
+  }
+ ],
+ "not_measured": []
+}
