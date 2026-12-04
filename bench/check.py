@@ -54,6 +54,13 @@ def check_pins(root=ROOT):
                 if not HEX40.match(ref):
                     errors.append("%s:%d: uses %s has no 40-hex ref" % (rel, number, name))
                 if name == "pitcrew-ci/action":
+                    # An experiment workflow can use a newer action that bench.lock.json lists
+                    # in experiment_actions (tag to ref). The campaign keeps action_ref.
+                    extra = lock.get("experiment_actions", {})
+                    if os.path.basename(rel).startswith("experiments-") and comment in extra:
+                        if ref != extra[comment]:
+                            errors.append("%s:%d: action ref differs from experiment_actions in bench.lock.json" % (rel, number))
+                        continue
                     if ref != lock["action_ref"]:
                         errors.append("%s:%d: action ref differs from bench.lock.json" % (rel, number))
                     if comment != lock["action_tag"]:

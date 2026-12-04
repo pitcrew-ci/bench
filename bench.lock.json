@@ -2,5 +2,6 @@
   "pit_version": "0.3.1",
   "action_ref": "57965f4f8affcd5d7f075b11db378e9822235f35",
   "action_tag": "v0.3.1",
-  "runner_label": "ubuntu-24.04"
+  "runner_label": "ubuntu-24.04",
+  "experiment_actions": {"v0.4.1": "6e3d3cda2d72ea4c2e57f1be6de6177ed13134ba"}
 }
