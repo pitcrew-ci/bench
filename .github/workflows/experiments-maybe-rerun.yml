@@ -1,0 +1,120 @@
+name: experiments-maybe-rerun
+
+# X5: re-run three close or thin results of X3a with more samples. Each job runs the variants
+# interleaved (off, x, then x, off ...) and prints one line per measurement:
+# exp <id> <variant> <metric>=<value>. A matrix entry "<exp>:<workloads>" runs a part of the
+# workloads of one experiment. Each job stops its rounds when the next round does not fit in
+# its time budget. This workflow runs at most 3 jobs at the same time.
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiments:
+        description: JSON list of matrix entries, or "all"
+        type: string
+        default: all
+      rounds:
+        description: Most rounds for each job (each round runs every variant once)
+        type: string
+        default: '15'
+      jobs:
+        description: JSON list of job numbers
+        type: string
+        default: '[1,2,3]'
+      budget_s:
+        description: Time budget of the rounds of one job, in seconds
+        type: string
+        default: '1500'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      exps: ${{ steps.p.outputs.exps }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      rounds: ${{ steps.p.outputs.rounds }}
+      budget: ${{ steps.p.outputs.budget }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          WANT: ${{ inputs.experiments || 'all' }}
+          ROUNDS: ${{ inputs.rounds || '15' }}
+          JOBS: ${{ inputs.jobs || '[1,2,3]' }}
+          BUDGET: ${{ inputs.budget_s || '1500' }}
+        run: |
+          all='["x5-py-cov-sysmon:py312-line","x5-py-cov-sysmon:py313-line","x5-py-cov-sysmon:py313-branch","x5-py-interpreter-bolt","x5-pip-nocompile:wagtail","x5-pip-nocompile:tc"]'
+          if [ "$WANT" = all ]; then want="$all"; else want="$WANT"; fi
+          # An entry with a list of workloads is split into one entry for each workload.
+          want=$(jq -c 'map(if contains(":") then (split(":")[0] as $e | split(":")[1] | split(",") | map($e + ":" + .)) else [.] end) | add' <<<"$want")
+          {
+            echo "exps=$want"
+            echo "jobs=$(jq -c . <<<"$JOBS")"
+            echo "rounds=$ROUNDS"
+            echo "budget=$BUDGET"
+          } >>"$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    name: ${{ matrix.exp }} job ${{ matrix.job }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        exp: ${{ fromJSON(needs.plan.outputs.exps) }}
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      X_ROUNDS: ${{ needs.plan.outputs.rounds }}
+      X_BUDGET_S: ${{ needs.plan.outputs.budget }}
+      X_OUT: ${{ github.workspace }}/x5-results.txt
+      X_JOB: ${{ matrix.job }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: split the matrix entry
+        id: m
+        env:
+          ENTRY: ${{ matrix.exp }}
+        run: |
+          exp="${ENTRY%%:*}"
+          wl=""
+          case "$ENTRY" in *:*) wl="${ENTRY#*:}"; wl="${wl//,/ }" ;; esac
+          echo "exp=$exp" >>"$GITHUB_OUTPUT"
+          echo "X_WL=$wl" >>"$GITHUB_ENV"
+          echo "job exp=$ENTRY job=${{ matrix.job }} run=${{ github.run_id }} attempt=${{ github.run_attempt }}" | sed 's/^/note /' >>"$X_OUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.m.outputs.exp == 'x5-py-cov-sysmon'
+        with:
+          python-version: |
+            3.13
+            3.12
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: py
+        if: steps.m.outputs.exp != 'x5-py-cov-sysmon'
+        with:
+          python-version: '3.12'
+      - name: experiment
+        env:
+          EXP: ${{ steps.m.outputs.exp }}
+          X_PY_TOOL: ${{ steps.py.outputs.python-path }}
+        run: experiments/maybe-rerun/"$EXP".sh
+      - name: summary
+        if: always()
+        run: |
+          [ -f "$X_OUT" ] || exit 0
+          python3 experiments/maybe-rerun/aggregate.py "$X_OUT" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: x5-${{ steps.m.outputs.exp }}-${{ strategy.job-index }}
+          path: x5-results.txt
+          if-no-files-found: ignore
