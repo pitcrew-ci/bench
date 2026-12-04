@@ -37,6 +37,18 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(len(runs), 2 + 2 * 2 * 2)
         self.assertEqual(sum(1 for r in runs if r["warmup"]), 2)
 
+    def test_prepare_gets_the_pit_binary(self):
+        prepare = os.path.join(self.cell, "prepare.sh")
+        with open(prepare, "w") as f:
+            f.write('#!/bin/sh\nset -eu\nprintf "%s" "$BENCH_PIT" > "$BENCH_WORK/../prepare-pit"\n')
+        os.chmod(prepare, 0o755)
+        code, _ = self.run_cell()
+        self.assertEqual(code, 0)
+        found = [os.path.join(d, "prepare-pit") for d, _, files in os.walk(self.tmp.name) if "prepare-pit" in files]
+        self.assertEqual(len(found), 1)
+        with open(found[0]) as f:
+            self.assertEqual(f.read(), self.pit)
+
     def test_off_runs_have_empty_preload(self):
         code, runs = self.run_cell()
         self.assertEqual(code, 0)

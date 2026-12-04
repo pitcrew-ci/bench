@@ -377,6 +377,8 @@ def run_cell(
     if os.path.exists(prepare):
         prep_env = dict(base)
         prep_env.update({"BENCH_CELL_DIR": cell_dir, "BENCH_WORK": work, "BENCH_VARIANT": "prepare"})
+        if pit_bin:
+            prep_env["BENCH_PIT"] = pit_bin
         if _run_hook(prepare, prep_env, cwd=work)[0] != 0:
             print("bench: prepare.sh failed", file=sys.stderr)
             return 1
