@@ -3,7 +3,7 @@
 #   npm_ci_ms:  npm ci of nestjs/nest (the r-nest-install upstream), warm npm cache
 #   extract_ms: tar -xf of an archive with 20,000 small files
 # Variants (interleaved: off, exclusion, disablert in each round):
-#   off:        the runner default
+#   off:        the runner default (its exclusions and its real-time setting)
 #   exclusion:  Add-MpPreference -ExclusionPath for the workspace and the temp folders
 #   disablert:  Set-MpPreference -DisableRealtimeMonitoring $true
 # Each line: exp <id> <variant> <metric>=<value>
@@ -41,6 +41,8 @@ $work = Join-Path $env:RUNNER_TEMP 'x1w'
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $tempDirs = @($env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:TEMP) | Where-Object { $_ } | Select-Object -Unique
 $origExcl = @($pref.ExclusionPath | Where-Object { $_ })
+# The runner default of the real-time setting. The off variant restores it.
+$origDisableRt = [bool]$pref.DisableRealtimeMonitoring
 
 # The npm project: nestjs/nest at the sha of the bench cell r-nest-install.
 $src = Join-Path $env:GITHUB_WORKSPACE 'nest'
@@ -65,11 +67,12 @@ Remove-Item -Recurse -Force $gen
 function Set-Variant($v) {
   switch ($v) {
     'off' {
+      # The runner default: the original exclusions and the original real-time setting.
       foreach ($d in $tempDirs) { if ($origExcl -notcontains $d) { Remove-MpPreference -ExclusionPath $d -ErrorAction SilentlyContinue } }
-      Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
+      Set-MpPreference -DisableRealtimeMonitoring $origDisableRt -ErrorAction SilentlyContinue
     }
     'exclusion' {
-      Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
+      Set-MpPreference -DisableRealtimeMonitoring $origDisableRt -ErrorAction SilentlyContinue
       Add-MpPreference -ExclusionPath $tempDirs
     }
     'disablert' {

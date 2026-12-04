@@ -34,10 +34,18 @@ jobs:
       linux: ${{ steps.p.outputs.linux }}
       windows: ${{ steps.p.outputs.windows }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: p
         env:
           WANT: ${{ inputs.experiments || 'all' }}
         run: |
+          # A push to the experiment branch runs the list in push-plan.json.
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -f experiments/docker/push-plan.json ]; then
+            WANT=$(jq -c . experiments/docker/push-plan.json)
+            export WANT
+          fi
           all='["x-seccomp-pg","x-seccomp-small","x-dataroot-tmpfs","x-pull-mcd10","x-pull-containerd","x-pull-pigz","x-pull-mirror","x-ready","x-apt-build-unsafeio","x-apt-build-tmpfs"]'
           if [ "$WANT" = all ]; then want="$all"; else want="$WANT"; fi
           linux=$(jq -c --argjson a "$all" '[.[] | select(. as $x | $a | index($x))]' <<<"$want")

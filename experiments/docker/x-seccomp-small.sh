@@ -34,6 +34,7 @@ box_round() {
   read -r -a d1 <<<"$(disk_counts)"
   emit x-seccomp-nosync-go "$variant" ms "${out#ms=}"
   emit x-seccomp-nosync-go "$variant" flushes $((d1[1] - d0[1]))
+  emit x-seccomp-nosync-go "$variant" disk_writes $((d1[0] - d0[0]))
   read -r -a d0 <<<"$(disk_counts)"
   t0=$(now_ms)
   docker exec x1box sh -c 'rm -f /work/db && sqlite3 /work/db < /inserts.sql'
@@ -41,6 +42,7 @@ box_round() {
   read -r -a d1 <<<"$(disk_counts)"
   emit x-seccomp-nosync-sqlite "$variant" ms $((t1 - t0))
   emit x-seccomp-nosync-sqlite "$variant" flushes $((d1[1] - d0[1]))
+  emit x-seccomp-nosync-sqlite "$variant" disk_writes $((d1[0] - d0[0]))
   [ "$(docker exec x1box sqlite3 /work/db 'select count(*) from t')" = 1000 ]
   docker rm -f x1box >/dev/null
 }
@@ -63,6 +65,7 @@ host_round() {
   read -r -a d1 <<<"$(disk_counts)"
   emit x-seccomp-nosync-host "$variant" ms $((t1 - t0))
   emit x-seccomp-nosync-host "$variant" flushes $((d1[1] - d0[1]))
+  emit x-seccomp-nosync-host "$variant" disk_writes $((d1[0] - d0[0]))
 }
 for _ in $(seq 1 "$X_ROUNDS"); do
   for v in off wrapper; do host_round "$v"; done
