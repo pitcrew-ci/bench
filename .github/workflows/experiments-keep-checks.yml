@@ -34,13 +34,6 @@ on:
         description: K2 real jobs for each variant on x86_64
         type: string
         default: '5'
-  # TEMPORARY: the push trigger starts the smoke run and the full run from the
-  # branch, because a new workflow cannot be dispatched before it is on main.
-  # The last commit removes it. The values come from experiments/keep-checks/run.json.
-  push:
-    branches: [exp/x4-keep-checks]
-    paths:
-      - experiments/keep-checks/run.json
 
 permissions:
   contents: read
@@ -72,13 +65,6 @@ jobs:
           IN_K2: ${{ inputs.k2real_reps }}
         run: |
           d=experiments/keep-checks
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            IN_CHECKS=$(jq -r .checks "$d/run.json")
-            IN_JOBS=$(jq -r .jobs "$d/run.json")
-            IN_ROUNDS=$(jq -r .rounds "$d/run.json")
-            IN_K7=$(jq -r .k7_reps "$d/run.json")
-            IN_K2=$(jq -r .k2real_reps "$d/run.json")
-          fi
           python3 "$d/plan.py" "$IN_CHECKS" "$IN_JOBS" "$IN_K7" "$IN_K2" >>"$GITHUB_OUTPUT"
           echo "rounds=$IN_ROUNDS" >>"$GITHUB_OUTPUT"
           echo "checks=$IN_CHECKS jobs=$IN_JOBS rounds=$IN_ROUNDS k7_reps=$IN_K7 k2real_reps=$IN_K2"
