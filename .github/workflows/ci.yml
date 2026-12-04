@@ -63,6 +63,7 @@ jobs:
           persist-credentials: false
       - run: python3 -m bench check pins
       - run: python3 -m bench check cells
+      - run: python3 -m bench check upstreams
       - name: Generated pages are current
         run: |
           python3 -m bench render --cells cells/cells.json --results results --out docs/generated/benchmarks
