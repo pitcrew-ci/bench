@@ -1,1 +1,0 @@
-{"experiments": ["x5-py-cov-sysmon:py312-line,py313-line,py313-branch", "x5-py-interpreter-bolt", "x5-pip-nocompile:wagtail,tc"], "rounds": 15, "jobs": [1, 2, 3], "budget_s": 1500}

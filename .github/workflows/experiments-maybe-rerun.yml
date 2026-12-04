@@ -25,12 +25,6 @@ on:
         description: Time budget of the rounds of one job, in seconds
         type: string
         default: '1500'
-  push:
-    branches: [exp/x5-maybe-rerun]
-    paths:
-      - experiments/maybe-rerun/**
-      - experiments/py-node/lib.sh
-      - .github/workflows/experiments-maybe-rerun.yml
 
 permissions:
   contents: read
@@ -55,14 +49,6 @@ jobs:
           JOBS: ${{ inputs.jobs || '[1,2,3]' }}
           BUDGET: ${{ inputs.budget_s || '1500' }}
         run: |
-          # A push to the experiment branch runs the plan in push-plan.json.
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            f=experiments/maybe-rerun/push-plan.json
-            WANT=$(jq -c '.experiments' "$f")
-            ROUNDS=$(jq -r '.rounds' "$f")
-            JOBS=$(jq -c '.jobs' "$f")
-            BUDGET=$(jq -r '.budget_s' "$f")
-          fi
           all='["x5-py-cov-sysmon:py312-line","x5-py-cov-sysmon:py313-line","x5-py-cov-sysmon:py313-branch","x5-py-interpreter-bolt","x5-pip-nocompile:wagtail","x5-pip-nocompile:tc"]'
           if [ "$WANT" = all ]; then want="$all"; else want="$WANT"; fi
           # An entry with a list of workloads is split into one entry for each workload.
