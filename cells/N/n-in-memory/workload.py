@@ -4,7 +4,7 @@ import os
 import sqlite3
 import sys
 
-INSERTS = int(os.environ.get("BENCH_MEM_INSERTS", "1000000"))
+INSERTS = int(os.environ.get("BENCH_MEM_INSERTS", "5000000"))
 RESULT = os.path.join(os.environ["BENCH_RUN_DIR"], "count.txt")
 
 

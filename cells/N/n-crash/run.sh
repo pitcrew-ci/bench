@@ -11,7 +11,8 @@ os.fsync(fd)
 os.close(fd)
 PY
 # Drop all later writes, then unmount: the page cache is lost.
-sudo -n dmsetup suspend benchcrash
+# --noflush --nolockfs: a plain suspend would write the dirty data to the device.
+sudo -n dmsetup suspend --noflush --nolockfs benchcrash
 sudo -n dmsetup load benchcrash --table "0 $sectors flakey $loop 0 0 1 1 drop_writes"
 sudo -n dmsetup resume benchcrash
 sudo -n umount "$BENCH_WORK/data" || true

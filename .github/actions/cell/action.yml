@@ -36,7 +36,9 @@ runs:
       working-directory: ${{ github.workspace }}
       run: |
         commit=$(python3 -c 'import json; print(json.load(open("bench.lock.json")).get("pit_commit", ""))')
-        if [ -n "$commit" ]; then
+        if [ -n "$commit" ] && ! command -v go > /dev/null; then
+          echo "::notice::No Go toolchain in this job. The job uses the released pit."
+        elif [ -n "$commit" ]; then
           GOBIN="$RUNNER_TEMP/pit-bin" go install "github.com/pitcrew-ci/pit/cmd/pit@$commit"
           echo "$RUNNER_TEMP/pit-bin" >> "$GITHUB_PATH"
         fi
