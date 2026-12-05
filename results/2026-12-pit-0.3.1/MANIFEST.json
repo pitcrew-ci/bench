@@ -1,0 +1,88 @@
+{
+ "campaign": "2026-12-pit-0.3.1",
+ "generated_at": "2026-12-05T05:18:21Z",
+ "artifacts": 992,
+ "samples": 8004,
+ "workflow_run_ids": [
+  "47283727069",
+  "47321888541",
+  "47366687311",
+  "47417038448",
+  "47426580790",
+  "47435100982"
+ ],
+ "bench_commit": "0d86ddae7695ca0c4ce5d53c70614a78966c7fa4",
+ "pit_version": "0.3.1",
+ "runner_label": "ubuntu-24.04",
+ "action_tag": "v0.3.1",
+ "action_ref": "57965f4f8affcd5d7f075b11db378e9822235f35",
+ "archive_sha256": "771ed331924c69e01e31764c5bd9ae71437478c19b287479c9876245478ab50b",
+ "skipped": [
+  {
+   "folder": "47321888541/bench-2026-12-pit-0.3.1-w2-d-tc-java-2",
+   "reason": "no job.json"
+  }
+ ],
+ "runs": [
+  {
+   "run_id": "47435100982",
+   "title": "campaign 2026-12-pit-0.3.1 w3",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 60,
+   "unique_names": 60,
+   "downloaded": 60,
+   "superseded": 0
+  },
+  {
+   "run_id": "47426580790",
+   "title": "campaign 2026-12-pit-0.3.1 w2",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 60,
+   "unique_names": 60,
+   "downloaded": 60,
+   "superseded": 0
+  },
+  {
+   "run_id": "47417038448",
+   "title": "campaign 2026-12-pit-0.3.1 w1",
+   "attempt": 2,
+   "conclusion": "success",
+   "bench_artifacts": 60,
+   "unique_names": 60,
+   "downloaded": 60,
+   "superseded": 0
+  },
+  {
+   "run_id": "47366687311",
+   "title": "campaign 2026-12-pit-0.3.1 w3",
+   "attempt": 3,
+   "conclusion": "success",
+   "bench_artifacts": 429,
+   "unique_names": 271,
+   "downloaded": 271,
+   "superseded": 158
+  },
+  {
+   "run_id": "47321888541",
+   "title": "campaign 2026-12-pit-0.3.1 w2",
+   "attempt": 2,
+   "conclusion": "cancelled",
+   "bench_artifacts": 271,
+   "unique_names": 271,
+   "downloaded": 271,
+   "superseded": 0
+  },
+  {
+   "run_id": "47283727069",
+   "title": "campaign 2026-12-pit-0.3.1 w1",
+   "attempt": 2,
+   "conclusion": "success",
+   "bench_artifacts": 393,
+   "unique_names": 271,
+   "downloaded": 271,
+   "superseded": 122
+  }
+ ]
+}
