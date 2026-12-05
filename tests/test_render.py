@@ -110,6 +110,54 @@ class RenderWithDataTest(unittest.TestCase):
             self.assertIn("Not measured", other[0])
 
 
+class LimitsCheckAndAliasTest(unittest.TestCase):
+    def render(self, cells):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = empty_results(tmp)
+            base = os.path.join(results, "fx")
+            os.makedirs(base)
+            with open(os.path.join(base, "summary.json"), "w") as handle:
+                json.dump({"generated_at": "2026-12-10T10:00:00Z", "cells": cells}, handle)
+            with open(os.path.join(base, "MANIFEST.json"), "w") as handle:
+                json.dump({"pit_version": "0.1.0", "runner_label": "ubuntu-24.04"}, handle)
+            with open(os.path.join(results, "latest.json"), "w") as handle:
+                json.dump({"campaign": "fx"}, handle)
+            return render_to(tmp, results)["limits.md"].split("\n")
+
+    @staticmethod
+    def check_entry(cell, variant, counts):
+        return {"cell": cell, "variant": variant, "kind": "check", "status_counts": counts}
+
+    def test_passed_check_with_not_measured_word_shows_true_word(self):
+        lines = self.render([self.check_entry("n-odirect", "mysql-odirect-tmpfs", {"passed": 18})])
+        row = [l for l in lines if "`n-odirect`" in l and "mysql-odirect-tmpfs" in l][0]
+        cols = [c.strip() for c in row.strip("|").split("|")]
+        self.assertEqual(cols[3], "Check passed")
+        self.assertIn("passed 18", cols[4])
+
+    def test_failed_check_is_unexpected(self):
+        lines = self.render([self.check_entry("n-odirect", "mysql-odirect-tmpfs", {"passed": 17, "failed": 1})])
+        row = [l for l in lines if "`n-odirect`" in l and "mysql-odirect-tmpfs" in l][0]
+        self.assertEqual([c.strip() for c in row.strip("|").split("|")][3], "Unexpected result")
+
+    def test_passed_check_keeps_other_expected_word(self):
+        lines = self.render([self.check_entry("n-odirect", "fio", {"passed": 3})])
+        row = [l for l in lines if "`n-odirect`" in l and "| fio |" in l][0]
+        self.assertEqual([c.strip() for c in row.strip("|").split("|")][3], "Smaller gain")
+
+    def test_alias_cell_shows_result_of_aliased_cell(self):
+        block = {"p50": 10.0, "p95": 11.0, "runs": 5}
+        entry = {
+            "cell": "r-nest-install", "variant": "pit", "kind": "timed", "off": block, "on": block,
+            "jobs": 5, "pairs": 5, "verdict": "no clear difference",
+            "saved_s": {"median": 0.0, "ci": [-0.1, 0.1]}, "ratio": {"median": 1.0, "ci": [0.99, 1.01]},
+        }
+        lines = self.render([entry])
+        row = [l for l in lines if "`n-npm`" in l][0]
+        self.assertEqual([c.strip() for c in row.strip("|").split("|")][3], "No gain")
+        self.assertIn("5 / 5", row)
+
+
 class ToolchainOutcomeTest(unittest.TestCase):
     class FakeResults:
         def __init__(self, entries):
