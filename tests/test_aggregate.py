@@ -72,6 +72,32 @@ class AggregateTest(unittest.TestCase):
         self.assertEqual(manifest["skipped"], [{"folder": "broken", "reason": "no job.json"}])
         self.assertEqual(manifest["artifacts"], 2)
 
+    def test_run_folder_with_many_artifacts_counts_each_artifact(self):
+        # gh run download puts each artifact of a run into its own folder: in/<run id>/<artifact>/.
+        run = os.path.join(self.inp, "1001")
+        os.makedirs(run)
+        for name in sorted(os.listdir(self.inp)):
+            if name != "1001":
+                shutil.move(os.path.join(self.inp, name), os.path.join(run, name))
+        os.makedirs(os.path.join(run, "bench-fx-w1-broken-3"))
+        with open(os.path.join(run, "bench-fx-w1-broken-3", "pit.otlp.jsonl"), "w"):
+            pass
+        aggregate.aggregate(self.inp, "fx", self.out)
+        manifest = self.load("MANIFEST.json")
+        self.assertEqual(manifest["artifacts"], 2)
+        self.assertEqual(manifest["samples"], 20)
+        self.assertEqual(
+            manifest["skipped"],
+            [{"folder": os.path.join("1001", "bench-fx-w1-broken-3"), "reason": "no job.json"}],
+        )
+
+    def test_empty_folder_is_skipped(self):
+        os.makedirs(os.path.join(self.inp, "2002"))
+        aggregate.aggregate(self.inp, "fx", self.out)
+        manifest = self.load("MANIFEST.json")
+        self.assertEqual(manifest["skipped"], [{"folder": "2002", "reason": "no job.json"}])
+        self.assertEqual(manifest["artifacts"], 2)
+
     def test_runner_facts_count_fields_only(self):
         aggregate.aggregate(self.inp, "fx", self.out)
         facts = self.load("runners.json")
