@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/brand/banner-dark.svg">
+  <img src=".github/brand/banner.svg" alt="PitCrew bench" width="100%">
+</picture>
+
 # PitCrew bench
 
 This repository holds the public benchmark of the PitCrew tools. It runs
