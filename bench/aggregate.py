@@ -104,7 +104,15 @@ def _git_head():
         return None
 
 
-def aggregate(in_dir, campaign, out_dir, archive=None):
+def read_collect_report(path):
+    """Return the runs of the report of scripts/collect.sh, or [] when there is no report."""
+    if not path:
+        return []
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle).get("runs", [])
+
+
+def aggregate(in_dir, campaign, out_dir, archive=None, collect_report=None):
     os.makedirs(out_dir, exist_ok=True)
     samples = []
     skipped = []
@@ -187,6 +195,8 @@ def aggregate(in_dir, campaign, out_dir, archive=None):
         "action_ref": lock["action_ref"],
         "archive_sha256": None,
         "skipped": skipped,
+        # The runs of the campaign: attempt, conclusion and superseded duplicates (collect.sh).
+        "runs": read_collect_report(collect_report),
     }
     if archive:
         digest = hashlib.sha256()

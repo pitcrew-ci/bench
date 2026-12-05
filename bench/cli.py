@@ -71,7 +71,7 @@ def cmd_step_span(args):
 def cmd_aggregate(args):
     from bench import aggregate
 
-    aggregate.aggregate(args.in_dir, args.campaign, args.out, args.archive)
+    aggregate.aggregate(args.in_dir, args.campaign, args.out, args.archive, args.collect)
     return 0
 
 
@@ -178,6 +178,7 @@ def build_parser():
     p.add_argument("--campaign", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--archive", default=None, help="raw archive for the SHA-256 sum")
+    p.add_argument("--collect", default=None, help="report of scripts/collect.sh (collect.json)")
     p.set_defaults(func=cmd_aggregate)
 
     p = sub.add_parser("stats", help="Compute the statistics of a campaign.")
