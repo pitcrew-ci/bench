@@ -1,7 +1,7 @@
 {
  "schema": "pitcrew.runner-index/v1",
- "generated_at": "2026-12-04T21:28:29Z",
- "bench_commit": "168c0bcb765c898b2c6955e963e9596ab11c31a0",
+ "generated_at": "2026-12-05T12:28:11Z",
+ "bench_commit": "097c7e8a4d1de0765738fd29d821e71029a4cb1c",
  "sources": [
   {
    "campaign": "census",
@@ -42,18 +42,38 @@
    "jobs_expected": 37,
    "jobs_missing": 0,
    "skipped": []
+  },
+  {
+   "campaign": "census",
+   "window": null,
+   "run_id": "47504328460",
+   "run_url": "https://github.com/pitcrew-ci/bench/actions/runs/47504328460",
+   "status": "ok",
+   "date_first": "2026-12-05",
+   "date_last": "2026-12-05",
+   "pit_versions": [
+    "0.3.1"
+   ],
+   "probe_versions": [
+    "2"
+   ],
+   "artifacts": 37,
+   "jobs": 37,
+   "jobs_expected": 37,
+   "jobs_missing": 0,
+   "skipped": []
   }
  ],
  "labels": [
   {
    "runner_label": "ubuntu-24.04",
-   "jobs": 39,
-   "jobs_expected": 20,
+   "jobs": 59,
+   "jobs_expected": 40,
    "jobs_missing": 0,
    "date_first": "2026-12-04",
-   "date_last": "2026-12-04",
+   "date_last": "2026-12-05",
    "image_versions": {
-    "20261129.29.1": 39
+    "20261129.29.1": 59
    },
    "host_types": [
     {
@@ -122,7 +142,7 @@
       "arch": [
        {
         "value": "X64",
-        "jobs": 14
+        "jobs": 24
        }
       ],
       "cpu": [
@@ -135,17 +155,17 @@
          "threads_per_core": 2,
          "vendor": "GenuineIntel"
         },
-        "jobs": 14
+        "jobs": 24
        }
       ],
       "swap_mb": [
        {
         "value": 0,
-        "jobs": 12
+        "jobs": 18
        },
        {
         "value": 3071,
-        "jobs": 2
+        "jobs": 6
        }
       ],
       "disks": [
@@ -176,7 +196,7 @@
           "size_mb": 152574
          }
         ],
-        "jobs": 12
+        "jobs": 18
        },
        {
         "value": [
@@ -205,7 +225,7 @@
           "size_mb": 152574
          }
         ],
-        "jobs": 2
+        "jobs": 6
        }
       ],
       "root_fs": [
@@ -214,7 +234,7 @@
          "fstype": "ext4",
          "size_mb": 147718
         },
-        "jobs": 14
+        "jobs": 24
        }
       ],
       "dmi": [
@@ -223,39 +243,39 @@
          "product_name": "m8id.xlarge",
          "sys_vendor": "Amazon EC2"
         },
-        "jobs": 14
+        "jobs": 24
        }
       ],
       "kernel_release": [
        {
         "value": "7.0.0-1018-aws",
-        "jobs": 14
+        "jobs": 24
        }
       ],
       "clock_resolution_ms": [
        {
         "value": 1,
-        "jobs": 14
+        "jobs": 24
        }
       ],
       "clocksource": [
        {
         "value": "tsc",
-        "jobs": 14
+        "jobs": 24
        }
       ],
       "image_version": [
        {
         "value": "20261129.29.1",
-        "jobs": 14
+        "jobs": 24
        }
       ]
      },
      "seen": {
-      "jobs": 14,
-      "share": 0.359,
+      "jobs": 24,
+      "share": 0.4068,
       "date_first": "2026-12-04",
-      "date_last": "2026-12-04",
+      "date_last": "2026-12-05",
       "by_source": [
        {
         "run_id": "47414957639",
@@ -266,6 +286,11 @@
         "run_id": "47424383717",
         "jobs": 5,
         "of": 20
+       },
+       {
+        "run_id": "47504328460",
+        "jobs": 10,
+        "of": 20
        }
       ]
      },
@@ -274,20 +299,21 @@
        "label": "measured",
        "unit": "calls/s",
        "method": "fsync-4k-5s/v1",
-       "n": 14,
+       "n": 24,
        "min": 5368.5,
-       "p50": 6154.9,
-       "p95": 6280.6,
+       "p50": 6086.5,
+       "p95": 6263.2,
        "max": 6309.3,
        "run_ids": [
         "47414957639",
-        "47424383717"
+        "47424383717",
+        "47504328460"
        ]
       },
       "fsync_call_ms": {
        "label": "derived",
        "formula": "1000 / fsync_rate.p50",
-       "value": 0.1625
+       "value": 0.1643
       }
      }
     },
@@ -338,7 +364,7 @@
       "arch": [
        {
         "value": "X64",
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "cpu": [
@@ -351,13 +377,13 @@
          "threads_per_core": 2,
          "vendor": "AuthenticAMD"
         },
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "swap_mb": [
        {
         "value": 3071,
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "disks": [
@@ -370,7 +396,7 @@
           "size_mb": 153600
          }
         ],
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "root_fs": [
@@ -379,7 +405,7 @@
          "fstype": "ext4",
          "size_mb": 147718
         },
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "dmi": [
@@ -388,39 +414,39 @@
          "product_name": "Virtual Machine",
          "sys_vendor": "Microsoft Corporation"
         },
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "kernel_release": [
        {
         "value": "7.0.0-1020-azure",
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "clock_resolution_ms": [
        {
         "value": 1,
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "clocksource": [
        {
         "value": "tsc",
-        "jobs": 11
+        "jobs": 19
        }
       ],
       "image_version": [
        {
         "value": "20261129.29.1",
-        "jobs": 11
+        "jobs": 19
        }
       ]
      },
      "seen": {
-      "jobs": 11,
-      "share": 0.2821,
+      "jobs": 19,
+      "share": 0.322,
       "date_first": "2026-12-04",
-      "date_last": "2026-12-04",
+      "date_last": "2026-12-05",
       "by_source": [
        {
         "run_id": "47414957639",
@@ -431,6 +457,11 @@
         "run_id": "47424383717",
         "jobs": 7,
         "of": 20
+       },
+       {
+        "run_id": "47504328460",
+        "jobs": 8,
+        "of": 20
        }
       ]
      },
@@ -439,20 +470,21 @@
        "label": "measured",
        "unit": "calls/s",
        "method": "fsync-4k-5s/v1",
-       "n": 11,
-       "min": 2933.2,
-       "p50": 3189.7,
-       "p95": 3414.4,
-       "max": 3425.8,
+       "n": 19,
+       "min": 2811.1,
+       "p50": 3237.5,
+       "p95": 3426.8,
+       "max": 3435.9,
        "run_ids": [
         "47414957639",
-        "47424383717"
+        "47424383717",
+        "47504328460"
        ]
       },
       "fsync_call_ms": {
        "label": "derived",
        "formula": "1000 / fsync_rate.p50",
-       "value": 0.3135
+       "value": 0.3089
       }
      }
     },
@@ -503,7 +535,7 @@
       "arch": [
        {
         "value": "X64",
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "cpu": [
@@ -516,13 +548,13 @@
          "threads_per_core": 2,
          "vendor": "AuthenticAMD"
         },
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "swap_mb": [
        {
         "value": 3071,
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "disks": [
@@ -535,7 +567,7 @@
           "size_mb": 153600
          }
         ],
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "root_fs": [
@@ -544,7 +576,7 @@
          "fstype": "ext4",
          "size_mb": 147718
         },
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "dmi": [
@@ -553,39 +585,39 @@
          "product_name": "Virtual Machine",
          "sys_vendor": "Microsoft Corporation"
         },
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "kernel_release": [
        {
         "value": "7.0.0-1020-azure",
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "clock_resolution_ms": [
        {
         "value": 1,
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "clocksource": [
        {
         "value": "tsc",
-        "jobs": 6
+        "jobs": 7
        }
       ],
       "image_version": [
        {
         "value": "20261129.29.1",
-        "jobs": 6
+        "jobs": 7
        }
       ]
      },
      "seen": {
-      "jobs": 6,
-      "share": 0.1538,
+      "jobs": 7,
+      "share": 0.1186,
       "date_first": "2026-12-04",
-      "date_last": "2026-12-04",
+      "date_last": "2026-12-05",
       "by_source": [
        {
         "run_id": "47414957639",
@@ -596,6 +628,11 @@
         "run_id": "47424383717",
         "jobs": 5,
         "of": 20
+       },
+       {
+        "run_id": "47504328460",
+        "jobs": 1,
+        "of": 20
        }
       ]
      },
@@ -604,14 +641,15 @@
        "label": "measured",
        "unit": "calls/s",
        "method": "fsync-4k-5s/v1",
-       "n": 6,
+       "n": 7,
        "min": 2039.0,
        "p50": null,
        "p95": null,
        "max": 3033.1,
        "run_ids": [
         "47414957639",
-        "47424383717"
+        "47424383717",
+        "47504328460"
        ]
       },
       "fsync_call_ms": {
@@ -748,7 +786,7 @@
      },
      "seen": {
       "jobs": 4,
-      "share": 0.1026,
+      "share": 0.0678,
       "date_first": "2026-12-04",
       "date_last": "2026-12-04",
       "by_source": [
@@ -833,7 +871,7 @@
       "arch": [
        {
         "value": "X64",
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "cpu": [
@@ -846,13 +884,13 @@
          "threads_per_core": 2,
          "vendor": "GenuineIntel"
         },
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "swap_mb": [
        {
         "value": 3071,
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "disks": [
@@ -865,7 +903,7 @@
           "size_mb": 153600
          }
         ],
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "root_fs": [
@@ -874,7 +912,7 @@
          "fstype": "ext4",
          "size_mb": 147718
         },
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "dmi": [
@@ -883,44 +921,49 @@
          "product_name": "Virtual Machine",
          "sys_vendor": "Microsoft Corporation"
         },
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "kernel_release": [
        {
         "value": "7.0.0-1020-azure",
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "clock_resolution_ms": [
        {
         "value": 1,
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "clocksource": [
        {
         "value": "tsc",
-        "jobs": 2
+        "jobs": 3
        }
       ],
       "image_version": [
        {
         "value": "20261129.29.1",
-        "jobs": 2
+        "jobs": 3
        }
       ]
      },
      "seen": {
-      "jobs": 2,
-      "share": 0.0513,
+      "jobs": 3,
+      "share": 0.0508,
       "date_first": "2026-12-04",
-      "date_last": "2026-12-04",
+      "date_last": "2026-12-05",
       "by_source": [
        {
         "run_id": "47414957639",
         "jobs": 2,
         "of": 19
+       },
+       {
+        "run_id": "47504328460",
+        "jobs": 1,
+        "of": 20
        }
       ]
      },
@@ -929,13 +972,14 @@
        "label": "measured",
        "unit": "calls/s",
        "method": "fsync-4k-5s/v1",
-       "n": 2,
+       "n": 3,
        "min": 2067.7,
        "p50": null,
        "p95": null,
        "max": 2546.8,
        "run_ids": [
-        "47414957639"
+        "47414957639",
+        "47504328460"
        ]
       },
       "fsync_call_ms": {
@@ -1072,7 +1116,7 @@
      },
      "seen": {
       "jobs": 1,
-      "share": 0.0256,
+      "share": 0.0169,
       "date_first": "2026-12-04",
       "date_last": "2026-12-04",
       "by_source": [
@@ -1231,7 +1275,7 @@
      },
      "seen": {
       "jobs": 1,
-      "share": 0.0256,
+      "share": 0.0169,
       "date_first": "2026-12-04",
       "date_last": "2026-12-04",
       "by_source": [
@@ -1272,8 +1316,8 @@
      "label": "derived",
      "ratio_p50": null,
      "ci95": null,
-     "n_base": 14,
-     "n_other": 11,
+     "n_base": 24,
+     "n_other": 19,
      "verdict": "not measured"
     },
     {
@@ -1283,8 +1327,8 @@
      "label": "derived",
      "ratio_p50": null,
      "ci95": null,
-     "n_base": 14,
-     "n_other": 6,
+     "n_base": 24,
+     "n_other": 7,
      "verdict": "not measured"
     },
     {
@@ -1294,7 +1338,7 @@
      "label": "derived",
      "ratio_p50": null,
      "ci95": null,
-     "n_base": 14,
+     "n_base": 24,
      "n_other": 4,
      "verdict": "not measured"
     },
@@ -1305,8 +1349,8 @@
      "label": "derived",
      "ratio_p50": null,
      "ci95": null,
-     "n_base": 14,
-     "n_other": 2,
+     "n_base": 24,
+     "n_other": 3,
      "verdict": "not measured"
     },
     {
@@ -1316,7 +1360,7 @@
      "label": "derived",
      "ratio_p50": null,
      "ci95": null,
-     "n_base": 14,
+     "n_base": 24,
      "n_other": 1,
      "verdict": "not measured"
     },
@@ -1327,7 +1371,7 @@
      "label": "derived",
      "ratio_p50": null,
      "ci95": null,
-     "n_base": 14,
+     "n_base": 24,
      "n_other": 1,
      "verdict": "not measured"
     }
@@ -1335,13 +1379,13 @@
   },
   {
    "runner_label": "ubuntu-24.04-arm",
-   "jobs": 20,
-   "jobs_expected": 10,
+   "jobs": 30,
+   "jobs_expected": 20,
    "jobs_missing": 0,
    "date_first": "2026-12-04",
-   "date_last": "2026-12-04",
+   "date_last": "2026-12-05",
    "image_versions": {
-    "20261129.199.1": 20
+    "20261129.199.1": 30
    },
    "host_types": [
     {
@@ -1391,7 +1435,7 @@
       "arch": [
        {
         "value": "ARM64",
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "cpu": [
@@ -1404,13 +1448,13 @@
          "threads_per_core": 1,
          "vendor": "unknown"
         },
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "swap_mb": [
        {
         "value": 3071,
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "disks": [
@@ -1423,7 +1467,7 @@
           "size_mb": 153600
          }
         ],
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "root_fs": [
@@ -1432,7 +1476,7 @@
          "fstype": "ext4",
          "size_mb": 147718
         },
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "dmi": [
@@ -1441,39 +1485,39 @@
          "product_name": "Virtual Machine",
          "sys_vendor": "Microsoft Corporation"
         },
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "kernel_release": [
        {
         "value": "7.0.0-1020-azure",
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "clock_resolution_ms": [
        {
         "value": 1,
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "clocksource": [
        {
         "value": "arch_sys_counter",
-        "jobs": 15
+        "jobs": 22
        }
       ],
       "image_version": [
        {
         "value": "20261129.199.1",
-        "jobs": 15
+        "jobs": 22
        }
       ]
      },
      "seen": {
-      "jobs": 15,
-      "share": 0.75,
+      "jobs": 22,
+      "share": 0.7333,
       "date_first": "2026-12-04",
-      "date_last": "2026-12-04",
+      "date_last": "2026-12-05",
       "by_source": [
        {
         "run_id": "47414957639",
@@ -1484,6 +1528,11 @@
         "run_id": "47424383717",
         "jobs": 8,
         "of": 10
+       },
+       {
+        "run_id": "47504328460",
+        "jobs": 7,
+        "of": 10
        }
       ]
      },
@@ -1492,20 +1541,21 @@
        "label": "measured",
        "unit": "calls/s",
        "method": "fsync-4k-5s/v1",
-       "n": 15,
+       "n": 22,
        "min": 1642.0,
-       "p50": 3398.7,
-       "p95": 3939.2,
+       "p50": 3426.6,
+       "p95": 3856.2,
        "max": 4121.8,
        "run_ids": [
         "47414957639",
-        "47424383717"
+        "47424383717",
+        "47504328460"
        ]
       },
       "fsync_call_ms": {
        "label": "derived",
        "formula": "1000 / fsync_rate.p50",
-       "value": 0.2942
+       "value": 0.2918
       }
      }
     },
@@ -1556,7 +1606,7 @@
       "arch": [
        {
         "value": "ARM64",
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "cpu": [
@@ -1569,13 +1619,13 @@
          "threads_per_core": 1,
          "vendor": "unknown"
         },
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "swap_mb": [
        {
         "value": 3071,
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "disks": [
@@ -1588,7 +1638,7 @@
           "size_mb": 153600
          }
         ],
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "root_fs": [
@@ -1597,7 +1647,7 @@
          "fstype": "ext4",
          "size_mb": 147718
         },
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "dmi": [
@@ -1606,39 +1656,39 @@
          "product_name": "Virtual Machine",
          "sys_vendor": "Microsoft Corporation"
         },
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "kernel_release": [
        {
         "value": "7.0.0-1020-azure",
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "clock_resolution_ms": [
        {
         "value": 1,
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "clocksource": [
        {
         "value": "arch_sys_counter",
-        "jobs": 5
+        "jobs": 8
        }
       ],
       "image_version": [
        {
         "value": "20261129.199.1",
-        "jobs": 5
+        "jobs": 8
        }
       ]
      },
      "seen": {
-      "jobs": 5,
-      "share": 0.25,
+      "jobs": 8,
+      "share": 0.2667,
       "date_first": "2026-12-04",
-      "date_last": "2026-12-04",
+      "date_last": "2026-12-05",
       "by_source": [
        {
         "run_id": "47414957639",
@@ -1649,6 +1699,11 @@
         "run_id": "47424383717",
         "jobs": 2,
         "of": 10
+       },
+       {
+        "run_id": "47504328460",
+        "jobs": 3,
+        "of": 10
        }
       ]
      },
@@ -1657,14 +1712,15 @@
        "label": "measured",
        "unit": "calls/s",
        "method": "fsync-4k-5s/v1",
-       "n": 5,
+       "n": 8,
        "min": 3971.0,
        "p50": null,
        "p95": null,
-       "max": 4467.9,
+       "max": 4496.9,
        "run_ids": [
         "47414957639",
-        "47424383717"
+        "47424383717",
+        "47504328460"
        ]
       },
       "fsync_call_ms": {
@@ -1683,8 +1739,8 @@
      "label": "derived",
      "ratio_p50": null,
      "ci95": null,
-     "n_base": 15,
-     "n_other": 5,
+     "n_base": 22,
+     "n_other": 8,
      "verdict": "not measured"
     }
    ]
@@ -1695,13 +1751,13 @@
   "labels": [
    {
     "runner_label": "macos-15",
-    "jobs": 5,
-    "jobs_expected": 3,
+    "jobs": 8,
+    "jobs_expected": 6,
     "jobs_missing": 0,
     "date_first": "2026-12-04",
-    "date_last": "2026-12-04",
+    "date_last": "2026-12-05",
     "image_versions": {
-     "20261130.0572.1": 5
+     "20261130.0572.1": 8
     },
     "host_types": [
      {
@@ -1741,7 +1797,7 @@
        "arch": [
         {
          "value": "ARM64",
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "cpu": [
@@ -1754,19 +1810,19 @@
           "threads_per_core": null,
           "vendor": "unknown"
          },
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "swap_mb": [
         {
          "value": 0,
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "disks": [
         {
          "value": [],
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "root_fs": [
@@ -1775,45 +1831,45 @@
           "fstype": "apfs",
           "size_mb": 327180
          },
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "dmi": [
         {
          "value": null,
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "kernel_release": [
         {
          "value": "24.6.0",
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "clock_resolution_ms": [
         {
          "value": 1,
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "clocksource": [
         {
          "value": "unknown",
-         "jobs": 5
+         "jobs": 8
         }
        ],
        "image_version": [
         {
          "value": "20261130.0572.1",
-         "jobs": 5
+         "jobs": 8
         }
        ]
       },
       "seen": {
-       "jobs": 5,
+       "jobs": 8,
        "share": 1.0,
        "date_first": "2026-12-04",
-       "date_last": "2026-12-04",
+       "date_last": "2026-12-05",
        "by_source": [
         {
          "run_id": "47414957639",
@@ -1824,6 +1880,11 @@
          "run_id": "47424383717",
          "jobs": 3,
          "of": 3
+        },
+        {
+         "run_id": "47504328460",
+         "jobs": 3,
+         "of": 3
         }
        ]
       },
@@ -1832,14 +1893,15 @@
         "label": "measured",
         "unit": "calls/s",
         "method": "fsync-4k-5s/v1",
-        "n": 5,
+        "n": 8,
         "min": 6142.1,
         "p50": null,
         "p95": null,
         "max": 16680.8,
         "run_ids": [
          "47414957639",
-         "47424383717"
+         "47424383717",
+         "47504328460"
         ]
        },
        "fsync_call_ms": {
@@ -1854,13 +1916,13 @@
    },
    {
     "runner_label": "macos-15-intel",
-    "jobs": 4,
-    "jobs_expected": 2,
+    "jobs": 6,
+    "jobs_expected": 4,
     "jobs_missing": 0,
     "date_first": "2026-12-04",
-    "date_last": "2026-12-04",
+    "date_last": "2026-12-05",
     "image_versions": {
-     "20260824.0482.1": 4
+     "20260824.0482.1": 6
     },
     "host_types": [
      {
@@ -1900,7 +1962,7 @@
        "arch": [
         {
          "value": "X64",
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "cpu": [
@@ -1913,19 +1975,19 @@
           "threads_per_core": null,
           "vendor": "unknown"
          },
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "swap_mb": [
         {
          "value": 0,
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "disks": [
         {
          "value": [],
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "root_fs": [
@@ -1934,45 +1996,45 @@
           "fstype": "apfs",
           "size_mb": 332471
          },
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "dmi": [
         {
          "value": null,
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "kernel_release": [
         {
          "value": "24.6.0",
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "clock_resolution_ms": [
         {
          "value": 1,
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "clocksource": [
         {
          "value": "unknown",
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "image_version": [
         {
          "value": "20260824.0482.1",
-         "jobs": 4
+         "jobs": 6
         }
        ]
       },
       "seen": {
-       "jobs": 4,
+       "jobs": 6,
        "share": 1.0,
        "date_first": "2026-12-04",
-       "date_last": "2026-12-04",
+       "date_last": "2026-12-05",
        "by_source": [
         {
          "run_id": "47414957639",
@@ -1983,6 +2045,11 @@
          "run_id": "47424383717",
          "jobs": 2,
          "of": 2
+        },
+        {
+         "run_id": "47504328460",
+         "jobs": 2,
+         "of": 2
         }
        ]
       },
@@ -1991,14 +2058,15 @@
         "label": "measured",
         "unit": "calls/s",
         "method": "fsync-4k-5s/v1",
-        "n": 4,
+        "n": 6,
         "min": 2124.4,
         "p50": null,
         "p95": null,
-        "max": 3420.5,
+        "max": 3952.1,
         "run_ids": [
          "47414957639",
-         "47424383717"
+         "47424383717",
+         "47504328460"
         ]
        },
        "fsync_call_ms": {
@@ -2013,13 +2081,13 @@
    },
    {
     "runner_label": "macos-26",
-    "jobs": 4,
-    "jobs_expected": 2,
+    "jobs": 6,
+    "jobs_expected": 4,
     "jobs_missing": 0,
     "date_first": "2026-12-04",
-    "date_last": "2026-12-04",
+    "date_last": "2026-12-05",
     "image_versions": {
-     "20261130.0538.1": 4
+     "20261130.0538.1": 6
     },
     "host_types": [
      {
@@ -2059,7 +2127,7 @@
        "arch": [
         {
          "value": "ARM64",
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "cpu": [
@@ -2072,19 +2140,19 @@
           "threads_per_core": null,
           "vendor": "unknown"
          },
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "swap_mb": [
         {
          "value": 0,
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "disks": [
         {
          "value": [],
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "root_fs": [
@@ -2093,45 +2161,45 @@
           "fstype": "apfs",
           "size_mb": 327180
          },
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "dmi": [
         {
          "value": null,
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "kernel_release": [
         {
          "value": "25.6.0",
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "clock_resolution_ms": [
         {
          "value": 1,
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "clocksource": [
         {
          "value": "unknown",
-         "jobs": 4
+         "jobs": 6
         }
        ],
        "image_version": [
         {
          "value": "20261130.0538.1",
-         "jobs": 4
+         "jobs": 6
         }
        ]
       },
       "seen": {
-       "jobs": 4,
+       "jobs": 6,
        "share": 1.0,
        "date_first": "2026-12-04",
-       "date_last": "2026-12-04",
+       "date_last": "2026-12-05",
        "by_source": [
         {
          "run_id": "47414957639",
@@ -2142,6 +2210,11 @@
          "run_id": "47424383717",
          "jobs": 2,
          "of": 2
+        },
+        {
+         "run_id": "47504328460",
+         "jobs": 2,
+         "of": 2
         }
        ]
       },
@@ -2150,14 +2223,15 @@
         "label": "measured",
         "unit": "calls/s",
         "method": "fsync-4k-5s/v1",
-        "n": 4,
+        "n": 6,
         "min": 7156.1,
         "p50": null,
         "p95": null,
-        "max": 12482.3,
+        "max": 12698.2,
         "run_ids": [
          "47414957639",
-         "47424383717"
+         "47424383717",
+         "47504328460"
         ]
        },
        "fsync_call_ms": {
@@ -2176,32 +2250,32 @@
  "coverage": [
   {
    "runner_label": "macos-15",
-   "jobs_expected": 3,
-   "jobs_received": 3,
+   "jobs_expected": 6,
+   "jobs_received": 6,
    "jobs_missing": 0
   },
   {
    "runner_label": "macos-15-intel",
-   "jobs_expected": 2,
-   "jobs_received": 2,
+   "jobs_expected": 4,
+   "jobs_received": 4,
    "jobs_missing": 0
   },
   {
    "runner_label": "macos-26",
-   "jobs_expected": 2,
-   "jobs_received": 2,
+   "jobs_expected": 4,
+   "jobs_received": 4,
    "jobs_missing": 0
   },
   {
    "runner_label": "ubuntu-24.04",
-   "jobs_expected": 20,
-   "jobs_received": 20,
+   "jobs_expected": 40,
+   "jobs_received": 40,
    "jobs_missing": 0
   },
   {
    "runner_label": "ubuntu-24.04-arm",
-   "jobs_expected": 10,
-   "jobs_received": 10,
+   "jobs_expected": 20,
+   "jobs_received": 20,
    "jobs_missing": 0
   }
  ],
