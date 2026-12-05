@@ -10,7 +10,9 @@ paired jobs on GitHub-hosted runners. In each job, the same cell runs in
 two or more variants on the same runner. The variant `off` is the
 baseline.
 
-**This repository has no measured result yet.**
+The folder `results/` holds the merged results: the campaign
+`2026-12-pit-0.3.1`, the daily `census` files, `latest.json` and
+`runner-index.json`. Each result names the run id of its jobs.
 
 ## The four questions
 
@@ -63,6 +65,7 @@ words: `No gain`, `Smaller gain`, `Breaks`, `Not supported`,
 | --- | --- |
 | `bench/` | the harness (Python, standard library only) |
 | `cells/` | the cell list `cells.json` and one folder for each cell |
+| `results/` | the merged results: campaigns, daily census files, `latest.json`, `runner-index.json` |
 | `schema/attributes.md` | the attributes of the raw data |
 | `bench.lock.json` | the `pit` version and the pinned action |
 | `images.lock.json` | the digests of the service images |
