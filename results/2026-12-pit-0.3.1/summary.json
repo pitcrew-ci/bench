@@ -1,0 +1,341 @@
+{
+ "schema": "pitcrew-bench-summary/1",
+ "campaign": "2026-12-pit-0.3.1",
+ "generated_at": "2026-12-05T00:08:34Z",
+ "cells": [
+  {
+   "cell": "t4-go-cold",
+   "variant": "tmpfs",
+   "jobs": 2,
+   "pairs": 8,
+   "runs": 8,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 2,
+   "off": {
+    "p50": 43.248943,
+    "p95": 49.670008,
+    "min": 36.434852,
+    "max": 49.733514,
+    "median_ci": [
+     36.579231,
+     49.489754
+    ],
+    "runs": 8
+   },
+   "on": {
+    "p50": 43.087939,
+    "p95": 49.59941,
+    "min": 36.339473,
+    "max": 49.618647,
+    "median_ci": [
+     36.497635,
+     49.562018
+    ],
+    "runs": 8
+   },
+   "saved_s": {
+    "median": 0.043258,
+    "ci": [
+     -0.023552,
+     0.069198
+    ]
+   },
+   "ratio": {
+    "median": 1.001112,
+    "ci": [
+     0.999526,
+     1.001896
+    ]
+   },
+   "verdict": "unstable",
+   "fsync_rate": {
+    "spearman": null,
+    "thirds": []
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "ubuntu-24.04"
+  },
+  {
+   "cell": "s-mongodb",
+   "variant": "preset",
+   "jobs": 1,
+   "pairs": 2,
+   "runs": 2,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 1,
+   "off": {
+    "p50": 35.336282,
+    "p95": 35.783591,
+    "min": 34.839271,
+    "max": 35.833292,
+    "median_ci": [
+     35.336282,
+     35.336282
+    ],
+    "runs": 2
+   },
+   "on": {
+    "p50": 26.326292,
+    "p95": 26.334184,
+    "min": 26.317524,
+    "max": 26.335061,
+    "median_ci": [
+     26.326292,
+     26.326292
+    ],
+    "runs": 2
+   },
+   "saved_s": {
+    "median": 9.009989,
+    "ci": [
+     9.009989,
+     9.009989
+    ]
+   },
+   "ratio": {
+    "median": 1.342237,
+    "ci": [
+     1.342237,
+     1.342237
+    ]
+   },
+   "verdict": "unstable",
+   "fsync_rate": {
+    "spearman": null,
+    "thirds": []
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "ubuntu-24.04"
+  },
+  {
+   "cell": "m-pg-garage",
+   "variant": "garage",
+   "jobs": 1,
+   "pairs": 4,
+   "runs": 4,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 1,
+   "off": {
+    "p50": 4.768793,
+    "p95": 5.670875,
+    "min": 4.693747,
+    "max": 5.819597,
+    "median_ci": [
+     4.768793,
+     4.768793
+    ],
+    "runs": 4
+   },
+   "on": {
+    "p50": 2.765183,
+    "p95": 2.901169,
+    "min": 2.60254,
+    "max": 2.913024,
+    "median_ci": [
+     2.765183,
+     2.765183
+    ],
+    "runs": 4
+   },
+   "saved_s": {
+    "median": 1.964095,
+    "ci": [
+     1.964095,
+     1.964095
+    ]
+   },
+   "ratio": {
+    "median": 1.702009,
+    "ci": [
+     1.702009,
+     1.702009
+    ]
+   },
+   "verdict": "unstable",
+   "fsync_rate": {
+    "spearman": null,
+    "thirds": []
+   },
+   "billed_minutes_changed": null,
+   "metrics": {
+    "off": {
+     "tps": 2383.858522
+    },
+    "on": {
+     "tps": 3108.216705
+    }
+   },
+   "runner_label": "macos-26"
+  },
+  {
+   "cell": "m-pg-garage",
+   "variant": "nosync",
+   "jobs": 1,
+   "pairs": 4,
+   "runs": 4,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 1,
+   "off": {
+    "p50": 4.768793,
+    "p95": 5.670875,
+    "min": 4.693747,
+    "max": 5.819597,
+    "median_ci": [
+     4.768793,
+     4.768793
+    ],
+    "runs": 4
+   },
+   "on": {
+    "p50": 3.030175,
+    "p95": 3.626484,
+    "min": 2.952964,
+    "max": 3.730814,
+    "median_ci": [
+     3.030175,
+     3.030175
+    ],
+    "runs": 4
+   },
+   "saved_s": {
+    "median": 1.766811,
+    "ci": [
+     1.766811,
+     1.766811
+    ]
+   },
+   "ratio": {
+    "median": 1.590702,
+    "ci": [
+     1.590702,
+     1.590702
+    ]
+   },
+   "verdict": "unstable",
+   "fsync_rate": {
+    "spearman": null,
+    "thirds": []
+   },
+   "billed_minutes_changed": null,
+   "metrics": {
+    "off": {
+     "tps": 2383.858522
+    },
+    "on": {
+     "tps": 3159.718711
+    }
+   },
+   "runner_label": "macos-26"
+  },
+  {
+   "cell": "m-fio-ramdisk",
+   "variant": "tmpfs",
+   "jobs": 1,
+   "pairs": 4,
+   "runs": 4,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 1,
+   "off": {
+    "p50": 14.006026,
+    "p95": 18.192548,
+    "min": 12.549397,
+    "max": 18.685282,
+    "median_ci": [
+     14.006026,
+     14.006026
+    ],
+    "runs": 4
+   },
+   "on": {
+    "p50": 4.585469,
+    "p95": 4.723676,
+    "min": 4.2125,
+    "max": 4.736966,
+    "median_ci": [
+     4.585469,
+     4.585469
+    ],
+    "runs": 4
+   },
+   "saved_s": {
+    "median": 9.607356,
+    "ci": [
+     9.607356,
+     9.607356
+    ]
+   },
+   "ratio": {
+    "median": 3.192156,
+    "ci": [
+     3.192156,
+     3.192156
+    ]
+   },
+   "verdict": "unstable",
+   "fsync_rate": {
+    "spearman": null,
+    "thirds": []
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "macos-26"
+  },
+  {
+   "cell": "m-go-sync",
+   "variant": "nosync",
+   "jobs": 1,
+   "pairs": 4,
+   "runs": 4,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 1,
+   "off": {
+    "p50": 5.587552,
+    "p95": 8.685943,
+    "min": 5.104558,
+    "max": 9.202663,
+    "median_ci": [
+     5.587552,
+     5.587552
+    ],
+    "runs": 4
+   },
+   "on": {
+    "p50": 1.543549,
+    "p95": 2.101336,
+    "min": 1.27005,
+    "max": 2.171939,
+    "median_ci": [
+     1.543549,
+     1.543549
+    ],
+    "runs": 4
+   },
+   "saved_s": {
+    "median": 3.887662,
+    "ci": [
+     3.887662,
+     3.887662
+    ]
+   },
+   "ratio": {
+    "median": 3.533918,
+    "ci": [
+     3.533918,
+     3.533918
+    ]
+   },
+   "verdict": "unstable",
+   "fsync_rate": {
+    "spearman": null,
+    "thirds": []
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "macos-15"
+  }
+ ]
+}

@@ -7,4 +7,43 @@ description: "Facts about the runners that the bench used."
 
 A GitHub-hosted result does not transfer to other platforms. A platform with a slower or a faster disk gives other numbers.
 
-The bench has no runner data yet. Not measured.
+Runner facts of campaign `2026-12-pit-0.3.1`.
+
+## CPU models
+
+| Value | Count |
+| --- | --- |
+| AMD EPYC 9V74 80-Core Processor | 1 |
+| Apple M1 (Virtual) | 3 |
+| Intel(R) Xeon(R) 6975P-C | 2 |
+
+## Memory (MB)
+
+| Value | Count |
+| --- | --- |
+| 15701 | 2 |
+| 15983 | 1 |
+| 7168 | 3 |
+
+## Kernel versions
+
+| Value | Count |
+| --- | --- |
+| 24.6.0 | 1 |
+| 25.6.0 | 2 |
+| 7.0.0-1018-aws | 2 |
+| 7.0.0-1020-azure | 1 |
+
+## Image versions
+
+| Value | Count |
+| --- | --- |
+| 20261129.29.1 | 3 |
+| 20261130.0538.1 | 2 |
+| 20261130.0572.1 | 1 |
+
+## fsync rate (calls for each second)
+
+| Minimum | p50 | Maximum |
+| --- | --- | --- |
+| 2088.578 | 6803.49 | 9966.813 |
