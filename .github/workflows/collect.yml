@@ -28,14 +28,14 @@ jobs:
         with:
           persist-credentials: true
       - name: Download the artifacts
-        run: scripts/collect.sh "$CAMPAIGN" artifacts
+        run: scripts/collect.sh "$CAMPAIGN" artifacts collect.json
       - name: Pack the raw files
         run: |
           tar --zstd -cf "raw-$CAMPAIGN.tar.zst" artifacts
       - name: Aggregate and compute
         run: |
           out="results/$CAMPAIGN"
-          python3 -m bench aggregate --in artifacts --campaign "$CAMPAIGN" --out "$out" --archive "raw-$CAMPAIGN.tar.zst"
+          python3 -m bench aggregate --in artifacts --campaign "$CAMPAIGN" --out "$out" --archive "raw-$CAMPAIGN.tar.zst" --collect collect.json
           python3 -m bench stats --samples "$out/samples.json" --out "$out/summary.json"
           printf '{"campaign": "%s"}\n' "$CAMPAIGN" > results/latest.json
           python3 -m bench render
@@ -58,6 +58,7 @@ jobs:
           git add results docs/generated
           git commit -m "results: campaign $CAMPAIGN"
           git push origin "$branch"
+          python3 -m bench.collect pr-body "results/$CAMPAIGN/MANIFEST.json" > "$RUNNER_TEMP/pr-body.md"
           gh pr create --base main --head "$branch" \
             --title "Results of the campaign $CAMPAIGN" \
-            --body "Results of the campaign $CAMPAIGN. Check that each number has its label, that no cell is missing, and that no private name is present."
+            --body-file "$RUNNER_TEMP/pr-body.md"

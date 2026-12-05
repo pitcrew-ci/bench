@@ -115,6 +115,18 @@ class AggregateTest(unittest.TestCase):
             self.assertEqual(manifest["pit_version"], json.load(handle)["pit_version"])
         self.assertEqual(manifest["workflow_run_ids"], ["1001", "1002"])
 
+    def test_manifest_has_the_runs_of_the_collect_report(self):
+        report = os.path.join(self.tmp.name, "collect.json")
+        runs = [{"run_id": "1001", "title": "campaign fx w1", "attempt": 2, "conclusion": "success",
+                 "bench_artifacts": 3, "unique_names": 2, "downloaded": 2, "superseded": 1}]
+        with open(report, "w") as handle:
+            json.dump({"runs": runs}, handle)
+        aggregate.aggregate(self.inp, "fx", self.out, collect_report=report)
+        self.assertEqual(self.load("MANIFEST.json")["runs"], runs)
+
+    def test_manifest_without_a_collect_report_has_no_runs(self):
+        aggregate.aggregate(self.inp, "fx", self.out)
+        self.assertEqual(self.load("MANIFEST.json")["runs"], [])
 
 if __name__ == "__main__":
     unittest.main()
