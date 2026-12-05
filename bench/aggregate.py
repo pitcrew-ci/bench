@@ -11,11 +11,29 @@ from bench import otlp, stats
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _find(folder, name):
-    for dirpath, _dirs, files in os.walk(folder):
-        if name in files:
-            return os.path.join(dirpath, name)
-    return None
+def artifact_folders(in_dir):
+    """Return the artifact folders under in_dir, as paths relative to in_dir, sorted.
+
+    An artifact folder is a folder that holds files. A folder that holds only folders
+    is a group, for example the folder of one workflow run (in/<run id>/<artifact>/),
+    and each folder in it is examined. An empty folder is an artifact folder with no
+    files, so that the manifest shows it as skipped.
+    """
+    found = []
+
+    def visit(rel):
+        path = os.path.join(in_dir, rel) if rel else in_dir
+        entries = sorted(os.listdir(path))
+        dirs = [e for e in entries if os.path.isdir(os.path.join(path, e))]
+        files = [e for e in entries if not os.path.isdir(os.path.join(path, e))]
+        if rel and (files or not dirs):
+            found.append(rel)
+            return
+        for name in dirs:
+            visit(os.path.join(rel, name) if rel else name)
+
+    visit("")
+    return found
 
 
 def _attr_plain(value):
@@ -95,12 +113,10 @@ def aggregate(in_dir, campaign, out_dir, archive=None):
     image_versions = []
     run_ids = set()
     artifacts = 0
-    for name in sorted(os.listdir(in_dir)):
+    for name in artifact_folders(in_dir):
         folder = os.path.join(in_dir, name)
-        if not os.path.isdir(folder):
-            continue
-        job_path = _find(folder, "job.json")
-        if not job_path:
+        job_path = os.path.join(folder, "job.json")
+        if not os.path.exists(job_path):
             skipped.append({"folder": name, "reason": "no job.json"})
             continue
         with open(job_path, encoding="utf-8") as handle:

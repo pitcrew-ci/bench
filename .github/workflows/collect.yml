@@ -40,10 +40,15 @@ jobs:
           printf '{"campaign": "%s"}\n' "$CAMPAIGN" > results/latest.json
           python3 -m bench render
       - name: Publish the raw files as a release
+        # A second collect of the same campaign replaces the file of the release.
         run: |
-          gh release create "data-$CAMPAIGN" "raw-$CAMPAIGN.tar.zst" \
-            --title "Raw data of $CAMPAIGN" \
-            --notes "Raw artifacts of the campaign $CAMPAIGN. The SHA-256 sum is in results/$CAMPAIGN/MANIFEST.json."
+          if gh release view "data-$CAMPAIGN" > /dev/null 2>&1; then
+            gh release upload "data-$CAMPAIGN" "raw-$CAMPAIGN.tar.zst" --clobber
+          else
+            gh release create "data-$CAMPAIGN" "raw-$CAMPAIGN.tar.zst" \
+              --title "Raw data of $CAMPAIGN" \
+              --notes "Raw artifacts of the campaign $CAMPAIGN. The SHA-256 sum is in results/$CAMPAIGN/MANIFEST.json."
+          fi
       - name: Open the pull request
         run: |
           branch="results/$CAMPAIGN"

@@ -36,7 +36,25 @@ if [ "$bad" -ne 0 ]; then
 fi
 
 mkdir -p "$dest"
+total=0
 while read -r id _; do
+  # The API lists the artifacts in pages. --paginate reads all pages.
+  listed=$(gh api --paginate "repos/{owner}/{repo}/actions/runs/$id/artifacts?per_page=100" \
+    --jq '.artifacts[] | select(.name | startswith("bench-")) | .expired')
+  want=$(grep -c . <<< "$listed" || true)
+  expired=$(grep -c '^true$' <<< "$listed" || true)
+  if [ "$expired" -ne 0 ]; then
+    echo "collect: the run $id has $expired expired bench artifacts of $want" >&2
+    exit 1
+  fi
   gh run download "$id" --dir "$dest/$id" --pattern 'bench-*'
+  # gh run download puts each artifact into its own folder: $dest/$id/<artifact name>/.
+  got=$(find "$dest/$id" -mindepth 1 -maxdepth 1 -type d | wc -l)
+  if [ "$got" -ne "$want" ]; then
+    echo "collect: the run $id has $want bench artifacts, but $got were downloaded" >&2
+    exit 1
+  fi
+  echo "collect: the run $id: $got artifacts"
+  total=$((total + got))
 done <<< "$selected"
-echo "collect: downloaded $(wc -l <<< "$selected") runs into $dest"
+echo "collect: downloaded $total artifacts of $(wc -l <<< "$selected") runs into $dest"
