@@ -1,0 +1,42 @@
+{
+ "snapshots": 988,
+ "cpu_model": {
+  "Intel(R) Xeon(R) 6975P-C": 355,
+  "AMD EPYC 9V74 80-Core Processor": 149,
+  "AMD EPYC 9V45 96-Core Processor": 84,
+  "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 19,
+  "AMD EPYC 7763 64-Core Processor": 161,
+  "INTEL(R) XEON(R) PLATINUM 8573C": 30,
+  "Intel(R) Xeon(R) 6973P-C": 10,
+  "Apple M1 (Virtual)": 120,
+  "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz": 60
+ },
+ "memory_mb": {
+  "15701": 355,
+  "15983": 389,
+  "15982": 59,
+  "15988": 5,
+  "7168": 120,
+  "14336": 60
+ },
+ "kernel": {
+  "7.0.0-1018-aws": 355,
+  "7.0.0-1020-azure": 453,
+  "24.6.0": 120,
+  "25.6.0": 60
+ },
+ "image_version": {
+  "20261129.29.1": 799,
+  "local": 9,
+  "20261130.0572.1": 60,
+  "20260824.0482.1": 60,
+  "20261130.0538.1": 52,
+  "20261123.0526.1": 8
+ },
+ "fsync_rate": {
+  "min": 164.206,
+  "p50": 5082.896,
+  "max": 18434.907,
+  "values": 1856
+ }
+}
