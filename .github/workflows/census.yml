@@ -31,7 +31,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/plan"
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
-          counts = [("ubuntu-24.04", 20), ("ubuntu-24.04-arm", 10), ("macos-15", 3), ("macos-26", 2), ("macos-15-intel", 2)]
+          counts = [("ubuntu-24.04", 20), ("ubuntu-24.04-arm", 10), ("ubuntu-26.04", 20), ("ubuntu-26.04-arm", 10),
+                    ("macos-15", 3), ("macos-26", 2), ("macos-15-intel", 2)]
           rows = []
           for label, count in counts:
               for _ in range(count):

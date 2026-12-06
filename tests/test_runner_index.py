@@ -377,6 +377,20 @@ exit 3
                 write_job(inp, "11", 1, "ubuntu-24.04", 100, snapshot(), extra=extra)
                 self.assert_refused([inp])
 
+    def test_ubuntu_2604_job_is_indexed(self):
+        write_job(self.inp, "11", 1, "ubuntu-26.04", 100, snapshot())
+        index = runner_index.build([self.inp], generated_at="T", bench_commit="c")
+        self.assertIn("ubuntu-26.04", [e["runner_label"] for e in index["labels"]])
+
+    def test_ubuntu_2604_arm_not_measured_when_absent(self):
+        write_job(self.inp, "11", 1, "ubuntu-24.04", 100, snapshot())
+        index = runner_index.build([self.inp], generated_at="T", bench_commit="c")
+        self.assertIn("ubuntu-26.04-arm", index["not_measured"])
+
+    def test_unknown_label_still_rejected(self):
+        write_job(self.inp, "11", 1, "ubuntu-28.04", 100, snapshot())
+        self.assert_refused([self.inp])
+
     def test_label_of_a_job_with_no_snapshot_is_checked(self):
         write_job(self.inp, "11", 1, "Jane Doe", None, None)
         self.assert_refused([self.inp])
