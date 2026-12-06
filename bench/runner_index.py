@@ -33,7 +33,8 @@ PLAN_SCHEMA = "pitcrew.census-plan/v1"
 RUN_SCHEMA = "pitcrew.census-run/v1"
 DAY_FILE = re.compile(r"^\d{4}-\d{2}-\d{2}\.json$")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WANTED_LABELS = ["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "macos-26", "macos-15-intel"]
+WANTED_LABELS = ["ubuntu-24.04", "ubuntu-24.04-arm", "ubuntu-26.04", "ubuntu-26.04-arm",
+                 "macos-15", "macos-26", "macos-15-intel"]
 MACOS_NOTE = ("macOS fsync does not flush to the disk (no F_FULLFSYNC). "
               "These rates are not comparable with Linux rates.")
 CALL_FORMULA = "1000 / fsync_rate.p50"
