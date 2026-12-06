@@ -1,0 +1,75 @@
+name: side-by-side
+
+# Suite P. Each project runs two jobs in one workflow run: the standard job and the pit job.
+# The projects run one after the other, so at most 2 jobs run at the same time.
+# The run title is "side-by-side <campaign> r<round>". A run of a warm-up round has the
+# suffix " warmup" and the collector never selects it.
+
+run-name: side-by-side ${{ inputs.campaign }} r${{ inputs.round }}${{ inputs.warmup && ' warmup' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campaign name
+        type: string
+        required: true
+      round:
+        description: Round number
+        type: string
+        required: true
+      warmup:
+        description: Mark the run as a warm-up round
+        type: boolean
+        default: false
+      projects:
+        description: Projects to run (a list of ids)
+        type: string
+        default: go,node,python,jvm,pg
+      salt:
+        description: Changes the key of the pit caches
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-campaign
+  cancel-in-progress: false
+
+jobs:
+  go:
+    if: ${{ contains(inputs.projects, 'go') }}
+    uses: ./.github/workflows/pair-go.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  node:
+    needs: [go]
+    if: ${{ !cancelled() && contains(inputs.projects, 'node') }}
+    uses: ./.github/workflows/pair-node.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  python:
+    needs: [node]
+    if: ${{ !cancelled() && contains(inputs.projects, 'python') }}
+    uses: ./.github/workflows/pair-python.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  jvm:
+    needs: [python]
+    if: ${{ !cancelled() && contains(inputs.projects, 'jvm') }}
+    uses: ./.github/workflows/pair-jvm.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  pg:
+    needs: [jvm]
+    if: ${{ !cancelled() && contains(inputs.projects, 'pg') }}
+    uses: ./.github/workflows/pair-pg.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}

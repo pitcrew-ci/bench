@@ -55,3 +55,19 @@ MPL-2.0.
 - `r-gorm` runs about 2 s below the 60 s limit. The run time differs by a factor of 2.4 between two runners, so the bench keeps the cell. The test `TestInvalidCachedPlanSimpleProtocol` is skipped, because it connects to a fixed port.
 - `r-rails` runs the top level test files and the association test files of `activerecord`. `r-sqlalchemy` runs the PostgreSQL dialect, SQL, engine and base tests, without the two-phase commit tests.
 - `r-keystone` can fail two tests of the pit variant. They read related rows with no ORDER BY. See the README of the cell.
+
+## Suite P
+
+Suite P runs two jobs of each project in one workflow run: the standard
+job and the pit job. Both jobs check out the same commit. The pins are the
+pins of the suite R cells for the same projects. The date of each check is
+2026-12-06. The state `ready` means that the workflow exists and the
+smoke run of the suite did not run yet.
+
+| Pair | Project | Pin | SPDX license | Checked | State |
+| --- | --- | --- | --- | --- | --- |
+| `go` | `go-gorm/gorm` | `ead4e04ba7c6a49654649131e587133b1d9f3eca` | MIT | 2026-12-06 | ready |
+| `node` | `nestjs/nest` | `1d4240ead2bfd5535ed7b16c62303db80cc0eeaa` | MIT | 2026-12-06 | ready |
+| `python` | `sqlalchemy/sqlalchemy` | `3aeaa68b50c695ea57644758df5c99f8ca027dd9` | MIT | 2026-12-06 | ready |
+| `jvm` | `spring-projects/spring-data-relational` | `10365de3fe505f63f9df00ddf3c7d5dfc39f0170` | Apache-2.0 | 2026-12-06 | ready |
+| `pg` | `wagtail/wagtail` | `bf14d6cb3fecb54a67d0602a8942f2e044b3c71b` | BSD-3-Clause | 2026-12-06 | ready |

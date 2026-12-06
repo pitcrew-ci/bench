@@ -2,7 +2,10 @@
 import json
 import os
 import re
+import tempfile
 import unittest
+
+from bench import check
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEYS = {"id", "kind", "question", "source", "finding", "default_in_latest", "decision"}
@@ -38,6 +41,120 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for want in IDS:
             self.assertIn(want, ids)
+
+
+SHA = "a" * 40
+SHA2 = "b" * 40
+TABLE = """# Upstream projects
+
+| Cell | Project | Pin | SPDX license | Checked | State |
+| --- | --- | --- | --- | --- | --- |
+
+## Suite P
+
+| Pair | Project | Pin | SPDX license | Checked | State |
+| --- | --- | --- | --- | --- | --- |
+| `go` | `o/x` | `%s` | MIT | 2026-12-06 | ready |
+"""
+WORKFLOW = """jobs:
+  standard:
+    steps:
+      - uses: actions/checkout@%s
+        with:
+          repository: o/x
+          ref: %s
+  pit:
+    steps:
+      - uses: actions/checkout@%s
+        with:
+          repository: o/x
+          ref: %s
+"""
+
+
+def make_pairs_root(tmp, sha_in_table=SHA, sha_in_workflow=SHA, license_id="MIT"):
+    def put(rel, text):
+        path = os.path.join(tmp, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    put("pairs/projects.json", json.dumps([{"id": "go", "stack": "Go", "repo": "o/x", "sha": SHA, "workflow": "pair-go.yml"}]))
+    table = (TABLE % sha_in_table).replace("| MIT |", "| %s |" % license_id)
+    put("UPSTREAMS.md", table)
+    put(".github/workflows/pair-go.yml", WORKFLOW % ("c" * 40, sha_in_workflow, "c" * 40, sha_in_workflow))
+
+
+class CheckPairsTest(unittest.TestCase):
+    def errors(self, **kw):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_pairs_root(tmp, **kw)
+            return check.check_pairs(tmp)
+
+    def test_projects_match_upstreams(self):
+        self.assertEqual(self.errors(), [])
+
+    def test_wrong_sha_in_workflow(self):
+        errors = self.errors(sha_in_workflow=SHA2)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("pair-go.yml", errors[0])
+
+    def test_wrong_sha_in_table(self):
+        self.assertEqual(len(self.errors(sha_in_table=SHA2)), 1)
+
+    def test_license_not_allowed(self):
+        errors = self.errors(license_id="GPL-3.0-only")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("license", errors[0])
+
+    def test_repo_projects_file_is_valid(self):
+        self.assertEqual(check.check_pairs(ROOT), [])
+
+    def test_suite_p_section_does_not_change_cell_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_pairs_root(tmp)
+            with open(os.path.join(tmp, "UPSTREAMS.md"), encoding="utf-8") as handle:
+                self.assertEqual(check.parse_upstreams(handle.read()), {})
+
+
+class PairWorkflowTest(unittest.TestCase):
+    """The pair workflows of the real repository."""
+
+    def read(self, name):
+        with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_each_pair_has_two_parallel_jobs(self):
+        for name in ("go", "node", "python", "jvm", "pg"):
+            text = self.read("pair-%s.yml" % name)
+            self.assertIn("\n  standard:\n", text)
+            self.assertIn("\n  pit:\n", text)
+            self.assertNotIn("needs:", text)
+            self.assertEqual(text.count("runs-on: ubuntu-26.04"), 2)
+            self.assertEqual(text.count("- name: Runner facts"), 2)
+            self.assertEqual(text.count("pitcrew-ci/action@"), 1)
+
+    def test_pit_job_follows_baseline(self):
+        with open(os.path.join(ROOT, "pairs", "baseline.json"), encoding="utf-8") as handle:
+            baseline = {e["id"]: e for e in json.load(handle)}
+        # The pit job keeps these recipes only when the baseline says so.
+        wanted = {
+            "pair-go.yml": ("r-stable-mtime", "stable-mtime: blob"),
+            "pair-node.yml": ("r-npm-env", "npm-env: quiet"),
+            "pair-python.yml": ("r-pip-compile", 'PIP_COMPILE: "0"'),
+            "pair-pg.yml": ("r-prepull", "prepull: postgres@sha256:"),
+        }
+        for name, (rid, text) in wanted.items():
+            self.assertEqual(baseline[rid]["decision"], "keep in pit job", rid)
+            self.assertIn(text, self.read(name))
+
+    def test_side_by_side_chain(self):
+        text = self.read("side-by-side.yml")
+        self.assertIn("group: bench-campaign", text)
+        self.assertIn("cancel-in-progress: false", text)
+        self.assertIn("run-name: side-by-side ${{ inputs.campaign }} r${{ inputs.round }}", text)
+        for name in ("go", "node", "python", "jvm", "pg"):
+            self.assertIn("uses: ./.github/workflows/pair-%s.yml" % name, text)
 
 
 if __name__ == "__main__":

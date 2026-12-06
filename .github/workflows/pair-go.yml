@@ -1,0 +1,82 @@
+name: pair-go
+
+# Suite P, project go (go-gorm/gorm). Two jobs run in parallel on the same commit:
+# standard (the latest actions and the built-in caches) and pit (the same steps plus
+# pitcrew-ci/action and the shipped recipes that pairs/baseline.json keeps).
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the pit caches
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: go-gorm/gorm
+          ref: ead4e04ba7c6a49654649131e587133b1d9f3eca
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+          cache-dependency-path: tests/go.mod
+      - name: Install
+        working-directory: tests
+        run: |
+          go mod tidy
+          go mod download
+      - name: Test
+        working-directory: tests
+        run: go test ./... -skip '^TestInvalidCachedPlanSimpleProtocol$'
+
+  pit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: go-gorm/gorm
+          ref: ead4e04ba7c6a49654649131e587133b1d9f3eca
+          persist-credentials: false
+      - uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
+        with:
+          undercut: fast
+          nosync: skip
+          strict: 'true'
+          stable-mtime: blob
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+          cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: pair-go-pit-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('tests/go.mod') }}
+      - name: Install
+        working-directory: tests
+        run: |
+          go mod tidy
+          go mod download
+      - name: Test
+        working-directory: tests
+        run: go test ./... -skip '^TestInvalidCachedPlanSimpleProtocol$'

@@ -37,6 +37,7 @@ and 2. A cell with a bad result stays in the tables.
 | N | Limits | `ubuntu-26.04` | `suite-negative.yml` |
 | T | Toolchains (off by default) | `ubuntu-26.04` | `suite-toolchain.yml` |
 | M | macOS (off by default) | `macos-15`, `macos-26`, `macos-15-intel` | `suite-macos.yml` |
+| P | Side by side: standard job and pit job | `ubuntu-26.04` | `side-by-side.yml` |
 
 Suite M runs the cells of `cells/M` on three macOS runner labels. Each
 label has its own table. On macOS, `pit` sets no job-wide library
@@ -65,6 +66,7 @@ words: `No gain`, `Smaller gain`, `Breaks`, `Not supported`,
 | --- | --- |
 | `bench/` | the harness (Python, standard library only) |
 | `cells/` | the cell list `cells.json` and one folder for each cell |
+| `pairs/` | suite P: `projects.json` (the five projects) and `baseline.json` (what the latest tools already do) |
 | `results/` | the merged results: campaigns, daily census files, `latest.json`, `runner-index.json` |
 | `schema/attributes.md` | the attributes of the raw data |
 | `bench.lock.json` | the `pit` version and the pinned action |
@@ -88,6 +90,27 @@ same time as the Linux suites, with at most 5 macOS jobs. A macOS minute
 costs 10 Linux minutes. Only one campaign runs at a time. The collect
 workflow opens a pull request with the aggregated results. A person
 reviews and merges it.
+
+## Start a side-by-side run
+
+Suite P compares two jobs of one project in one workflow run. The
+standard job uses the latest actions and the built-in caches of the
+latest tools. The pit job adds `pitcrew-ci/action` and only the recipes
+that `pairs/baseline.json` keeps. A feature that a tool or the runner
+image already has is not a pit gain.
+
+1. Start the workflow `side-by-side.yml` (`workflow_dispatch`).
+2. Set `campaign` and `round`. Set `warmup` to `true` for a warm-up round.
+   The collector never uses a warm-up round.
+3. Set `projects` to a list of ids from `pairs/projects.json`. The default
+   runs all five. Set `salt` to give the pit caches a new key.
+4. Wait until the run is complete. Start the next round after that.
+
+The run title is `side-by-side <campaign> r<round>`. The collect workflow
+runs `python3 -m bench side-by-side` and writes `side-by-side.json` and
+`side-by-side-jobs.json` into the folder of the campaign. A pair needs two
+jobs with the conclusion success and the same run attempt. The page
+`side-by-side` shows the result.
 
 ## Credits
 
