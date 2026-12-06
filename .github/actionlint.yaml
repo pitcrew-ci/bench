@@ -1,5 +1,9 @@
 # Settings of actionlint.
 # Add an ignore pattern here only with the reason in a comment.
+self-hosted-runner:
+  # GitHub hosts the label ubuntu-26.04. actionlint 1.7.12 does not know it yet.
+  labels:
+    - ubuntu-26.04
 paths:
   .github/workflows/suite-services.yml:
     ignore:
