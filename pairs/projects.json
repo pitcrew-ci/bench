@@ -1,0 +1,37 @@
+[
+ {
+  "id": "go",
+  "stack": "Go",
+  "repo": "go-gorm/gorm",
+  "sha": "ead4e04ba7c6a49654649131e587133b1d9f3eca",
+  "workflow": "pair-go.yml"
+ },
+ {
+  "id": "node",
+  "stack": "Node",
+  "repo": "nestjs/nest",
+  "sha": "1d4240ead2bfd5535ed7b16c62303db80cc0eeaa",
+  "workflow": "pair-node.yml"
+ },
+ {
+  "id": "python",
+  "stack": "Python",
+  "repo": "sqlalchemy/sqlalchemy",
+  "sha": "3aeaa68b50c695ea57644758df5c99f8ca027dd9",
+  "workflow": "pair-python.yml"
+ },
+ {
+  "id": "jvm",
+  "stack": "JVM",
+  "repo": "spring-projects/spring-data-relational",
+  "sha": "10365de3fe505f63f9df00ddf3c7d5dfc39f0170",
+  "workflow": "pair-jvm.yml"
+ },
+ {
+  "id": "pg",
+  "stack": "Python + PostgreSQL 19",
+  "repo": "wagtail/wagtail",
+  "sha": "bf14d6cb3fecb54a67d0602a8942f2e044b3c71b",
+  "workflow": "pair-pg.yml"
+ }
+]

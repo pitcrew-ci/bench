@@ -299,3 +299,52 @@ def collect(campaign, out_dir, gh=run_gh, repo="pitcrew-ci/bench", workflow="sid
         json.dump(rows, handle, indent=1)
         handle.write("\n")
     return summary
+
+
+NOT_MEASURED = "Not measured"
+
+
+def _num(x, digits=2):
+    return "-" if x is None else ("%." + str(digits) + "f") % x
+
+
+def render_table(summary, projects):
+    """Return the markdown of the table of suite P.
+
+    summary is the content of side-by-side.json, or None. projects is the
+    list of pairs/projects.json. A project with no data says Not measured.
+    """
+    if summary:
+        out = [
+            "Label: measured on GitHub-hosted runners (campaign %s, %s, pit %s, runner %s)."
+            % (summary["campaign"], (summary.get("generated_at") or "")[:10], summary["pit_version"], summary["runner_label"]),
+            "",
+        ]
+        data = {p["project"]: p for p in summary["projects"]}
+    else:
+        out = ["Not measured.", ""]
+        data = {}
+    out += [
+        "| Project | Repository | Standard median (s) | pit median (s) | Change (s) [95 % CI] | Change (%) | Verdict | n | Run ids |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for project in projects:
+        e = data.get(project["id"])
+        if e is None:
+            cells = [NOT_MEASURED] * 7
+        elif e["n"] == 0:
+            cells = [NOT_MEASURED] * 4 + [e["verdict"], "0", "-"]
+        else:
+            d = e["delta"]
+            share = "-" if d["share"] is None else "%.1f %%" % (d["share"] * 100)
+            cells = [
+                _num(e["standard"]["median_s"]),
+                _num(e["treated"]["median_s"]),
+                "%s [%s, %s]" % (_num(d["median_s"]), _num(d["ci"][0]), _num(d["ci"][1])),
+                share,
+                e["verdict"],
+                str(e["n"]),
+                ", ".join(e["run_ids"]),
+            ]
+        out.append("| %s | %s | %s |" % (project["id"], project["repo"], " | ".join(cells)))
+    return "\n".join(out) + "\n"

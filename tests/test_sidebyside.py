@@ -154,6 +154,33 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(s["projects"][0]["verdict"], "unstable")
 
 
+PROJECTS = [
+    {"id": "go", "repo": "go-gorm/gorm"},
+    {"id": "node", "repo": "nestjs/nest"},
+]
+
+
+class RenderTableTest(unittest.TestCase):
+    def test_render_table_rows(self):
+        rows = rows_for(range(100, 110), range(60, 70))
+        summary = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="2026-12-10T10:00:00Z", resamples=200)
+        text = sbs.render_table(summary, PROJECTS)
+        line = next(l for l in text.splitlines() if l.startswith("| go | go-gorm/gorm |"))
+        self.assertIn("-40.00 [-40.00, -40.00]", line)
+        self.assertIn("gain", line)
+        self.assertIn("measured on GitHub-hosted runners", text)
+        self.assertIn("(campaign c1, 2026-12-10, pit 0.4.4, runner ubuntu-26.04)", text)
+        node = next(l for l in text.splitlines() if l.startswith("| node |"))
+        self.assertIn("Not measured", node)
+        for table_line in [l for l in text.splitlines() if l.startswith("|")]:
+            self.assertEqual(table_line.count("|"), 10, table_line)
+
+    def test_render_table_not_measured(self):
+        text = sbs.render_table(None, PROJECTS)
+        self.assertIn("Not measured", text)
+        self.assertIn("| Project | Repository | Standard median (s) | pit median (s) | Change (s) [95 % CI] | Change (%) | Verdict | n | Run ids |", text)
+
+
 class CollectTest(unittest.TestCase):
     def test_collect_end_to_end(self):
         with tempfile.TemporaryDirectory() as tmp:

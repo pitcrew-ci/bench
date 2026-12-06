@@ -81,8 +81,42 @@ class RenderNoDataTest(unittest.TestCase):
     def test_all_pages_exist(self):
         self.assertEqual(
             sorted(self.pages),
-            ["docker.md", "index.md", "limits.md", "macos.md", "method.md", "real-world.md", "runners.md", "services.md", "toolchains.md"],
+            ["docker.md", "index.md", "limits.md", "macos.md", "method.md", "real-world.md", "runners.md", "services.md", "side-by-side.md", "toolchains.md"],
         )
+
+
+class SideBySidePageTest(unittest.TestCase):
+    def test_render_all_writes_side_by_side_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pages = render_to(tmp, empty_results(tmp))
+            self.assertIn("side-by-side.md", pages)
+            self.assertIn("Not measured", pages["side-by-side.md"])
+            self.assertTrue(pages["side-by-side.md"].startswith("---\ntitle: "))
+
+    def test_side_by_side_page_with_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = empty_results(tmp)
+            base = os.path.join(results, "fx")
+            os.makedirs(base)
+            with open(os.path.join(results, "latest.json"), "w") as handle:
+                json.dump({"campaign": "fx"}, handle)
+            with open(os.path.join(base, "side-by-side.json"), "w") as handle:
+                json.dump(
+                    {
+                        "campaign": "fx", "generated_at": "2026-12-10T10:00:00Z", "pit_version": "0.4.4",
+                        "runner_label": "ubuntu-26.04",
+                        "projects": [{
+                            "project": "go", "n": 10, "standard": {"median_s": 104.5}, "treated": {"median_s": 64.5},
+                            "delta": {"median_s": -40.0, "ci": [-40.0, -40.0], "share": -0.383},
+                            "verdict": "gain", "run_ids": ["1", "2"],
+                        }],
+                    },
+                    handle,
+                )
+            text = render_to(tmp, results)["side-by-side.md"]
+            self.assertIn("-40.00 [-40.00, -40.00]", text)
+            self.assertIn("-38.3 %", text)
+            self.assertIn("| node | nestjs/nest | Not measured", text)
 
 
 class RenderWithDataTest(unittest.TestCase):
