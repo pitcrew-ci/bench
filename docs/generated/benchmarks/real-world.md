@@ -19,3 +19,7 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | Laravel, database integration tests (`r-laravel`) | pit | gain | 15 / 30 | 74.04 | 126.98 (30 runs) | 60.77 | 83.19 (30 runs) | 15.99 [10.82, 38.79] | 1.25x [1.18, 1.53] | gain | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner ubuntu-24.04) | 0.93 |
 | SQLAlchemy (`r-sqlalchemy`) | pit | gain | 15 / 30 | 68.73 | 93.72 (30 runs) | 70.95 | 89.31 (30 runs) | 0.50 [-1.14, 1.45] | 1.01x [0.98, 1.02] | no clear difference | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner ubuntu-24.04) | 0.07 |
 | NestJS: npm ci and build (`r-nest-install`) | pit | no clear difference | 15 / 30 | 10.50 | 22.45 (30 runs) | 10.78 | 22.18 (30 runs) | -0.15 [-0.60, 0.12] | 0.99x [0.95, 1.01] | no clear difference | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner ubuntu-24.04) | 0.00 |
+
+## Notes
+
+- `r-sqlalchemy`: Stays at PostgreSQL 17: one upstream test fails on PostgreSQL 19 (non-standard string literals are not supported), run 47633511283.

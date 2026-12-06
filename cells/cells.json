@@ -482,6 +482,7 @@
   "expected": {
    "pit": "gain"
   },
+  "note": "Stays at PostgreSQL 17: one upstream test fails on PostgreSQL 19 (non-standard string literals are not supported), run 47633511283.",
   "page": "real-world"
  },
  {
