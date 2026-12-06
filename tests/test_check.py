@@ -281,6 +281,9 @@ class RunnerLabelTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("differs from runner_label", errors[0])
 
+    def test_list_form_is_checked(self):
+        self.assertEqual(len(self.errors("suite-host.yml", "[ubuntu-24.04]")), 1)
+
     def test_pair_file_is_checked(self):
         self.assertEqual(len(self.errors("pair-go.yml", "ubuntu-24.04")), 1)
 

@@ -22,5 +22,6 @@
   "valkey8": {"image": "valkey/valkey", "tag": "8", "digest": "sha256:834e588e42f3fbed0a43899ce655e5426b5315752170c8f9d80056ec6b3f0c5f"},
   "mongodb8": {"image": "mongo", "tag": "8", "digest": "sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa"},
   "opensearch2": {"image": "opensearchproject/opensearch", "tag": "2.19.8", "digest": "sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf"},
+  "elasticsearch8": {"image": "docker.elastic.co/elasticsearch/elasticsearch", "tag": "8.19.26", "digest": "sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d"},
   "elasticsearch9": {"image": "docker.elastic.co/elasticsearch/elasticsearch", "tag": "9.5.7", "digest": "sha256:8aa3b18f6a26880f4c2fa1ffb37a48213e201b0b6a1a47412c66b1f5d533de91"}
 }

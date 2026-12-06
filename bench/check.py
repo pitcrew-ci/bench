@@ -94,7 +94,7 @@ RUNNER_CHECKED = (
     "suite-host.yml", "suite-services.yml", "suite-docker.yml", "suite-real.yml",
     "suite-negative.yml", "suite-toolchain.yml", "qualify.yml",
 )
-RUNS_ON = re.compile(r"^\s*runs-on:\s*(ubuntu-[0-9][0-9.]*)\s*(?:#.*)?$")
+RUNS_ON = re.compile(r"^\s*runs-on:\s*\[?\s*(ubuntu-[0-9][0-9.]*)\s*\]?\s*(?:#.*)?$")
 
 
 def check_runner_labels(root=ROOT):

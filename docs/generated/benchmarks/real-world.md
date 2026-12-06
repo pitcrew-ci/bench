@@ -22,4 +22,5 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 
 ## Notes
 
+- `r-gorm`: The pit 0.4.4 preset formats set POSTGRES_PASSWORD=postgres. The cell filters it out, so both variants use the project password gorm.
 - `r-sqlalchemy`: Stays at PostgreSQL 17: one upstream test fails on PostgreSQL 19 (non-standard string literals are not supported), run 47633511283.

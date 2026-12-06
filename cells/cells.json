@@ -426,6 +426,7 @@
   "expected": {
    "pit": "gain"
   },
+  "note": "The pit 0.4.4 preset formats set POSTGRES_PASSWORD=postgres. The cell filters it out, so both variants use the project password gorm.",
   "page": "real-world"
  },
  {
