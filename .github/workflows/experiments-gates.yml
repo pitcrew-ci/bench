@@ -88,7 +88,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: startsWith(matrix.check, 'k5') || startsWith(matrix.check, 'k8') || matrix.check == 'k9'
         with:
-          go-version: '1.25'
+          go-version: '1.27.4'
           cache: false
       - name: runner facts
         run: |
@@ -198,7 +198,7 @@ jobs:
             opts: "--health-cmd \"redis-cli ping\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=redis"
     services:
       redis:
-        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed  # 8
+        image: redis@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96  # 8
         command: "--save \"\" --appendonly no"
         ports: ["6379:6379"]
         options: ${{ matrix.opts }}
@@ -237,7 +237,7 @@ jobs:
             opts: "--health-cmd \"valkey-cli ping\" --health-interval 10s --health-timeout 5s --health-retries 30 --label pit.garage=valkey"
     services:
       valkey:
-        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7  # 8
+        image: valkey/valkey@sha256:834e588e42f3fbed0a43899ce655e5426b5315752170c8f9d80056ec6b3f0c5f  # 8
         command: "--save \"\" --appendonly no"
         ports: ["6379:6379"]
         options: ${{ matrix.opts }}

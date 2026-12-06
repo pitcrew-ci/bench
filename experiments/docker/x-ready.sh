@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# x-ready, part 1: time from `docker run` to "healthy" for postgres:17 and redis:7.
+# x-ready, part 1: time from `docker run` to "healthy" for postgres:17 and redis:8.
 #   off:        --health-cmd only (Docker default interval 30 s)
 #   int1s:      --health-interval 1s
 #   start200ms: --health-start-period 60s --health-start-interval 200ms
@@ -9,7 +9,7 @@ set -euo pipefail
 # shellcheck source=experiments/docker/lib.sh
 source "$(dirname "$0")/lib.sh"
 docker pull -q postgres:17 >/dev/null
-docker pull -q redis:7 >/dev/null
+docker pull -q redis:8 >/dev/null
 api=$(docker version --format '{{.Server.APIVersion}}')
 note "x-ready api_version=$api (start-interval needs 1.44)"
 
@@ -17,7 +17,7 @@ health_round() {
   local image="$1" variant="$2" cmd opts=() t0 h
   case "$image" in
     postgres:17) cmd='pg_isready -U postgres -h 127.0.0.1' ;;
-    redis:7) cmd='redis-cli ping | grep -q PONG' ;;
+    redis:8) cmd='redis-cli ping | grep -q PONG' ;;
   esac
   case "$variant" in
     off) ;;
@@ -33,7 +33,7 @@ health_round() {
 }
 
 for _ in $(seq 1 "$X_ROUNDS"); do
-  for img in postgres:17 redis:7; do
+  for img in postgres:17 redis:8; do
     for v in off int1s start200ms; do health_round "$img" "$v"; done
   done
 done
@@ -44,7 +44,7 @@ proxy_round() {
   local variant="$1" t0 t1 n
   docker rm -f x1p >/dev/null 2>&1 || true
   t0=$(now_ms)
-  docker run -d --name x1p "${ports[@]}" redis:7 >/dev/null
+  docker run -d --name x1p "${ports[@]}" redis:8 >/dev/null
   t1=$(now_ms)
   n=$(pgrep -c -x docker-proxy || true)
   emit x-ready-ports "$variant" run_ms $((t1 - t0))

@@ -43,7 +43,7 @@ permissions:
 
 jobs:
   timed:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -63,7 +63,7 @@ jobs:
           job-index: ${{ matrix.job_index }}
 
   checks:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -85,11 +85,11 @@ jobs:
   container:
     needs: [timed, checks]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     # The job runs as root in a container that has no sudo program.
     container:
-      image: debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75   # debian:12
+      image: debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2   # debian:13
     strategy:
       fail-fast: false
       max-parallel: 2

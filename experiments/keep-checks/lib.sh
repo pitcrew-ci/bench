@@ -41,7 +41,14 @@ fetch_pin() {
 
 # lock_image <name>: image:tag@digest from images.lock.json.
 lock_image() {
-  jq -r --arg n "$1" '.[$n] | .image + ":" + .tag + "@" + .digest' "$KC_DIR/../../images.lock.json"
+  # The finished experiments keep the images of their published records. The main
+  # keys of images.lock.json moved to newer majors, so map the name to the old key.
+  local n="$1"
+  case "$n" in
+    postgres) n=postgres17 ;; mysql) n=mysql84 ;; mariadb) n=mariadb11 ;; valkey) n=valkey8 ;;
+    mongodb) n=mongodb8 ;; opensearch) n=opensearch2 ;; elasticsearch) n=elasticsearch8 ;;
+  esac
+  jq -r --arg n "$n" '.[$n] | .image + ":" + .tag + "@" + .digest' "$KC_DIR/../../images.lock.json"
 }
 
 # timed <exp> <variant> <metric> cmd... : emit the wall time in ms.

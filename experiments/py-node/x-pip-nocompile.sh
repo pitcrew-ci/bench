@@ -18,7 +18,7 @@ WT_TESTS="${X_WT_TESTS:-wagtail.tests}"
 fetch_pin wagtail/wagtail bf14d6cb3fecb54a67d0602a8942f2e044b3c71b "$WORK/wagtail"
 REQ="$PN_DIR/../../cells/D/d-tc-python/requirements.txt"
 "$PY" -m venv "$WORK/uvtool"
-"$WORK/uvtool/bin/pip" install -q uv==0.13.12
+"$WORK/uvtool/bin/pip" install -q uv==0.13.13
 UV="$WORK/uvtool/bin/uv"
 note "facts uv=$("$UV" --version | tr ' ' '_') pip=$("$PY" -m pip --version | awk '{print $2}')"
 

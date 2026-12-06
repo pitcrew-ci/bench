@@ -47,9 +47,14 @@ PLAIN_COMMAND = {"postgres": "postgres", "mysql": "mysqld"}
 PORT = {"postgres": 5432, "mysql": 3306}
 
 
+# The finished experiment keeps the images of its published record. The main keys of
+# images.lock.json moved to newer majors, so the plan reads the old keys.
+LOCK_KEY = {"postgres": "postgres17", "mysql": "mysql84"}
+
+
 def pinned(db):
     with open(os.path.join(ROOT, "images.lock.json"), encoding="utf-8") as fh:
-        e = json.load(fh)[db]
+        e = json.load(fh)[LOCK_KEY.get(db, db)]
     return e["image"] + "@" + e["digest"], e["image"], e["tag"]
 
 

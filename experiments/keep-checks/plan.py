@@ -18,10 +18,15 @@ DBS = {
 }
 
 
+# The finished experiment keeps the images of its published record. The main keys of
+# images.lock.json moved to newer majors, so the plan reads the old keys.
+OLD_KEY = {"mysql": "mysql84", "mariadb": "mariadb11"}
+
+
 def lock_image(name):
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "..", "..", "images.lock.json"), encoding="utf-8") as fh:
-        e = json.load(fh)[name]
+        e = json.load(fh)[OLD_KEY.get(name, name)]
     return f'{e["image"]}:{e["tag"]}@{e["digest"]}'
 
 

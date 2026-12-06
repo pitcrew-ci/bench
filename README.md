@@ -30,12 +30,12 @@ and 2. A cell with a bad result stays in the tables.
 
 | Letter | Suite | Runner | Workflow |
 | --- | --- | --- | --- |
-| H | Host programs | `ubuntu-24.04` | `suite-host.yml` |
-| S | `services:` containers | `ubuntu-24.04` | `suite-services.yml` |
-| D | Docker setups | `ubuntu-24.04` | `suite-docker.yml` |
-| R | Real upstream projects | `ubuntu-24.04` | `suite-real.yml` |
-| N | Limits | `ubuntu-24.04` | `suite-negative.yml` |
-| T | Toolchains (off by default) | `ubuntu-24.04` | `suite-toolchain.yml` |
+| H | Host programs | `ubuntu-26.04` | `suite-host.yml` |
+| S | `services:` containers | `ubuntu-26.04` | `suite-services.yml` |
+| D | Docker setups | `ubuntu-26.04` | `suite-docker.yml` |
+| R | Real upstream projects | `ubuntu-26.04` | `suite-real.yml` |
+| N | Limits | `ubuntu-26.04` | `suite-negative.yml` |
+| T | Toolchains (off by default) | `ubuntu-26.04` | `suite-toolchain.yml` |
 | M | macOS (off by default) | `macos-15`, `macos-26`, `macos-15-intel` | `suite-macos.yml` |
 
 Suite M runs the cells of `cells/M` on three macOS runner labels. Each

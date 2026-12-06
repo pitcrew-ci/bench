@@ -62,6 +62,12 @@ def preset(spec):
     return parse(out.stdout)[name]
 
 
+def override_environment(env):
+    """Drop POSTGRES_PASSWORD. pit 0.4.4 also sets it. The cell keeps its own password,
+    because the tests of the project connect with it."""
+    return {k: v for k, v in env.items() if k != "POSTGRES_PASSWORD"}
+
+
 def main(argv):
     mode, out_path = argv[1], argv[2]
     mapping = dict(a.split("=", 1) for a in argv[3:] if "=" in a)
@@ -72,8 +78,9 @@ def main(argv):
             part = {}
             if entry["command"]:
                 part["command"] = entry["command"]
-            if entry["environment"]:
-                part["environment"] = entry["environment"]
+            env = override_environment(entry["environment"])
+            if env:
+                part["environment"] = env
             if entry["tmpfs"]:
                 part["tmpfs"] = entry["tmpfs"]
             result[key] = part

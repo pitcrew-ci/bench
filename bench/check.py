@@ -86,6 +86,35 @@ def check_pins(root=ROOT):
                         continue
                     if not any(v["image"] == name and v["digest"] == digest for v in images.values()):
                         errors.append("%s:%d: image %s digest is not in images.lock.json" % (rel, number, image))
+    errors += check_runner_labels(root)
+    return errors
+
+
+RUNNER_CHECKED = (
+    "suite-host.yml", "suite-services.yml", "suite-docker.yml", "suite-real.yml",
+    "suite-negative.yml", "suite-toolchain.yml", "qualify.yml",
+)
+RUNS_ON = re.compile(r"^\s*runs-on:\s*\[?\s*(ubuntu-[0-9][0-9.]*)\s*\]?\s*(?:#.*)?$")
+
+
+def check_runner_labels(root=ROOT):
+    """The suites and qualify use the runner label of bench.lock.json."""
+    errors = []
+    label = _load(os.path.join(root, "bench.lock.json"))["runner_label"]
+    folder = os.path.join(root, ".github", "workflows")
+    names = set(RUNNER_CHECKED)
+    if os.path.isdir(folder):
+        names |= {n for n in os.listdir(folder) if n.startswith("pair-") and n.endswith(".yml")}
+    for name in sorted(names):
+        path = os.path.join(folder, name)
+        if not os.path.exists(path):
+            continue
+        rel = os.path.relpath(path, root)
+        with open(path, encoding="utf-8") as handle:
+            for number, line in enumerate(handle.read().split("\n"), start=1):
+                m = RUNS_ON.match(line)
+                if m and m.group(1) != label:
+                    errors.append("%s:%d: runs-on %s differs from runner_label %s in bench.lock.json" % (rel, number, m.group(1), label))
     return errors
 
 
@@ -215,12 +244,21 @@ def workflow_service_blocks(path):
     return {k: "\n".join(v) for k, v in blocks.items()}
 
 
-def pit_entry(pit, name, no_command):
+def preset_version(root, name):
+    """Return the tag of images.lock.json for postgres, else None."""
+    if name != "postgres":
+        return None
+    images = _load(os.path.join(root, "images.lock.json"))
+    entry = images.get(name)
+    return entry["tag"] if entry else None
+
+
+def pit_entry(pit, name, no_command, version=None):
     cmd = [pit, "garage", "preset", name, "--format", "services"]
     if no_command:
         cmd.append("--no-command")
-    if name == "postgres":
-        cmd += ["--version", "17"]  # the image of images.lock.json; the data folder differs for 18
+    if version:
+        cmd += ["--version", version]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError("%s failed: %s" % (" ".join(cmd), result.stderr.strip()))
@@ -270,7 +308,7 @@ def check_presets(root=ROOT, pit=None):
                 errors.append("workflow has no service %s" % key)
                 continue
             try:
-                want = pit_entry(pit, name, no_command)
+                want = pit_entry(pit, name, no_command, preset_version(root, name))
             except RuntimeError as err:
                 errors.append(str(err))
                 continue

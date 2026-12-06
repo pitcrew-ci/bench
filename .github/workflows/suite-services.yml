@@ -47,7 +47,7 @@ permissions:
 jobs:
   postgres:
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'postgres') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -56,7 +56,7 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       postgres_off:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
@@ -64,22 +64,22 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
       postgres_preset:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
         ports: ["5433:5432"]
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+          --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=postgres
       postgres_command:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c checkpoint_timeout=30min
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
         ports: ["5434:5432"]
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+          --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,7 +100,7 @@ jobs:
   mariadb:
     needs: [postgres]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'mariadb') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -109,27 +109,27 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       mariadb_off:
-        image: mariadb@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24   # mariadb:11
+        image: mariadb@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba   # mariadb:12
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
         ports: ["3306:3306"]
         options: >-
           --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30
       mariadb_preset:
-        image: mariadb@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24   # mariadb:11
+        image: mariadb@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba   # mariadb:12
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
         ports: ["3307:3306"]
         options: >-
-          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mariadb
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 120s --health-start-interval 500ms --label pit.garage=mariadb
       mariadb_command:
-        image: mariadb@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24   # mariadb:11
+        image: mariadb@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba   # mariadb:12
         command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
         ports: ["3308:3306"]
         options: >-
-          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mariadb
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 120s --health-start-interval 500ms --label pit.garage=mariadb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -150,7 +150,7 @@ jobs:
   valkey:
     needs: [mariadb]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'valkey') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -159,17 +159,17 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       valkey_off:
-        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7   # valkey/valkey:8
+        image: valkey/valkey@sha256:1b0f8bddc9e92cfb06880738844dcfab84133c7b6a4825f5379cfcd7b8d53c70   # valkey/valkey:9
         ports: ["6379:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
       valkey_preset:
-        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7   # valkey/valkey:8
+        image: valkey/valkey@sha256:1b0f8bddc9e92cfb06880738844dcfab84133c7b6a4825f5379cfcd7b8d53c70   # valkey/valkey:9
         ports: ["6380:6379"]
         options: >-
-          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=valkey
+          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=valkey
       valkey_aof:
-        image: valkey/valkey@sha256:5032c4dd7abe08d6fd9382054608183e2bf1f7e3895ef619b8784698454325f7   # valkey/valkey:8
+        image: valkey/valkey@sha256:1b0f8bddc9e92cfb06880738844dcfab84133c7b6a4825f5379cfcd7b8d53c70   # valkey/valkey:9
         command: --appendonly yes --appendfsync always
         ports: ["6381:6379"]
         options: >-
@@ -194,7 +194,7 @@ jobs:
   elasticsearch:
     needs: [valkey]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'elasticsearch') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -203,7 +203,7 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       elasticsearch_off:
-        image: docker.elastic.co/elasticsearch/elasticsearch@sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d   # docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+        image: docker.elastic.co/elasticsearch/elasticsearch@sha256:8aa3b18f6a26880f4c2fa1ffb37a48213e201b0b6a1a47412c66b1f5d533de91   # docker.elastic.co/elasticsearch/elasticsearch:9.5.7
         env:
           ES_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
           discovery.type: single-node
@@ -213,7 +213,7 @@ jobs:
         options: >-
           --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30
       elasticsearch_preset:
-        image: docker.elastic.co/elasticsearch/elasticsearch@sha256:d71769f4e1145dca3794a04ddcd67e12f1299048b3232025e55feda799904a5d   # docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+        image: docker.elastic.co/elasticsearch/elasticsearch@sha256:8aa3b18f6a26880f4c2fa1ffb37a48213e201b0b6a1a47412c66b1f5d533de91   # docker.elastic.co/elasticsearch/elasticsearch:9.5.7
         env:
           ES_JAVA_OPTS: -Xms512m -Xmx512m -XX:TieredStopAtLevel=1
           discovery.type: single-node
@@ -240,7 +240,7 @@ jobs:
   rabbitmq:
     needs: [elasticsearch]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'rabbitmq') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -275,7 +275,7 @@ jobs:
           job-index: ${{ matrix.job_index }}
   mysql:
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'mysql') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -284,27 +284,27 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       mysql_off:
-        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        image: mysql@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330   # mysql:9.7
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
         ports: ["3306:3306"]
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30
       mysql_preset:
-        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        image: mysql@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330   # mysql:9.7
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
         ports: ["3307:3306"]
         options: >-
-          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mysql
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 120s --health-start-interval 500ms --label pit.garage=mysql
       mysql_command:
-        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        image: mysql@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330   # mysql:9.7
         command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
         ports: ["3308:3306"]
         options: >-
-          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mysql
+          --tmpfs /var/lib/mysql:rw,size=1g --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 120s --health-start-interval 500ms --label pit.garage=mysql
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -325,7 +325,7 @@ jobs:
   redis:
     needs: [mysql]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'redis') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -334,17 +334,17 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       redis_off:
-        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed   # redis:8
+        image: redis@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96   # redis:8
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
       redis_preset:
-        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed   # redis:8
+        image: redis@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96   # redis:8
         ports: ["6380:6379"]
         options: >-
-          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=redis
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=redis
       redis_aof:
-        image: redis@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed   # redis:8
+        image: redis@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96   # redis:8
         command: --appendonly yes --appendfsync always
         ports: ["6381:6379"]
         options: >-
@@ -369,7 +369,7 @@ jobs:
   mongodb:
     needs: [redis]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'mongodb') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -379,15 +379,15 @@ jobs:
     services:
       # The preset health command has db.hello().ok with no quotes. A shell rejects it. Here it has quotes.
       mongodb_off:
-        image: mongo@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa   # mongo:8
+        image: mongo@sha256:f3ab7aaf2a3e69494655e418eb450569a0bb6a1a913c3dc624245a0000bfaf4b   # mongo:9
         ports: ["27017:27017"]
         options: >-
           --health-cmd "mongosh --quiet --eval 'db.hello().ok'" --health-interval 2s --health-timeout 5s --health-retries 30
       mongodb_preset:
-        image: mongo@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa   # mongo:8
+        image: mongo@sha256:f3ab7aaf2a3e69494655e418eb450569a0bb6a1a913c3dc624245a0000bfaf4b   # mongo:9
         ports: ["27018:27017"]
         options: >-
-          --tmpfs /data/db:rw,size=1g --health-cmd "mongosh --quiet --eval 'db.hello().ok'" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=mongodb
+          --tmpfs /data/db:rw,size=1g --health-cmd "mongosh --quiet --eval 'db.hello().ok'" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 500ms --label pit.garage=mongodb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -406,7 +406,7 @@ jobs:
   opensearch:
     needs: [mongodb]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'opensearch') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -415,7 +415,7 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       opensearch_off:
-        image: opensearchproject/opensearch@sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf   # opensearchproject/opensearch:2.19.8
+        image: opensearchproject/opensearch@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464   # opensearchproject/opensearch:3.10.1
         env:
           DISABLE_INSTALL_DEMO_CONFIG: "true"
           DISABLE_SECURITY_PLUGIN: "true"
@@ -425,7 +425,7 @@ jobs:
         options: >-
           --health-cmd "curl -fs http://localhost:9200/_cluster/health" --health-interval 2s --health-timeout 5s --health-retries 30
       opensearch_preset:
-        image: opensearchproject/opensearch@sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf   # opensearchproject/opensearch:2.19.8
+        image: opensearchproject/opensearch@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464   # opensearchproject/opensearch:3.10.1
         env:
           DISABLE_INSTALL_DEMO_CONFIG: "true"
           DISABLE_SECURITY_PLUGIN: "true"
@@ -452,7 +452,7 @@ jobs:
   etcd:
     needs: [rabbitmq]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'etcd') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -461,13 +461,13 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       etcd_off:
-        image: quay.io/coreos/etcd@sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3   # quay.io/coreos/etcd:v3.6.5
+        image: quay.io/coreos/etcd@sha256:641c8cb2492aedf4c693b20029a56f325f9b18754bb7dc9f6eac22c99786228c   # quay.io/coreos/etcd:v3.7.4
         env:
           ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
           ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
         ports: ["2379:2379"]
       etcd_tmpfs:
-        image: quay.io/coreos/etcd@sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3   # quay.io/coreos/etcd:v3.6.5
+        image: quay.io/coreos/etcd@sha256:641c8cb2492aedf4c693b20029a56f325f9b18754bb7dc9f6eac22c99786228c   # quay.io/coreos/etcd:v3.7.4
         env:
           ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2381
           ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
@@ -475,7 +475,7 @@ jobs:
         options: >-
           --tmpfs /var/lib/etcd:rw,size=1g
       etcd_command:
-        image: quay.io/coreos/etcd@sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3   # quay.io/coreos/etcd:v3.6.5
+        image: quay.io/coreos/etcd@sha256:641c8cb2492aedf4c693b20029a56f325f9b18754bb7dc9f6eac22c99786228c   # quay.io/coreos/etcd:v3.7.4
         env:
           ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2382
           ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
@@ -503,7 +503,7 @@ jobs:
   redpanda:
     needs: [opensearch]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'redpanda') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -549,7 +549,7 @@ jobs:
   cassandra:
     needs: [redpanda]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'cassandra') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -602,7 +602,7 @@ jobs:
   clickhouse:
     needs: [etcd]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'clickhouse') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -611,14 +611,14 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       clickhouse_off:
-        image: clickhouse/clickhouse-server@sha256:e47ce7b84f9a2308207c2da565311711397310dd70842a673ad157928008ff50   # clickhouse/clickhouse-server:26.11.9.22
+        image: clickhouse/clickhouse-server@sha256:4c55701c3f26819ccd96bdacee773dac685bd4362d9567c8d9117daaa5979ee3   # clickhouse/clickhouse-server:26.11.11.13
         env:
           CLICKHOUSE_SKIP_USER_SETUP: "1"
         ports: ["8123:8123"]
         options: >-
           --health-cmd "wget --spider -q http://localhost:8123/ping" --health-interval 2s --health-timeout 5s --health-retries 30
       clickhouse_tmpfs:
-        image: clickhouse/clickhouse-server@sha256:e47ce7b84f9a2308207c2da565311711397310dd70842a673ad157928008ff50   # clickhouse/clickhouse-server:26.11.9.22
+        image: clickhouse/clickhouse-server@sha256:4c55701c3f26819ccd96bdacee773dac685bd4362d9567c8d9117daaa5979ee3   # clickhouse/clickhouse-server:26.11.11.13
         env:
           CLICKHOUSE_SKIP_USER_SETUP: "1"
         ports: ["8124:8123"]
@@ -642,7 +642,7 @@ jobs:
   cockroachdb:
     needs: [cassandra]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'cockroachdb') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -688,7 +688,7 @@ jobs:
   memcached:
     needs: [clickhouse]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'memcached') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -697,12 +697,12 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       memcached_off:
-        image: memcached@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923   # memcached:1.6.45
+        image: memcached@sha256:bb8bea16b4cd536df6d0953ee213ab00efcc9a054b3119992a7f57ba13aa91ff   # memcached:1.6.46
         ports: ["11211:11211"]
         options: >-
           --health-cmd "bash -c 'echo > /dev/tcp/127.0.0.1/11211'" --health-interval 2s --health-timeout 5s --health-retries 30
       memcached_tmpfs:
-        image: memcached@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923   # memcached:1.6.45
+        image: memcached@sha256:bb8bea16b4cd536df6d0953ee213ab00efcc9a054b3119992a7f57ba13aa91ff   # memcached:1.6.46
         ports: ["11212:11211"]
         options: >-
           --tmpfs /tmp:rw,size=64m --health-cmd "bash -c 'echo > /dev/tcp/127.0.0.1/11211'" --health-interval 2s --health-timeout 5s --health-retries 30

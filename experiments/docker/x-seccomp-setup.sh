@@ -17,9 +17,9 @@ note "seccomp default_profile_sha256=$(sha256sum "$src" | cut -c1-64) arches=$(j
 python3 "$X_DIR/make-profile.py" "$src" "$RUNNER_TEMP/nosync.json"
 (cd "$X_DIR/gofsync" && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gofsync" .)
 # The probe calls fsync(999). The kernel says EBADF; the filter says 0.
-plain=$(docker run --rm -v "$RUNNER_TEMP/gofsync:/gofsync:ro" alpine:3.22 /gofsync probe)
+plain=$(docker run --rm -v "$RUNNER_TEMP/gofsync:/gofsync:ro" alpine:3.25 /gofsync probe)
 filtered=$(docker run --rm --security-opt "seccomp=$RUNNER_TEMP/nosync.json" \
-  -v "$RUNNER_TEMP/gofsync:/gofsync:ro" alpine:3.22 /gofsync probe)
+  -v "$RUNNER_TEMP/gofsync:/gofsync:ro" alpine:3.25 /gofsync probe)
 note "seccomp probe_off=$(echo "$plain" | tr ' ' ',')"
 note "seccomp probe_nosync=$(echo "$filtered" | tr ' ' ',')"
 case "$filtered" in
