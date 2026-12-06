@@ -346,8 +346,59 @@ def parse_upstreams(text):
     return rows
 
 
-def check_upstreams(root=ROOT):
+def parse_suite_p(text):
+    """Return the rows of the table in the section "Suite P" of UPSTREAMS.md: id to (repo, sha, license)."""
+    rows = {}
+    in_section = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            in_section = line[3:].strip() == "Suite P"
+            continue
+        if in_section and line.startswith("| `"):
+            cols = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+            if len(cols) >= 4:
+                rows[cols[0]] = (cols[1], cols[2], cols[3])
+    return rows
+
+
+def check_pairs(root=ROOT):
+    """Each project of pairs/projects.json is in UPSTREAMS.md and in its workflow, with the same pin."""
     errors = []
+    path = os.path.join(root, "pairs", "projects.json")
+    if not os.path.exists(path):
+        return errors
+    with open(os.path.join(root, "UPSTREAMS.md"), encoding="utf-8") as handle:
+        table = parse_suite_p(handle.read())
+    projects = _load(path)
+    for p in projects:
+        pid = p["id"]
+        if not re.fullmatch(r"[0-9a-f]{40}", p.get("sha", "")):
+            errors.append("pair %s: the pin is not a 40 digit commit" % pid)
+        row = table.get(pid)
+        if row is None:
+            errors.append("pair %s is not in the Suite P table of UPSTREAMS.md" % pid)
+        else:
+            repo, sha, lic = row
+            if (repo, sha) != (p["repo"], p["sha"]):
+                errors.append("pair %s: UPSTREAMS.md differs from projects.json" % pid)
+            if lic not in ALLOWED_LICENSES:
+                errors.append("pair %s: the license %s is not on the allow list" % (pid, lic))
+        workflow = os.path.join(root, ".github", "workflows", p["workflow"])
+        if not os.path.exists(workflow):
+            errors.append("pair %s: the file %s does not exist" % (pid, p["workflow"]))
+            continue
+        with open(workflow, encoding="utf-8") as handle:
+            count = sum(1 for line in handle if line.strip() == "ref: " + p["sha"])
+        if count != 2:
+            errors.append("%s: ref: %s appears %d times, expected 2" % (p["workflow"], p["sha"], count))
+    for pid in table:
+        if pid not in {p["id"] for p in projects}:
+            errors.append("UPSTREAMS.md lists pair %s but projects.json does not" % pid)
+    return errors
+
+
+def check_upstreams(root=ROOT):
+    errors = check_pairs(root)
     with open(os.path.join(root, "UPSTREAMS.md"), encoding="utf-8") as handle:
         table = parse_upstreams(handle.read())
     seen = set()

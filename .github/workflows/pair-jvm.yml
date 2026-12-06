@@ -1,0 +1,69 @@
+name: pair-jvm
+
+# Suite P, project jvm (spring-projects/spring-data-relational). Two jobs run in parallel on the same commit:
+# standard (the latest actions and the built-in caches) and pit (the same steps plus
+# pitcrew-ci/action and the shipped recipes that pairs/baseline.json keeps).
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the pit caches
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: spring-projects/spring-data-relational
+          ref: 10365de3fe505f63f9df00ddf3c7d5dfc39f0170
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Install
+        run: ./mvnw -B -q -DskipTests -pl spring-data-jdbc -am install
+      - name: Test
+        run: ./mvnw -B verify -pl spring-data-jdbc -Dtest='*Tests' -Dsurefire.failIfNoSpecifiedTests=false
+
+  pit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: spring-projects/spring-data-relational
+          ref: 10365de3fe505f63f9df00ddf3c7d5dfc39f0170
+          persist-credentials: false
+      - uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
+        with:
+          undercut: fast
+          nosync: skip
+          strict: 'true'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Install
+        run: ./mvnw -B -q -DskipTests -pl spring-data-jdbc -am install
+      - name: Test
+        run: ./mvnw -B verify -pl spring-data-jdbc -Dtest='*Tests' -Dsurefire.failIfNoSpecifiedTests=false

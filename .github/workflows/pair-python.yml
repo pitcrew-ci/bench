@@ -1,0 +1,71 @@
+name: pair-python
+
+# Suite P, project python (sqlalchemy/sqlalchemy). Two jobs run in parallel on the same commit:
+# standard (the latest actions and the built-in caches) and pit (the same steps plus
+# pitcrew-ci/action and the shipped recipes that pairs/baseline.json keeps).
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the pit caches
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sqlalchemy/sqlalchemy
+          ref: 3aeaa68b50c695ea57644758df5c99f8ca027dd9
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install pytest pytest-xdist -e .
+      - name: Test
+        run: python -m pytest -n 4 test/sql test/engine test/base
+
+  pit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sqlalchemy/sqlalchemy
+          ref: 3aeaa68b50c695ea57644758df5c99f8ca027dd9
+          persist-credentials: false
+      - uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
+        with:
+          undercut: fast
+          nosync: skip
+          strict: 'true'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        env:
+          PIP_COMPILE: "0"
+        run: python -m pip install pytest pytest-xdist -e .
+      - name: Test
+        run: python -m pytest -n 4 test/sql test/engine test/base

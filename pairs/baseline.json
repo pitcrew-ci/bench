@@ -1,0 +1,218 @@
+[
+ {
+  "id": "r-nosync",
+  "kind": "recipe",
+  "question": "Does the workload call fsync through libc (Go does not)?",
+  "source": "https://github.com/pitcrew-ci/pit/blob/v0.4.4/README.md",
+  "finding": "libnosync is an LD_PRELOAD library, so it only changes calls that go through libc. Python, Node and the JVM call fsync through libc. Go calls the kernel directly, so the go pair is not expected to change. The action input stays on in every pit job.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-stable-mtime",
+  "kind": "recipe",
+  "question": "Does Go 1.27 test caching still key opened files on mtime?",
+  "source": "https://github.com/golang/go/blob/go1.27.4/src/cmd/go/internal/test/test.go",
+  "finding": "Yes. hashStat writes size, mode and ModTime into the test input ID for each file that a test opens or stats. A fresh checkout has new times, so the test cache misses unless the times are set.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-setup-go-cache",
+  "kind": "recipe",
+  "question": "What does setup-go v7.1.0 cache by default?",
+  "source": "https://github.com/actions/setup-go/blob/d8cbb8045d7f43706b9177cceb36c1f91a6644d5/src/package-managers.ts",
+  "finding": "The input cache defaults to true. It caches GOMODCACHE and GOCACHE, keyed on the hash of the dependency file. The standard job uses this. The pit job turns it off and uses its own cache step with its own key, so the test results in the cache match the stable times.",
+  "default_in_latest": true,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-node-modules",
+  "kind": "recipe",
+  "question": "Does setup-node v7.2.0 restore node_modules, or only the npm cache? What does package-manager-cache: true do?",
+  "source": "https://github.com/actions/setup-node/blob/8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/README.md",
+  "finding": "It never caches node_modules (README: the action does not cache node_modules). With the input cache: npm it caches the npm download cache. The default package-manager-cache: true turns the cache on only when package.json has a packageManager or devEngines.packageManager field for npm. The nest pin has no such field, so the standard job sets cache: npm.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-npm-env",
+  "kind": "recipe",
+  "question": "Do npm 11.20 defaults already turn off fund, audit, update-notifier and progress in CI?",
+  "source": "https://github.com/npm/cli/blob/v11.20.0/workspaces/config/lib/definitions/definitions.js",
+  "finding": "Only progress. Its default is false when ci-info reports CI. The defaults of fund, audit and update-notifier are true. The recipe sets all four to false, so the part that is new is fund, audit and update-notifier.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-pip-compile",
+  "kind": "recipe",
+  "question": "Does pip of Python 3.15.2 compile .pyc at install?",
+  "source": "https://github.com/pypa/pip/blob/26.2.2/src/pip/_internal/commands/install.py",
+  "finding": "Yes. The option --compile has default=True. Python 3.15.2 bundles pip 26.2.2 (ensurepip at v3.15.2). The recipe sets the no-compile option through PIP_COMPILE=0.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-garage-step",
+  "kind": "recipe",
+  "question": "Does the runner start services: in parallel with steps now?",
+  "source": "https://github.com/actions/runner/releases/tag/v2.338.2",
+  "finding": "Not found. The notes of the 12 newest runner releases (to v2.338.2) have no change to the start of service containers. The runner starts services before the first step. Measured by the pg pair, not assumed.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-health-start",
+  "kind": "recipe",
+  "question": "Does the runner read service health on a new schedule?",
+  "source": "https://github.com/actions/runner/releases/tag/v2.338.2",
+  "finding": "Not found in the notes of the 12 newest runner releases. The standard job keeps the health options of the GitHub documentation example. The pit job polls every 0.1 s. The standard job of the pg pair uses --health-interval 1s (the documented example has 10s), so it does not wait 10 s for the first check.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "r-prepull",
+  "kind": "recipe",
+  "question": "Does the ubuntu-26.04 image cache postgres:19?",
+  "source": "https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md",
+  "finding": "No. The readme of image 20261122.9.1 has no section of cached Docker images. It lists PostgreSQL 18.7 as an apt package, not as a container image. A newer image tag (ubuntu26/20261129.15) exists; the campaign records the image version of each job.",
+  "default_in_latest": false,
+  "decision": "keep in pit job"
+ },
+ {
+  "id": "i1-apt",
+  "kind": "idea",
+  "question": "Which apt settings does the image already set?",
+  "source": "https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/scripts/build/configure-apt.sh",
+  "finding": "The image sets assume-yes, retries and timeouts, phased updates, DEP-11 index targets off, and No-Cache with Pipeline-Depth 0. It does not set Install-Recommends false, a language filter or path-exclude. DEP-11 off is a plain image default and is not a pit gain. The rest is open and no suite P job runs apt.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i2-postinstall",
+  "kind": "idea",
+  "question": "Do the latest Playwright, Cypress, Puppeteer still download on install?",
+  "source": "https://github.com/puppeteer/puppeteer/blob/puppeteer-v26.0.0/packages/puppeteer/package.json",
+  "finding": "Puppeteer v26.0.0 has a postinstall script (install.mjs). Cypress v16.5.0 reads CYPRESS_INSTALL_BINARY in cli/lib/tasks/install.ts. Playwright v1.65.2 has no install script in playwright or playwright-core, so npm install does not fetch browsers. The nest pin uses none of the three, so no suite P job is affected.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i3-cache-pr",
+  "kind": "idea",
+  "question": "Does actions/cache v6.1.0 save on PRs? Does setup-java v6.3.0 cache-read-only cover it?",
+  "source": "https://github.com/actions/setup-java/blob/d1374f8ac74474200d16ef8ecee22c7ae7a51880/action.yml",
+  "finding": "actions/cache v6.1.0 has no input that skips the save on a PR. Its post step saves when the job succeeds. setup-java has the input cache-read-only. Suite P runs by workflow_dispatch on the default branch, so a read-only standard job would never warm its cache. The idea is not put in the standard job.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i4-rust-env",
+  "kind": "idea",
+  "question": "What do Cargo 1.100 dev-profile defaults and the image environment set?",
+  "source": "https://github.com/rust-lang/cargo/blob/0.101.0/doc/book/src/reference/profiles.md",
+  "finding": "The dev profile has incremental on and debug = full by default. The image installs Rust with rustup and sets no CARGO_* variable in /etc/environment. The Cargo tag 0.101.0 is the Cargo of Rust 1.100. No Rust job is in suite P.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i5-threads",
+  "kind": "idea",
+  "question": "How does pytest-xdist 3.8.0 count CPUs for -n auto?",
+  "source": "https://github.com/pytest-dev/pytest-xdist/blob/v3.8.0/src/xdist/plugin.py",
+  "finding": "It reads PYTEST_XDIST_AUTO_NUM_WORKERS first. Then it uses psutil physical CPU count when psutil is installed, else sched_getaffinity. It does not cap BLAS or OpenMP threads. The python pair uses -n 4, a fixed count.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i6-cancel",
+  "kind": "idea",
+  "question": "Does cancelling superseded runs change one job?",
+  "source": "https://github.com/pitcrew-ci/bench/blob/07a86c53cc46aa34a15725af96dae4ab4187bce7/.github/workflows/ci.yml",
+  "finding": "It is a run-level effect (a concurrency group with cancel-in-progress). It does not change the time of one job, so a job pair cannot measure it.",
+  "default_in_latest": false,
+  "decision": "not a pair"
+ },
+ {
+  "id": "i7-toolcache",
+  "kind": "idea",
+  "question": "Does setup-go v7.1.0 prefer the tool cache for go-version-file?",
+  "source": "https://github.com/actions/setup-go/blob/d8cbb8045d7f43706b9177cceb36c1f91a6644d5/src/installer.ts",
+  "finding": "Yes. The installer calls tc.find on the tool cache before it downloads, and check-latest defaults to false. The image caches Go 1.27.4, so go-version 1.27 finds it. There is no gain to claim.",
+  "default_in_latest": true,
+  "decision": "drop"
+ },
+ {
+  "id": "i8-git",
+  "kind": "idea",
+  "question": "Defaults of checkout v7.0.1 (fetch-depth, filter)?",
+  "source": "https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/action.yml",
+  "finding": "fetch-depth defaults to 1, so the clone is shallow. filter and sparse-checkout are empty by default. A job that sets fetch-depth 0 is the only case left, and no suite P job does.",
+  "default_in_latest": true,
+  "decision": "drop"
+ },
+ {
+  "id": "i9-compress",
+  "kind": "idea",
+  "question": "Default compression-level of upload-artifact v7.0.2?",
+  "source": "https://github.com/actions/upload-artifact/blob/cf430e030ddbb5b0abf93d22962f4752f3646cd9/action.yml",
+  "finding": "The default is 6. The input compression-level 0 is documented. No suite P job uploads an artifact, so it is open for a later pair.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i10-eslint",
+  "kind": "idea",
+  "question": "Default of --concurrency and cache strategy in the latest ESLint?",
+  "source": "https://github.com/eslint/eslint/blob/v10.16.0/docs/src/use/command-line-interface.md",
+  "finding": "--concurrency defaults to off. --cache-strategy defaults to metadata, and --cache is off unless set. Both content strategy and worker threads are open.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i11-uv",
+  "kind": "idea",
+  "question": "Does uv 0.13.13 or setup-uv v10.4.2 already prune the cache and use the best link mode?",
+  "source": "https://github.com/astral-sh/setup-uv/blob/36300bab3f61b84e19f32b6bd26b7897f3c7e951/action.yml",
+  "finding": "setup-uv has enable-cache and the input prune-cache, which defaults to false. The uv docs recommend uv cache prune --ci and a cache on the same file system as the environment. One documented input turns the prune on. No suite P job uses uv, so the standard jobs do not change.",
+  "default_in_latest": false,
+  "decision": "standard job has it"
+ },
+ {
+  "id": "i12-go-flags",
+  "kind": "idea",
+  "question": "Which vet checks does go test run in Go 1.27?",
+  "source": "https://github.com/golang/go/blob/go1.27.4/src/cmd/go/internal/test/test.go",
+  "finding": "defaultVetFlags in go test enables a short list: atomic, bool, buildtag, directive, errorsas, ifaceassert, nilfunc, printf, slog, stdversion, stringintconv, tests. -vet=off skips them and is documented. It is not the default.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i13-jvm",
+  "kind": "idea",
+  "question": "Does Maven 3.9.16 or setup-java set -ntp/-B in CI?",
+  "source": "https://github.com/apache/maven/blob/maven-3.9.16/maven-embedder/src/main/java/org/apache/maven/cli/MavenCli.java",
+  "finding": "No. Maven 3.9.16 turns batch mode on only from the option -B, and MavenCli has no CI check. setup-java sets no Maven argument. The jvm pair command already has -B.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i14-testcontainers",
+  "kind": "idea",
+  "question": "Defaults of Ryuk and startup checks in Testcontainers-Java 2.0.5?",
+  "source": "https://github.com/testcontainers/testcontainers-java/blob/2.0.5/docs/features/configuration.md",
+  "finding": "Both are on by default. checks.disable (TESTCONTAINERS_CHECKS_DISABLE) and TESTCONTAINERS_RYUK_DISABLED are documented opt-outs. No suite P job uses Testcontainers.",
+  "default_in_latest": false,
+  "decision": "pair"
+ },
+ {
+  "id": "i15-node-cc",
+  "kind": "idea",
+  "question": "Does npm 11.20 or Node 26 enable the module compile cache by default?",
+  "source": "https://github.com/nodejs/node/blob/v26.13.1/doc/api/module.md",
+  "finding": "No. The compile cache is on only when NODE_COMPILE_CACHE is set or module.enableCompileCache() is called. bin/npm-cli.js of npm 11.20.0 has no compile cache call.",
+  "default_in_latest": false,
+  "decision": "pair"
+ }
+]

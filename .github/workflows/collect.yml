@@ -15,6 +15,7 @@ permissions:
   contents: write
   pull-requests: write
   actions: read
+  checks: read
 
 jobs:
   collect:
@@ -37,6 +38,7 @@ jobs:
           out="results/$CAMPAIGN"
           python3 -m bench aggregate --in artifacts --campaign "$CAMPAIGN" --out "$out" --archive "raw-$CAMPAIGN.tar.zst" --collect collect.json
           python3 -m bench stats --samples "$out/samples.json" --out "$out/summary.json"
+          python3 -m bench side-by-side --campaign "$CAMPAIGN" --out "$out"
           printf '{"campaign": "%s"}\n' "$CAMPAIGN" > results/latest.json
           python3 -m bench render
       - name: Publish the raw files as a release

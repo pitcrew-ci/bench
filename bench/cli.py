@@ -126,6 +126,18 @@ def cmd_census_day(args):
     return 0
 
 
+def cmd_side_by_side(args):
+    from bench import sidebyside
+
+    summary = sidebyside.collect(args.campaign, args.out)
+    if summary is None:
+        print("side-by-side: no run of the campaign " + args.campaign)
+        return 0
+    pairs = sum(p["n"] for p in summary["projects"])
+    print("side-by-side: %d runs, %d pairs" % (len(summary["runs"]), pairs))
+    return 0
+
+
 def cmd_check(args):
     from bench import check
 
@@ -213,6 +225,11 @@ def build_parser():
     p.add_argument("dirs", nargs="+")
     p.add_argument("--out-dir", default="results/census", dest="out_dir")
     p.set_defaults(func=cmd_census_day)
+
+    p = sub.add_parser("side-by-side", help="Collect the runs of suite P.")
+    p.add_argument("--campaign", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_side_by_side)
 
     p = sub.add_parser("check", help="Check pins and cells.")
     p.add_argument("what", choices=["pins", "cells", "presets", "upstreams"])
