@@ -72,8 +72,11 @@ def main(argv):
             part = {}
             if entry["command"]:
                 part["command"] = entry["command"]
-            if entry["environment"]:
-                part["environment"] = entry["environment"]
+            # pit 0.4.4 also sets POSTGRES_PASSWORD. The cell keeps its own password,
+            # because the tests of the project connect with it.
+            env = {k: v for k, v in entry["environment"].items() if k != "POSTGRES_PASSWORD"}
+            if env:
+                part["environment"] = env
             if entry["tmpfs"]:
                 part["tmpfs"] = entry["tmpfs"]
             result[key] = part
