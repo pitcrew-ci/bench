@@ -109,6 +109,7 @@ class SideBySidePageTest(unittest.TestCase):
                             "project": "go", "n": 10, "standard": {"median_s": 104.5}, "treated": {"median_s": 64.5},
                             "delta": {"median_s": -40.0, "ci": [-40.0, -40.0], "share": -0.383},
                             "verdict": "gain", "run_ids": ["1", "2"],
+                            "failed": {"standard": 0, "treated": 1}, "cpu_mismatch": 2, "cpu_unknown": 0, "skipped": [],
                         }],
                     },
                     handle,

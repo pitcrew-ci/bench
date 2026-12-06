@@ -36,21 +36,32 @@ def _time(text):
 
 
 def select_runs(runs, campaign):
-    """Return (selected, skipped). Only the exact title of the campaign counts."""
-    selected = []
+    """Return (selected, skipped). Only the exact title of the campaign counts.
+
+    Only runs of the branch main from workflow_dispatch count. A round with
+    more than one completed run keeps the newest run; the older ones are skipped.
+    """
+    completed = {}
     skipped = []
     for run in runs:
         m = TITLE.match(run.get("display_title") or "")
         if not m or m.group("campaign") != campaign:
             continue
-        if run.get("status") == "completed":
-            selected.append(run)
+        if run.get("head_branch") != "main" or run.get("event") != "workflow_dispatch":
+            continue
+        rnd = int(m.group("round"))
+        if run.get("status") != "completed":
+            skipped.append({"run_id": str(run["id"]), "round": rnd, "reason": "not completed"})
         else:
-            skipped.append(
-                {"run_id": str(run["id"]), "round": int(m.group("round")), "reason": "not completed"}
-            )
+            completed.setdefault(rnd, []).append(run)
+    selected = []
+    for rnd, group in completed.items():
+        group.sort(key=lambda r: r["id"])
+        selected.append(group[-1])
+        for old in group[:-1]:
+            skipped.append({"run_id": str(old["id"]), "round": rnd, "reason": "older run of the same round"})
     selected.sort(key=lambda r: int(TITLE.match(r["display_title"]).group("round")))
-    skipped.sort(key=lambda s: s["round"])
+    skipped.sort(key=lambda s: (s["round"], s["run_id"]))
     return selected, skipped
 
 
@@ -71,14 +82,16 @@ def parse_jobs(jobs, run, annotations):
         if not m or job.get("conclusion") == "skipped":
             continue
         if not job.get("completed_at") or not job.get("started_at"):
-            skipped.append({"run_id": str(run["id"]), "reason": "job not completed"})
+            skipped.append({"run_id": str(run["id"]), "reason": "job not completed", "job": job["name"]})
             continue
         created = _time(job["created_at"])
         started = _time(job["started_at"])
         completed = _time(job["completed_at"])
         steps = []
         for step in job.get("steps") or []:
-            if step.get("started_at") and step.get("completed_at"):
+            if step.get("conclusion") == "skipped":
+                steps.append({"name": step["name"], "conclusion": "skipped", "seconds": None})
+            elif step.get("started_at") and step.get("completed_at"):
                 seconds = (_time(step["completed_at"]) - _time(step["started_at"])).total_seconds()
                 steps.append({"name": step["name"], "conclusion": step.get("conclusion"), "seconds": seconds})
         note = annotations.get(job["id"], {})
@@ -107,8 +120,11 @@ def parse_jobs(jobs, run, annotations):
 def pair_rows(rows):
     """Pair the standard row and the treated row of each run, for each project.
 
-    A pair needs two rows with the conclusion success and the same run attempt.
-    A row of a pair where both cpu texts are known and differ has cpu_same false.
+    A pair needs two rows with the conclusion success, the same run attempt
+    and the attempt number 1. A job that needed a re-run (attempt above 1)
+    counts as a failure in "failed", even when the re-run passed.
+    The field cpu_same of a pair is true or false when both cpu texts are
+    known, and None when one of them is unknown.
     """
     projects = {}
     for row in rows:
@@ -125,9 +141,11 @@ def pair_rows(rows):
         entry = projects[project]
         std = sides.get(BASE_SIDE)
         tr = sides.get(entry["treated"]) if entry["treated"] else None
+        bad = False
         for key, r in (("standard", std), ("treated", tr)):
-            if r is not None and r["conclusion"] != "success":
+            if r is not None and (r["conclusion"] != "success" or r["run_attempt"] > 1):
                 entry["failed"][key] += 1
+                bad = True
         if std is None or tr is None:
             entry["skipped"].append({"run_id": run_id, "reason": "job missing"})
             continue
@@ -136,13 +154,17 @@ def pair_rows(rows):
         if std["run_attempt"] != tr["run_attempt"]:
             entry["skipped"].append({"run_id": run_id, "reason": "attempts differ"})
             continue
+        if bad:
+            entry["skipped"].append({"run_id": run_id, "reason": "re-run (attempt %d)" % std["run_attempt"]})
+            continue
+        known = bool(std["cpu"] and tr["cpu"])
         entry["pairs"].append(
             {
                 "run_id": run_id,
                 "standard_s": std["wall_s"],
                 "treated_s": tr["wall_s"],
                 "saved_s": std["wall_s"] - tr["wall_s"],
-                "cpu_same": not (std["cpu"] and tr["cpu"] and std["cpu"] != tr["cpu"]),
+                "cpu_same": (std["cpu"] == tr["cpu"]) if known else None,
             }
         )
     return projects
@@ -162,25 +184,23 @@ def _p95(values):
 
 
 def _step_medians(rows):
+    """Median seconds of each step. A step that was skipped in every row says "skipped"."""
     seconds = {}
     for row in rows:
         for step in row["steps"]:
-            seconds.setdefault(step["name"], []).append(step["seconds"])
-    return {name: _r(statistics.median(v)) for name, v in seconds.items()}
+            values = seconds.setdefault(step["name"], [])
+            if step["seconds"] is not None:
+                values.append(step["seconds"])
+    return {name: (_r(statistics.median(v)) if v else "skipped") for name, v in seconds.items()}
 
 
-def _project_entry(project, data, rows, resamples, seed):
-    pairs = data["pairs"]
+def _result(pairs, failed, rounds, resamples, seed):
+    """Return the numbers of one set of pairs."""
     std_s = [p["standard_s"] for p in pairs]
     tr_s = [p["treated_s"] for p in pairs]
-    run_ids = [p["run_id"] for p in pairs]
-    mine = [r for r in rows if r["project"] == project]
-    rounds = len({r["run_id"] for r in mine}) or 1
-    failed = data["failed"]
     std_med = statistics.median(std_s) if std_s else None
     if pairs:
-        saved = [p["saved_s"] for p in pairs]
-        saved_med = statistics.median(saved)
+        saved_med = statistics.median([p["saved_s"] for p in pairs])
         items = [{"job_id": p["run_id"], "saved_s": p["saved_s"]} for p in pairs]
         low, high = stats.cluster_bootstrap(items, "saved_s", resamples, seed)
         ci = [_r(-high), _r(-low)]
@@ -192,12 +212,7 @@ def _project_entry(project, data, rows, resamples, seed):
     else:
         verdict = stats.verdict_of((low, high), saved_med, std_med)
     delta = None if saved_med is None else -saved_med
-    paired = set(run_ids)
-    std_rows = [r for r in mine if r["side"] == BASE_SIDE and r["conclusion"] == "success"]
-    tr_rows = [r for r in mine if r["side"] == data["treated"] and r["conclusion"] == "success"]
     return {
-        "project": project,
-        "treated_side": data["treated"],
         "n": len(pairs),
         "standard": {"median_s": _med(std_s), "p95_s": _p95(std_s)},
         "treated": {"median_s": _med(tr_s), "p95_s": _p95(tr_s)},
@@ -207,15 +222,39 @@ def _project_entry(project, data, rows, resamples, seed):
             "share": _r(delta / std_med) if delta is not None and std_med else None,
         },
         "verdict": verdict,
-        "failed": dict(failed),
-        "cpu_mismatch": sum(1 for p in pairs if not p["cpu_same"]),
-        "queue": {
-            "standard_median_s": _med([r["queue_s"] for r in std_rows if r["run_id"] in paired]),
-            "treated_median_s": _med([r["queue_s"] for r in tr_rows if r["run_id"] in paired]),
-        },
-        "steps": {"standard": _step_medians(std_rows), "treated": _step_medians(tr_rows)},
-        "run_ids": run_ids,
+        "run_ids": [p["run_id"] for p in pairs],
     }
+
+
+MIN_SAME_CPU = 5
+
+
+def _project_entry(project, data, rows, resamples, seed):
+    pairs = data["pairs"]
+    mine = [r for r in rows if r["project"] == project]
+    rounds = len({r["run_id"] for r in mine}) or 1
+    failed = data["failed"]
+    entry = {"project": project, "treated_side": data["treated"]}
+    entry.update(_result(pairs, failed, rounds, resamples, seed))
+    paired = set(entry["run_ids"])
+    std_rows = [r for r in mine if r["side"] == BASE_SIDE and r["run_id"] in paired]
+    tr_rows = [r for r in mine if r["side"] == data["treated"] and r["run_id"] in paired]
+    same = [p for p in pairs if p["cpu_same"] is True]
+    entry.update(
+        {
+            "failed": dict(failed),
+            "cpu_mismatch": sum(1 for p in pairs if p["cpu_same"] is False),
+            "cpu_unknown": sum(1 for p in pairs if p["cpu_same"] is None),
+            "skipped": list(data["skipped"]),
+            "same_cpu": _result(same, failed, rounds, resamples, seed) if len(same) >= MIN_SAME_CPU else None,
+            "queue": {
+                "standard_median_s": _med([r["queue_s"] for r in std_rows]),
+                "treated_median_s": _med([r["queue_s"] for r in tr_rows]),
+            },
+            "steps": {"standard": _step_medians(std_rows), "treated": _step_medians(tr_rows)},
+        }
+    )
+    return entry
 
 
 def summarize(rows, campaign, lock, runs, skipped, now=None, resamples=10000, seed=20261203):
@@ -249,7 +288,10 @@ def summarize(rows, campaign, lock, runs, skipped, now=None, resamples=10000, se
             }
             for r in runs
         ],
-        "skipped": [{"run_id": s["run_id"], "reason": s["reason"]} for s in skipped],
+        "skipped": [
+            dict({"run_id": s["run_id"], "reason": s["reason"]}, **({"job": s["job"]} if s.get("job") else {}))
+            for s in skipped
+        ],
         "projects": projects,
     }
 
@@ -279,10 +321,7 @@ def collect(campaign, out_dir, gh=run_gh, repo="pitcrew-ci/bench", workflow="sid
         notes = {}
         for job in jobs:
             if JOB_NAME.match(job.get("name") or "") and job.get("completed_at"):
-                try:
-                    found = gh("repos/%s/check-runs/%s/annotations" % (repo, job["id"]), None)
-                except subprocess.CalledProcessError:
-                    found = []
+                found = gh("repos/%s/check-runs/%s/annotations" % (repo, job["id"]), None)
                 for item in found:
                     if item.get("title") == "runner":
                         notes[job["id"]] = parse_annotation(item.get("message"))
@@ -308,11 +347,40 @@ def _num(x, digits=2):
     return "-" if x is None else ("%." + str(digits) + "f") % x
 
 
+def _cells(e):
+    """Return the 7 number cells of a result block."""
+    if e["n"] == 0:
+        return [NOT_MEASURED] * 4 + [e["verdict"], "0", "-"]
+    d = e["delta"]
+    share = "-" if d["share"] is None else "%.1f %%" % (d["share"] * 100)
+    return [
+        _num(e["standard"]["median_s"]),
+        _num(e["treated"]["median_s"]),
+        "%s [%s, %s]" % (_num(d["median_s"]), _num(d["ci"][0]), _num(d["ci"][1])),
+        share,
+        e["verdict"],
+        str(e["n"]),
+        ", ".join(e["run_ids"]),
+    ]
+
+
+def _notes(e):
+    skipped = e.get("skipped") or []
+    text = "failed: standard %d, pit %d; cpu mismatch: %d; cpu unknown: %d; skipped: %d" % (
+        e["failed"]["standard"], e["failed"]["treated"], e["cpu_mismatch"], e.get("cpu_unknown", 0), len(skipped),
+    )
+    if skipped:
+        text += " (%s)" % ", ".join("%s %s" % (s["run_id"], s["reason"]) for s in skipped)
+    return text
+
+
 def render_table(summary, projects):
     """Return the markdown of the table of suite P.
 
     summary is the content of side-by-side.json, or None. projects is the
     list of pairs/projects.json. A project with no data says Not measured.
+    The main row uses all pairs. A second row uses only the pairs on the
+    same cpu model, when there are 5 or more such pairs.
     """
     if summary:
         out = [
@@ -325,26 +393,18 @@ def render_table(summary, projects):
         out = ["Not measured.", ""]
         data = {}
     out += [
-        "| Project | Repository | Standard median (s) | pit median (s) | Change (s) [95 % CI] | Change (%) | Verdict | n | Run ids |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Project | Repository | Standard median (s) | pit median (s) | Change (s) [95 % CI] | Change (%) | Verdict | n | Run ids | Notes |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for project in projects:
         e = data.get(project["id"])
         if e is None:
-            cells = [NOT_MEASURED] * 7
-        elif e["n"] == 0:
-            cells = [NOT_MEASURED] * 4 + [e["verdict"], "0", "-"]
-        else:
-            d = e["delta"]
-            share = "-" if d["share"] is None else "%.1f %%" % (d["share"] * 100)
-            cells = [
-                _num(e["standard"]["median_s"]),
-                _num(e["treated"]["median_s"]),
-                "%s [%s, %s]" % (_num(d["median_s"]), _num(d["ci"][0]), _num(d["ci"][1])),
-                share,
-                e["verdict"],
-                str(e["n"]),
-                ", ".join(e["run_ids"]),
-            ]
-        out.append("| %s | %s | %s |" % (project["id"], project["repo"], " | ".join(cells)))
+            out.append("| %s | %s | %s |" % (project["id"], project["repo"], " | ".join([NOT_MEASURED] * 8)))
+            continue
+        out.append("| %s | %s | %s | %s |" % (project["id"], project["repo"], " | ".join(_cells(e)), _notes(e)))
+        if e.get("same_cpu"):
+            out.append(
+                "| %s (same cpu only) | %s | %s | pairs on one cpu model only |"
+                % (project["id"], project["repo"], " | ".join(_cells(e["same_cpu"])))
+            )
     return "\n".join(out) + "\n"

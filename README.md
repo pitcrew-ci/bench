@@ -103,7 +103,11 @@ image already has is not a pit gain.
 2. Set `campaign` and `round`. Set `warmup` to `true` for a warm-up round.
    The collector never uses a warm-up round.
 3. Set `projects` to a list of ids from `pairs/projects.json`. The default
-   runs all five. Set `salt` to give the pit caches a new key.
+   runs all five, separated by commas without spaces. Set `salt` to give
+   the pit caches a new key. After a salt change, run a warm-up round
+   (`warmup` set to `true`) for both jobs before the measured rounds.
+   The standard job keeps the setup-* cache keys of its action. The
+   collector skips every warm-up round.
 4. Wait until the run is complete. Start the next round after that.
 
 The run title is `side-by-side <campaign> r<round>`. The collect workflow

@@ -92,7 +92,7 @@ class JobsTest(unittest.TestCase):
         jobs[1]["conclusion"] = None
         rows, skipped = sbs.parse_jobs(jobs, run_of(101), {})
         self.assertEqual([r["side"] for r in rows], ["pit"])
-        self.assertEqual(skipped, [{"run_id": "101", "reason": "job not completed"}])
+        self.assertEqual(skipped, [{"run_id": "101", "reason": "job not completed", "job": "go / standard"}])
 
     def test_attempts_differ_not_paired(self):
         rows, _ = self.parse(102)
@@ -115,6 +115,67 @@ class JobsTest(unittest.TestCase):
         entry = summary["projects"][0]
         self.assertEqual(entry["cpu_mismatch"], 1)
         self.assertEqual(entry["n"], 1)
+
+
+class FixRoundTest(unittest.TestCase):
+    def test_rerun_counts_as_failed(self):
+        rows = rows_for([100, 101], [60, 61])
+        rows[0]["run_attempt"] = 2
+        rows[1]["run_attempt"] = 2
+        data = sbs.pair_rows(rows)["go"]
+        self.assertEqual(data["failed"], {"standard": 1, "treated": 1})
+        self.assertEqual([p["run_id"] for p in data["pairs"]], ["2"])
+        self.assertIn({"run_id": "1", "reason": "re-run (attempt 2)"}, data["skipped"])
+
+    def test_unknown_cpu_is_counted_apart(self):
+        rows = rows_for([100], [60])
+        rows[1]["cpu"] = ""
+        e = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="t", resamples=50)["projects"][0]
+        self.assertEqual((e["cpu_mismatch"], e["cpu_unknown"]), (0, 1))
+
+    def test_same_cpu_result_needs_five_pairs(self):
+        rows = rows_for(range(100, 108), range(60, 68))
+        rows[0]["cpu"] = "B"
+        e = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="t", resamples=50)["projects"][0]
+        self.assertEqual(e["cpu_mismatch"], 1)
+        self.assertEqual(e["same_cpu"]["n"], 7)
+        rows = rows_for(range(100, 104), range(60, 64))
+        e = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="t", resamples=50)["projects"][0]
+        self.assertIsNone(e["same_cpu"])
+
+    def test_table_shows_notes_and_same_cpu_row(self):
+        rows = rows_for(range(100, 108), range(60, 68))
+        rows[0]["cpu"] = "B"
+        summary = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="2026-12-10T00:00:00Z", resamples=50)
+        text = sbs.render_table(summary, PROJECTS)
+        self.assertIn("cpu mismatch: 1", text)
+        self.assertIn("| go (same cpu only) |", text)
+
+    def test_newest_run_of_a_round_wins(self):
+        runs = fixture("runs.json")
+        newer = dict(runs[0], id=201)
+        selected, skipped = sbs.select_runs(runs + [newer], "c1")
+        self.assertEqual([r["id"] for r in selected], [201, 102])
+        self.assertTrue(any(s["run_id"] == "101" and "older" in s["reason"] for s in skipped))
+
+    def test_other_branch_or_event_is_ignored(self):
+        runs = [dict(r) for r in fixture("runs.json")]
+        runs[0]["head_branch"] = "x"
+        runs[1]["event"] = "push"
+        self.assertEqual(sbs.select_runs(runs, "c1")[0], [])
+
+    def test_skipped_step_is_not_zero(self):
+        rows = rows_for([100], [60])
+        for r in rows:
+            r["steps"] = [{"name": "s", "conclusion": "skipped", "seconds": None}]
+        e = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="t", resamples=50)["projects"][0]
+        self.assertEqual(e["steps"]["standard"], {"s": "skipped"})
+
+    def test_skipped_job_has_name(self):
+        jobs = fixture("jobs-101.json")
+        jobs[1]["completed_at"] = None
+        _, skipped = sbs.parse_jobs(jobs, run_of(101), {})
+        self.assertEqual(skipped[0]["job"], "go / standard")
 
 
 class SummaryTest(unittest.TestCase):
@@ -173,7 +234,7 @@ class RenderTableTest(unittest.TestCase):
         node = next(l for l in text.splitlines() if l.startswith("| node |"))
         self.assertIn("Not measured", node)
         for table_line in [l for l in text.splitlines() if l.startswith("|")]:
-            self.assertEqual(table_line.count("|"), 10, table_line)
+            self.assertEqual(table_line.count("|"), 11, table_line)
 
     def test_render_table_not_measured(self):
         text = sbs.render_table(None, PROJECTS)

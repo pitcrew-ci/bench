@@ -7,14 +7,14 @@ description: "Two jobs of one project in one workflow run: the standard job and 
 
 A GitHub-hosted result does not transfer to other platforms. A platform with a slower or a faster disk gives other numbers.
 
-Each project runs two jobs in one workflow run on the same commit. The standard job uses the latest actions and the built-in caches of the latest tools. The pit job adds only the recipes that pit ships. A negative change means that the pit job is faster. The queue time is recorded and is not part of the result.
+Each project runs two jobs in one workflow run on the same commit. The standard job uses the latest actions and the built-in caches of the latest tools. The pit job adds only the recipes that pit ships. A negative change means that the pit job is faster. The queue time is recorded and is not part of the result. The main row of a project uses all pairs. A second row uses only the pairs where both jobs ran on the same cpu model, when there are 5 or more. The notes column counts failed jobs (a job that needed a re-run counts as failed), pairs with different or unknown cpu models, and skipped pairs. In the go pair, the pit job mixes the stable file times with its own cache layer, so its gain is the sum of both.
 
 Not measured.
 
-| Project | Repository | Standard median (s) | pit median (s) | Change (s) [95 % CI] | Change (%) | Verdict | n | Run ids |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| go | go-gorm/gorm | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| node | nestjs/nest | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| python | sqlalchemy/sqlalchemy | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| jvm | spring-projects/spring-data-relational | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| pg | wagtail/wagtail | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
+| Project | Repository | Standard median (s) | pit median (s) | Change (s) [95 % CI] | Change (%) | Verdict | n | Run ids | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| go | go-gorm/gorm | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
+| node | nestjs/nest | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
+| python | sqlalchemy/sqlalchemy | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
+| jvm | spring-projects/spring-data-relational | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
+| pg | wagtail/wagtail | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |

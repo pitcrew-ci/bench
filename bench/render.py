@@ -501,7 +501,13 @@ SIDE_BY_SIDE_TEXT = (
     "The standard job uses the latest actions and the built-in caches of the latest tools. "
     "The pit job adds only the recipes that pit ships. "
     "A negative change means that the pit job is faster. "
-    "The queue time is recorded and is not part of the result."
+    "The queue time is recorded and is not part of the result. "
+    "The main row of a project uses all pairs. "
+    "A second row uses only the pairs where both jobs ran on the same cpu model, when there are 5 or more. "
+    "The notes column counts failed jobs (a job that needed a re-run counts as failed), "
+    "pairs with different or unknown cpu models, and skipped pairs. "
+    "In the go pair, the pit job mixes the stable file times with its own cache layer, "
+    "so its gain is the sum of both."
 )
 
 

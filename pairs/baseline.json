@@ -67,7 +67,7 @@
   "kind": "recipe",
   "question": "Does the runner read service health on a new schedule?",
   "source": "https://github.com/actions/runner/releases/tag/v2.338.2",
-  "finding": "Not found in the notes of the 12 newest runner releases. The standard job keeps the health options of the GitHub documentation example. The pit job polls every 0.1 s.",
+  "finding": "Not found in the notes of the 12 newest runner releases. The standard job keeps the health options of the GitHub documentation example. The pit job polls every 0.1 s. The standard job of the pg pair uses --health-interval 1s (the documented example has 10s), so it does not wait 10 s for the first check.",
   "default_in_latest": false,
   "decision": "keep in pit job"
  },
