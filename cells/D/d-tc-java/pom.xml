@@ -54,7 +54,7 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.6.1</version>
         <dependencies>
-          <!-- The provider is a plugin dependency. dependency:go-offline then fetches it. -->
+          <!-- The provider is a plugin dependency. prepare.sh fetches it with dependency:get. -->
           <dependency>
             <groupId>org.apache.maven.surefire</groupId>
             <artifactId>surefire-junit-platform</artifactId>
