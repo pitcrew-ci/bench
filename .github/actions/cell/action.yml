@@ -32,7 +32,7 @@ runs:
     # The action SHA is literal here. A composite action cannot read a JSON
     # file in a uses line. "bench check pins" compares it with bench.lock.json.
     - name: Install pit
-      uses: pitcrew-ci/action@57965f4f8affcd5d7f075b11db378e9822235f35 # v0.3.1
+      uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
       with:
         version: ${{ steps.lock.outputs.pit_version }}
     # The probe of pit telemetry is not tested on macOS. A failure there does not stop the cell.

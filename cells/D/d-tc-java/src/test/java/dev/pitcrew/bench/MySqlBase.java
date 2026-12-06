@@ -9,17 +9,17 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /** One container for each test class, single-statement commits. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class MySqlBase {
-  MySQLContainer<?> db;
+  MySQLContainer db;
 
   @BeforeAll
   void start() {
-    db = new MySQLContainer<>(DockerImageName.parse(System.getenv("BENCH_MYSQL_IMAGE")).asCompatibleSubstituteFor("mysql"));
+    db = new MySQLContainer(DockerImageName.parse(System.getenv("BENCH_MYSQL_IMAGE")).asCompatibleSubstituteFor("mysql"));
     Preset p = Preset.load("mysql");
     if (p != null) {
       p.apply(db);

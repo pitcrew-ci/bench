@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   t1:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -66,14 +66,15 @@ jobs:
           print("node_sha=" + lock["node_miss"]["sha256"])
           print("python_miss=" + lock["python_miss"])
           print("java_miss=" + lock["java_miss"])
+          print("pit_version=" + json.load(open("bench.lock.json"))["pit_version"])
           PY
       - name: Find the Go version of the tool cache
         id: hit
         run: echo "go=$(find "$RUNNER_TOOL_CACHE/go" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -n 1)" >> "$GITHUB_OUTPUT"
       - name: Install pit and record runner facts
-        uses: pitcrew-ci/action@57965f4f8affcd5d7f075b11db378e9822235f35 # v0.3.1
+        uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
         with:
-          version: 0.1.2
+          version: ${{ steps.lock.outputs.pit_version }}
       - name: Record runner facts
         run: |
           rm -rf "$RUNNER_TEMP/pitcrew"
@@ -117,7 +118,7 @@ jobs:
         run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.15'
       - name: Record t1-setup-python off
         run: >-
           python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-python"
@@ -139,7 +140,7 @@ jobs:
         run: echo "t=$(date +%s%N)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '26'
       - name: Record t1-setup-node off
         run: >-
           python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-node"
@@ -174,7 +175,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       - name: Record t1-setup-java off
         run: >-
           python3 -m bench step-span --out "$RUNNER_TEMP/bench-out-t1-setup-java"
@@ -258,7 +259,7 @@ jobs:
           if-no-files-found: warn
 
   t2-build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -292,7 +293,7 @@ jobs:
   t2:
     needs: [t1, t2-build]
     if: ${{ !cancelled() && needs.t2-build.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -328,7 +329,7 @@ jobs:
   tools:
     needs: [t2]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       fail-fast: false

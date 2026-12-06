@@ -45,7 +45,7 @@ permissions:
 jobs:
   r-rails:
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-rails') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -54,7 +54,7 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       pg_off:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
@@ -62,21 +62,21 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
       pg_pit:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c checkpoint_timeout=30min
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
         ports: ["5433:5432"]
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+          --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
-          ruby-version: '3.4'
+          ruby-version: '4.0'
       - uses: ./.github/actions/cell
         env:
           BENCH_SVC_OFF_ID: ${{ job.services.pg_off.id }}
@@ -91,7 +91,7 @@ jobs:
   r-wagtail:
     needs: [r-rails]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-wagtail') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -100,7 +100,7 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       pg_off:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
@@ -108,14 +108,14 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
       pg_pit:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c checkpoint_timeout=30min
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
         ports: ["5433:5432"]
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+          --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,7 +134,7 @@ jobs:
   r-keystone:
     needs: [r-wagtail]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-keystone') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -143,7 +143,7 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       pg_off:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
@@ -151,14 +151,14 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
       pg_pit:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c checkpoint_timeout=30min
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
         ports: ["5433:5432"]
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+          --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,7 +180,7 @@ jobs:
   r-sqlalchemy:
     needs: [r-keystone]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-sqlalchemy') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -189,7 +189,7 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       pg_off:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
@@ -197,14 +197,14 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
       pg_pit:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9   # postgres:17
+        image: postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e   # postgres:19
         command: -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c checkpoint_timeout=30min
         env:
           POSTGRES_INITDB_ARGS: --no-sync
           POSTGRES_PASSWORD: postgres
         ports: ["5433:5432"]
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
+          --tmpfs /var/lib/postgresql:rw,size=1g --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30 --label pit.garage=postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -222,7 +222,7 @@ jobs:
           job-index: ${{ matrix.job_index }}
   r-gorm:
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-gorm') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -242,7 +242,7 @@ jobs:
   r-spring:
     needs: [r-gorm]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-spring') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -262,7 +262,7 @@ jobs:
   r-laravel:
     needs: [r-spring]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-laravel') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -271,14 +271,14 @@ jobs:
         job_index: ${{ fromJSON(inputs.job_indexes) }}
     services:
       mysql_off:
-        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        image: mysql@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330   # mysql:9.7
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
         ports: ["3306:3306"]
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1 --silent" --health-interval 2s --health-timeout 5s --health-retries 30
       mysql_pit:
-        image: mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5   # mysql:8.4
+        image: mysql@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330   # mysql:9.7
         command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --performance-schema=OFF
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
@@ -303,7 +303,7 @@ jobs:
   r-nest-install:
     needs: [r-laravel]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'r-nest-install') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false

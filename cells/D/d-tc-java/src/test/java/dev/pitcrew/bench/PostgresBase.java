@@ -9,17 +9,17 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /** One container for each test class, single-statement commits. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class PostgresBase {
-  PostgreSQLContainer<?> db;
+  PostgreSQLContainer db;
 
   @BeforeAll
   void start() {
-    db = new PostgreSQLContainer<>(DockerImageName.parse(System.getenv("BENCH_PG_IMAGE")).asCompatibleSubstituteFor("postgres"));
+    db = new PostgreSQLContainer(DockerImageName.parse(System.getenv("BENCH_PG_IMAGE")).asCompatibleSubstituteFor("postgres"));
     Preset p = Preset.load("postgres");
     if (p != null) {
       p.apply(db);

@@ -1,8 +1,8 @@
 {
   "python": {
-    "version": "3.13.18",
-    "url": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tar.xz",
-    "sha256": "abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68"
+    "version": "3.15.2",
+    "url": "https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tar.xz",
+    "sha256": "8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de"
   },
   "go_miss": {
     "version": "1.21.13",
@@ -15,8 +15,8 @@
     "sha256": "5467ee62d6af1411d46b6a10e3fb5cacc92734dbcef465fea14e7b90993001c9"
   },
   "python_miss": "3.11.9",
-  "java_miss": "17.0.9",
-  "uv": "0.13.12",
+  "java_miss": "25.0.1",
+  "uv": "0.13.13",
   "pytest": "9.2.0",
   "pyperformance": "1.14.0"
 }

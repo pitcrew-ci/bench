@@ -37,7 +37,7 @@ start_box() {
   local name="$1" opts=()
   [ "$name" = x2k9nosync ] && opts=(--security-opt "seccomp=$PROFILE")
   docker rm -f "$name" >/dev/null 2>&1 || true
-  docker run -d --name "$name" "${opts[@]}" -v "$BIN:/golimits:ro" alpine:3.22 sleep infinity >/dev/null
+  docker run -d --name "$name" "${opts[@]}" -v "$BIN:/golimits:ro" alpine:3.25 sleep infinity >/dev/null
   docker exec "$name" mkdir -p /work
 }
 start_box x2k9off

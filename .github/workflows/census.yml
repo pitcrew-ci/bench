@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   plan:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 3
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -70,7 +70,7 @@ jobs:
           echo "pit_version=$version" >> "$GITHUB_OUTPUT"
       # The action SHA is literal here. "bench check pins" compares it with bench.lock.json.
       - name: Install pit
-        uses: pitcrew-ci/action@57965f4f8affcd5d7f075b11db378e9822235f35 # v0.3.1
+        uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
         with:
           version: ${{ steps.lock.outputs.pit_version }}
       # A failure or a time-out of the snapshot does not stop the job. The job then uploads

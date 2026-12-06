@@ -107,7 +107,7 @@ if [ "${K5_COMPOSE:-0}" = 1 ]; then
   cat >"$d/compose.yaml" <<'YAML'
 services:
   probe:
-    image: alpine:3.22
+    image: alpine:3.25
     command: ["/gofsync", "probe"]
     volumes: ["./gofsync:/gofsync:ro"]
     security_opt: ["seccomp=${PIT_SECCOMP_PROFILE}"]

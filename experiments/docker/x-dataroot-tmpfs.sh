@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # x-dataroot-tmpfs: the Docker data-root on disk (off) or on a 6 GiB tmpfs.
 # Metrics per round, from an empty data-root:
-#   pull_ms:     pull of postgres:17, node:22, redis:7, mongo:8 (one after another)
+#   pull_ms:     pull of postgres:17, node:22, redis:8, mongo:8 (one after another)
 #   healthy_ms:  docker run of postgres:17 to the health status "healthy"
 #   build_ms:    docker build --no-cache of a small apt-get install Dockerfile
 #   tmpfs_used_mb, mem_avail_mb: RAM headroom after the round
@@ -9,7 +9,7 @@ set -euo pipefail
 # shellcheck source=experiments/docker/lib.sh
 source "$(dirname "$0")/lib.sh"
 EXP=x-dataroot-tmpfs
-IMAGES=(postgres:17 node:22 redis:7 mongo:8)
+IMAGES=(postgres:17 node:22 redis:8 mongo:8)
 
 round() {
   local variant="$1" t0 t1 h
