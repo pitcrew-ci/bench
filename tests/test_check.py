@@ -170,8 +170,11 @@ if __name__ == "__main__":
 
 
 FAKE_PIT = """#!/usr/bin/env python3
+import os
 import sys
 
+with open(os.environ["FAKE_PIT_LOG"], "a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\\n")
 if sys.argv[3] != "postgres":
     sys.stderr.write('unknown preset "%s" (known: postgres, mysql)\\n' % sys.argv[3])
     sys.exit(2)
@@ -220,12 +223,27 @@ class PresetsTest(unittest.TestCase):
             with open(pit, "w") as handle:
                 handle.write(FAKE_PIT)
             os.chmod(pit, os.stat(pit).st_mode | stat.S_IXUSR)
+            write(tmp, "images.lock.json", json.dumps({"postgres": {"image": "postgres", "tag": "19", "digest": DIGEST}}))
+            self.log = os.path.join(tmp, "pit.log")
+            os.environ["FAKE_PIT_LOG"] = self.log
             write(tmp, "cells/S/s-postgres/cell.json", json.dumps({"id": "s-postgres", "suite": "S", "variants": [{"id": "off"}, {"id": "preset"}, {"id": "command"}]}))
             write(tmp, ".github/workflows/suite-services.yml", WORKFLOW % (DIGEST, password, folder, DIGEST))
-            return check.check_presets(tmp, pit)
+            errors = check.check_presets(tmp, pit)
+            with open(self.log) as handle:
+                self.log_text = handle.read()
+            return errors
 
     def test_equal(self):
         self.assertEqual(self.run_check(), [])
+
+    def test_postgres_version_comes_from_images_lock(self):
+        self.run_check()
+        self.assertIn("garage preset postgres --format services --version 19", self.log_text)
+
+    def test_preset_version_none_for_other_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "images.lock.json", json.dumps({"postgres": {"image": "postgres", "tag": "19", "digest": DIGEST}}))
+            self.assertIsNone(check.preset_version(tmp, "mysql"))
 
     def test_service_without_a_pit_preset_is_skipped(self):
         import stat
@@ -235,6 +253,8 @@ class PresetsTest(unittest.TestCase):
             with open(pit, "w") as handle:
                 handle.write(FAKE_PIT)
             os.chmod(pit, os.stat(pit).st_mode | stat.S_IXUSR)
+            write(tmp, "images.lock.json", "{}")
+            os.environ["FAKE_PIT_LOG"] = os.path.join(tmp, "pit.log")
             write(tmp, "cells/S/s-etcd/cell.json", json.dumps({"id": "s-etcd", "suite": "S", "variants": [{"id": "off"}, {"id": "tmpfs"}, {"id": "command"}]}))
             write(tmp, ".github/workflows/suite-services.yml", "jobs: {}\n")
             self.assertEqual(check.check_presets(tmp, pit), [])
@@ -244,6 +264,31 @@ class PresetsTest(unittest.TestCase):
 
     def test_tmpfs_differs(self):
         self.assertTrue(any("--tmpfs" in e for e in self.run_check(folder="/data")))
+
+
+class RunnerLabelTest(unittest.TestCase):
+    def errors(self, name, label):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "bench.lock.json", json.dumps({"runner_label": "ubuntu-26.04"}))
+            write(tmp, ".github/workflows/" + name, "jobs:\n  a:\n    runs-on: %s\n" % label)
+            return check.check_runner_labels(tmp)
+
+    def test_suite_label_equal(self):
+        self.assertEqual(self.errors("suite-host.yml", "ubuntu-26.04"), [])
+
+    def test_suite_label_differs(self):
+        errors = self.errors("suite-host.yml", "ubuntu-24.04")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("differs from runner_label", errors[0])
+
+    def test_pair_file_is_checked(self):
+        self.assertEqual(len(self.errors("pair-go.yml", "ubuntu-24.04")), 1)
+
+    def test_experiment_file_is_not_checked(self):
+        self.assertEqual(self.errors("experiments-x.yml", "ubuntu-24.04"), [])
+
+    def test_expression_is_not_checked(self):
+        self.assertEqual(self.errors("suite-host.yml", "${{ matrix.label }}"), [])
 
 
 class UpstreamsTest(unittest.TestCase):
