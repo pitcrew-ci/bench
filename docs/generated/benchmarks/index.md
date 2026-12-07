@@ -17,16 +17,16 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `h-files` | H | Small files, one fsync for each file | this page | nosync: gain; tmpfs: gain | gain; gain |
 | `h-pg-host` | H | PostgreSQL from the runner image, pgbench and DDL loop | this page | nosync: gain; tmpfs: gain | gain; gain |
 | `h-pg-commit` | H | PostgreSQL from the runner image, one INSERT in each transaction (commit bound) | this page | nosync: gain; tmpfs: gain | gain; gain |
-| `s-postgres` | S | PostgreSQL 17 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
-| `s-mysql` | S | MySQL 8.4 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
-| `s-mariadb` | S | MariaDB 11 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
+| `s-postgres` | S | PostgreSQL 19 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
+| `s-mysql` | S | MySQL 9.7 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
+| `s-mariadb` | S | MariaDB 12 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
 | `s-redis` | S | Redis 8 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: gain | no clear difference; slower |
-| `s-valkey` | S | Valkey 8 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: gain | no clear difference; slower |
-| `s-mongodb` | S | MongoDB 8 services container | [services](/benchmarks/services/) | preset: gain | gain |
-| `s-elasticsearch` | S | Elasticsearch 8 services container | [services](/benchmarks/services/) | preset: gain | gain |
-| `s-opensearch` | S | OpenSearch 2 services container | [services](/benchmarks/services/) | preset: gain | gain |
+| `s-valkey` | S | Valkey 9 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: gain | no clear difference; slower |
+| `s-mongodb` | S | MongoDB 9 services container | [services](/benchmarks/services/) | preset: gain | gain |
+| `s-elasticsearch` | S | Elasticsearch 9 services container | [services](/benchmarks/services/) | preset: gain | gain |
+| `s-opensearch` | S | OpenSearch 3 services container | [services](/benchmarks/services/) | preset: gain | gain |
 | `s-rabbitmq` | S | RabbitMQ 4 services container | [services](/benchmarks/services/) | tmpfs: gain | gain |
-| `s-etcd` | S | etcd 3.6 services container | [services](/benchmarks/services/) | tmpfs: gain; command: gain | gain; gain |
+| `s-etcd` | S | etcd 3.7 services container | [services](/benchmarks/services/) | tmpfs: gain; command: gain | gain; gain |
 | `s-redpanda` | S | Redpanda 26.3 services container | [services](/benchmarks/services/) | tmpfs: gain; dev: gain | no clear difference; no clear difference |
 | `s-cassandra` | S | Cassandra 5 services container | [services](/benchmarks/services/) | tmpfs: small gain; command: small gain | no clear difference; no clear difference |
 | `s-clickhouse` | S | ClickHouse 26.11 services container | [services](/benchmarks/services/) | tmpfs: unknown | gain |
