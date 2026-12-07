@@ -1,0 +1,450 @@
+{
+ "schema": "pitcrew-bench-side-by-side/1",
+ "campaign": "2026-12-pit-0.4.4-u26",
+ "generated_at": "2026-12-07T06:50:37Z",
+ "runner_label": "ubuntu-26.04",
+ "pit_version": "0.4.4",
+ "action_tag": "v0.4.5",
+ "runs": [
+  {
+   "run_id": "47753888131",
+   "round": 1,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r1",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47754903465",
+   "round": 2,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r2",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47755954235",
+   "round": 3,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r3",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47757010236",
+   "round": 4,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r4",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47758054696",
+   "round": 5,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r5",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47759082096",
+   "round": 6,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r6",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47760079622",
+   "round": 7,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r7",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47761133718",
+   "round": 8,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r8",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47762196199",
+   "round": 9,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r9",
+   "conclusion": "success"
+  },
+  {
+   "run_id": "47763275532",
+   "round": 10,
+   "attempt": 1,
+   "title": "side-by-side 2026-12-pit-0.4.4-u26 r10",
+   "conclusion": "success"
+  }
+ ],
+ "skipped": [],
+ "projects": [
+  {
+   "project": "go",
+   "treated_side": "pit",
+   "n": 10,
+   "standard": {
+    "median_s": 12.0,
+    "p95_s": 20.55
+   },
+   "treated": {
+    "median_s": 13.5,
+    "p95_s": 20.1
+   },
+   "delta": {
+    "median_s": 2.0,
+    "ci": [
+     -4.0,
+     4.0
+    ],
+    "share": 0.167
+   },
+   "verdict": "no clear difference",
+   "run_ids": [
+    "47753888131",
+    "47754903465",
+    "47755954235",
+    "47757010236",
+    "47758054696",
+    "47759082096",
+    "47760079622",
+    "47761133718",
+    "47762196199",
+    "47763275532"
+   ],
+   "failed": {
+    "standard": 0,
+    "treated": 0
+   },
+   "cpu_mismatch": 8,
+   "cpu_unknown": 0,
+   "skipped": [],
+   "same_cpu": null,
+   "queue": {
+    "standard_median_s": 2.0,
+    "treated_median_s": 2.0
+   },
+   "steps": {
+    "standard": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 1.0,
+     "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5": 3.0,
+     "Install": 1.0,
+     "Test": 3.0,
+     "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    },
+    "treated": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 1.0,
+     "Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 1.0,
+     "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5": 1.0,
+     "Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9": 2.0,
+     "Install": 1.0,
+     "Test": 3.0,
+     "Post Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9": 0.0,
+     "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5": 0.0,
+     "Post Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    }
+   }
+  },
+  {
+   "project": "node",
+   "treated_side": "pit",
+   "n": 10,
+   "standard": {
+    "median_s": 33.0,
+    "p95_s": 36.55
+   },
+   "treated": {
+    "median_s": 24.0,
+    "p95_s": 29.55
+   },
+   "delta": {
+    "median_s": -9.0,
+    "ci": [
+     -13.0,
+     -1.5
+    ],
+    "share": -0.273
+   },
+   "verdict": "gain",
+   "run_ids": [
+    "47753888131",
+    "47754903465",
+    "47755954235",
+    "47757010236",
+    "47758054696",
+    "47759082096",
+    "47760079622",
+    "47761133718",
+    "47762196199",
+    "47763275532"
+   ],
+   "failed": {
+    "standard": 0,
+    "treated": 0
+   },
+   "cpu_mismatch": 8,
+   "cpu_unknown": 0,
+   "skipped": [],
+   "same_cpu": null,
+   "queue": {
+    "standard_median_s": 2.0,
+    "treated_median_s": 2.0
+   },
+   "steps": {
+    "standard": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 2.0,
+     "Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce": 4.5,
+     "Install": 13.0,
+     "Build": 10.0,
+     "Post Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    },
+    "treated": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 2.0,
+     "Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 1.0,
+     "Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce": 1.5,
+     "Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9": 3.5,
+     "Install": "skipped",
+     "Build": 11.0,
+     "Post Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9": 0.0,
+     "Post Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce": 0.0,
+     "Post Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    }
+   }
+  },
+  {
+   "project": "python",
+   "treated_side": "pit",
+   "n": 10,
+   "standard": {
+    "median_s": 94.0,
+    "p95_s": 100.1
+   },
+   "treated": {
+    "median_s": 99.0,
+    "p95_s": 101.65
+   },
+   "delta": {
+    "median_s": 4.0,
+    "ci": [
+     -2.0,
+     7.0
+    ],
+    "share": 0.043
+   },
+   "verdict": "no clear difference",
+   "run_ids": [
+    "47753888131",
+    "47754903465",
+    "47755954235",
+    "47757010236",
+    "47758054696",
+    "47759082096",
+    "47760079622",
+    "47761133718",
+    "47762196199",
+    "47763275532"
+   ],
+   "failed": {
+    "standard": 0,
+    "treated": 0
+   },
+   "cpu_mismatch": 7,
+   "cpu_unknown": 0,
+   "skipped": [],
+   "same_cpu": null,
+   "queue": {
+    "standard_median_s": 2.0,
+    "treated_median_s": 2.0
+   },
+   "steps": {
+    "standard": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 2.0,
+     "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 3.0,
+     "Install": 36.5,
+     "Test": 47.5,
+     "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    },
+    "treated": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 2.5,
+     "Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 1.0,
+     "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 3.0,
+     "Install": 37.0,
+     "Test": 50.0,
+     "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 0.0,
+     "Post Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    }
+   }
+  },
+  {
+   "project": "jvm",
+   "treated_side": "pit",
+   "n": 10,
+   "standard": {
+    "median_s": 123.0,
+    "p95_s": 137.0
+   },
+   "treated": {
+    "median_s": 121.5,
+    "p95_s": 137.4
+   },
+   "delta": {
+    "median_s": -1.0,
+    "ci": [
+     -12.0,
+     8.0
+    ],
+    "share": -0.008
+   },
+   "verdict": "no clear difference",
+   "run_ids": [
+    "47753888131",
+    "47754903465",
+    "47755954235",
+    "47757010236",
+    "47758054696",
+    "47759082096",
+    "47760079622",
+    "47761133718",
+    "47762196199",
+    "47763275532"
+   ],
+   "failed": {
+    "standard": 0,
+    "treated": 0
+   },
+   "cpu_mismatch": 8,
+   "cpu_unknown": 0,
+   "skipped": [],
+   "same_cpu": null,
+   "queue": {
+    "standard_median_s": 2.0,
+    "treated_median_s": 2.0
+   },
+   "steps": {
+    "standard": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 2.0,
+     "Run actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880": 2.5,
+     "Install": 50.0,
+     "Test": 62.5,
+     "Post Run actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    },
+    "treated": {
+     "Set up job": 2.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 1.0,
+     "Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 1.0,
+     "Run actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880": 2.5,
+     "Install": 51.0,
+     "Test": 59.5,
+     "Post Run actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880": 0.0,
+     "Post Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    }
+   }
+  },
+  {
+   "project": "pg",
+   "treated_side": "pit",
+   "n": 10,
+   "standard": {
+    "median_s": 130.0,
+    "p95_s": 151.2
+   },
+   "treated": {
+    "median_s": 126.0,
+    "p95_s": 142.2
+   },
+   "delta": {
+    "median_s": -12.5,
+    "ci": [
+     -25.5,
+     10.0
+    ],
+    "share": -0.096
+   },
+   "verdict": "no clear difference",
+   "run_ids": [
+    "47753888131",
+    "47754903465",
+    "47755954235",
+    "47757010236",
+    "47758054696",
+    "47759082096",
+    "47760079622",
+    "47761133718",
+    "47762196199",
+    "47763275532"
+   ],
+   "failed": {
+    "standard": 0,
+    "treated": 0
+   },
+   "cpu_mismatch": 7,
+   "cpu_unknown": 0,
+   "skipped": [],
+   "same_cpu": null,
+   "queue": {
+    "standard_median_s": 2.0,
+    "treated_median_s": 2.0
+   },
+   "steps": {
+    "standard": {
+     "Set up job": 1.0,
+     "Initialize containers": 9.5,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3.0,
+     "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 4.0,
+     "Install": 27.5,
+     "Test": 77.5,
+     "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Stop containers": 0.0,
+     "Complete job": 0.0
+    },
+    "treated": {
+     "Set up job": 1.0,
+     "Runner facts": 0.0,
+     "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3.0,
+     "Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 1.0,
+     "Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 5.5,
+     "Install": 18.0,
+     "Start the database": 5.0,
+     "Test": 90.5,
+     "Post Run actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": 0.0,
+     "Post Run pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926": 0.0,
+     "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0.0,
+     "Complete job": 0.0
+    }
+   }
+  }
+ ]
+}

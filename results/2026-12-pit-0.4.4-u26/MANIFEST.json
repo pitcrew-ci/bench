@@ -1,0 +1,55 @@
+{
+ "campaign": "2026-12-pit-0.4.4-u26",
+ "generated_at": "2026-12-07T06:49:49Z",
+ "artifacts": 812,
+ "samples": 5979,
+ "workflow_run_ids": [
+  "47664962304",
+  "47692627943",
+  "47702159935"
+ ],
+ "bench_commit": "b31902a4fe9d9a9e4b3f0b93a1d5fc7f1f96fbce",
+ "pit_version": "0.4.4",
+ "runner_label": "ubuntu-26.04",
+ "action_tag": "v0.4.5",
+ "action_ref": "f37906f0b9014f1b8df9f71e3e8d0a1181423926",
+ "archive_sha256": "c46c1f07a5ca3ad6f56cb0ad54de134a9c07e8e76fefcb86a32a59930146e015",
+ "skipped": [
+  {
+   "folder": "47664962304/bench-2026-12-pit-0.4.4-u26-w1-d-tc-java-4",
+   "reason": "no job.json"
+  }
+ ],
+ "runs": [
+  {
+   "run_id": "47702159935",
+   "title": "campaign 2026-12-pit-0.4.4-u26 w3",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 271,
+   "unique_names": 271,
+   "downloaded": 271,
+   "superseded": 0
+  },
+  {
+   "run_id": "47692627943",
+   "title": "campaign 2026-12-pit-0.4.4-u26 w2",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 271,
+   "unique_names": 271,
+   "downloaded": 271,
+   "superseded": 0
+  },
+  {
+   "run_id": "47664962304",
+   "title": "campaign 2026-12-pit-0.4.4-u26 w1",
+   "attempt": 1,
+   "conclusion": "failure",
+   "bench_artifacts": 271,
+   "unique_names": 271,
+   "downloaded": 271,
+   "superseded": 0
+  }
+ ]
+}

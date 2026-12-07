@@ -9,12 +9,12 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 
 Each project runs two jobs in one workflow run on the same commit. The standard job uses the latest actions and the built-in caches of the latest tools. The pit job adds only the recipes that pit ships. A negative change means that the pit job is faster. The queue time is recorded and is not part of the result. The main row of a project uses all pairs. A second row uses only the pairs where both jobs ran on the same cpu model, when there are 5 or more. The notes column counts failed jobs (a job that needed a re-run counts as failed), pairs with different or unknown cpu models, and skipped pairs. In the go pair, the pit job mixes the stable file times with its own cache layer, so its gain is the sum of both.
 
-Not measured.
+Label: measured on GitHub-hosted runners (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04).
 
 | Project | Repository | Standard median (s) | pit median (s) | Change (s) [95 % CI] | Change (%) | Verdict | n | Run ids | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| go | go-gorm/gorm | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| node | nestjs/nest | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| python | sqlalchemy/sqlalchemy | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| jvm | spring-projects/spring-data-relational | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
-| pg | wagtail/wagtail | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured | Not measured |
+| go | go-gorm/gorm | 12.00 | 13.50 | 2.00 [-4.00, 4.00] | 16.7 % | no clear difference | 10 | 47753888131, 47754903465, 47755954235, 47757010236, 47758054696, 47759082096, 47760079622, 47761133718, 47762196199, 47763275532 | failed: standard 0, pit 0; cpu mismatch: 8; cpu unknown: 0; skipped: 0 |
+| node | nestjs/nest | 33.00 | 24.00 | -9.00 [-13.00, -1.50] | -27.3 % | gain | 10 | 47753888131, 47754903465, 47755954235, 47757010236, 47758054696, 47759082096, 47760079622, 47761133718, 47762196199, 47763275532 | failed: standard 0, pit 0; cpu mismatch: 8; cpu unknown: 0; skipped: 0 |
+| python | sqlalchemy/sqlalchemy | 94.00 | 99.00 | 4.00 [-2.00, 7.00] | 4.3 % | no clear difference | 10 | 47753888131, 47754903465, 47755954235, 47757010236, 47758054696, 47759082096, 47760079622, 47761133718, 47762196199, 47763275532 | failed: standard 0, pit 0; cpu mismatch: 7; cpu unknown: 0; skipped: 0 |
+| jvm | spring-projects/spring-data-relational | 123.00 | 121.50 | -1.00 [-12.00, 8.00] | -0.8 % | no clear difference | 10 | 47753888131, 47754903465, 47755954235, 47757010236, 47758054696, 47759082096, 47760079622, 47761133718, 47762196199, 47763275532 | failed: standard 0, pit 0; cpu mismatch: 8; cpu unknown: 0; skipped: 0 |
+| pg | wagtail/wagtail | 130.00 | 126.00 | -12.50 [-25.50, 10.00] | -9.6 % | no clear difference | 10 | 47753888131, 47754903465, 47755954235, 47757010236, 47758054696, 47759082096, 47760079622, 47761133718, 47762196199, 47763275532 | failed: standard 0, pit 0; cpu mismatch: 7; cpu unknown: 0; skipped: 0 |

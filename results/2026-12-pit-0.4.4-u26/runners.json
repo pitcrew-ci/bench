@@ -1,0 +1,32 @@
+{
+ "snapshots": 812,
+ "cpu_model": {
+  "AMD EPYC 9V45 96-Core Processor": 120,
+  "AMD EPYC 7763 64-Core Processor": 247,
+  "INTEL(R) XEON(R) PLATINUM 8573C": 67,
+  "Intel(R) Xeon(R) 6975P-C": 93,
+  "AMD EPYC 9V74 80-Core Processor": 251,
+  "Intel(R) Xeon(R) 6973P-C": 14,
+  "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 20
+ },
+ "memory_mb": {
+  "15983": 617,
+  "15982": 101,
+  "15700": 93,
+  "15987": 1
+ },
+ "kernel": {
+  "7.0.0-1020-azure": 719,
+  "7.0.0-1018-aws": 93
+ },
+ "image_version": {
+  "20261129.15.1": 803,
+  "local": 9
+ },
+ "fsync_rate": {
+  "min": 323.384,
+  "p50": 3569.442,
+  "max": 8321.044,
+  "values": 1504
+ }
+}
