@@ -66,7 +66,7 @@
  {
   "id": "s-postgres",
   "suite": "S",
-  "title": "PostgreSQL 17 services container",
+  "title": "PostgreSQL 19 services container",
   "variants": [
    "off",
    "preset",
@@ -82,7 +82,7 @@
  {
   "id": "s-mysql",
   "suite": "S",
-  "title": "MySQL 8.4 services container",
+  "title": "MySQL 9.7 services container",
   "variants": [
    "off",
    "preset",
@@ -98,7 +98,7 @@
  {
   "id": "s-mariadb",
   "suite": "S",
-  "title": "MariaDB 11 services container",
+  "title": "MariaDB 12 services container",
   "variants": [
    "off",
    "preset",
@@ -131,7 +131,7 @@
  {
   "id": "s-valkey",
   "suite": "S",
-  "title": "Valkey 8 services container",
+  "title": "Valkey 9 services container",
   "variants": [
    "off",
    "preset",
@@ -148,7 +148,7 @@
  {
   "id": "s-mongodb",
   "suite": "S",
-  "title": "MongoDB 8 services container",
+  "title": "MongoDB 9 services container",
   "variants": [
    "off",
    "preset"
@@ -163,7 +163,7 @@
  {
   "id": "s-elasticsearch",
   "suite": "S",
-  "title": "Elasticsearch 8 services container",
+  "title": "Elasticsearch 9 services container",
   "variants": [
    "off",
    "preset"
@@ -178,7 +178,7 @@
  {
   "id": "s-opensearch",
   "suite": "S",
-  "title": "OpenSearch 2 services container",
+  "title": "OpenSearch 3 services container",
   "variants": [
    "off",
    "preset"
@@ -208,7 +208,7 @@
  {
   "id": "s-etcd",
   "suite": "S",
-  "title": "etcd 3.6 services container",
+  "title": "etcd 3.7 services container",
   "variants": [
    "off",
    "tmpfs",
