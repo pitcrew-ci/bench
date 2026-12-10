@@ -178,19 +178,47 @@ class ExperimentWorkflowTest(unittest.TestCase):
         parts = re.split(r"(?m)^  ([a-z0-9-]+):\n", body)
         return {parts[i]: parts[i + 1] for i in range(1, len(parts), 2)}
 
+    CACHE_STEP = re.compile(r"      - uses: actions/cache@[0-9a-f]{40} # \S+\n        with:\n          path: \|\n(?:            .*\n)+          key: .*\n")
+
+    def plain(self, job):
+        """Return a job without its cache step, its env block and its cache inputs of setup-*."""
+        job = self.CACHE_STEP.sub("", job)
+        job = re.sub(r"    env:\n(?:      .*\n)+", "", job)
+        job = re.sub(r"(?m)^          cache(-dependency-path)?: .*\n", "", job)
+        return re.sub(r"(?m)^  [a-z0-9-]+:\n", "  job:\n", job, count=1).rstrip()
+
     def test_each_experiment_is_standard_plus_one_setting(self):
         for iid, (project, env) in EXPERIMENTS.items():
             jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
             self.assertEqual(sorted(jobs), sorted(["standard", iid]), iid)
             base = self.jobs(self.read("pair-%s.yml" % project))["standard"]
-            self.assertEqual(jobs["standard"].rstrip(), base.rstrip(), iid)
             treated = jobs[iid]
             for name in env:
                 self.assertIn("      %s:" % name, treated)
-            removed = re.sub(r"    env:\n(?:      .*\n)+", "", treated)
-            self.assertEqual(removed.rstrip(), base.rstrip(), iid)
+            self.assertNotIn("    env:", jobs["standard"])
+            self.assertEqual(self.plain(jobs["standard"]), self.plain(base), iid)
+            self.assertEqual(self.plain(treated), self.plain(base), iid)
             self.assertNotIn("needs:", jobs["standard"])
             self.assertNotIn("pitcrew-ci/action@", jobs[iid])
+
+    def test_caches_have_the_side_name_and_the_salt(self):
+        for iid in EXPERIMENTS:
+            jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
+            for side, job in jobs.items():
+                keys = re.findall(r"(?m)^          key: (.*)$", job)
+                self.assertEqual(len(keys), 1, (iid, side))
+                self.assertIn("pair-x-%s-%s-" % (iid, side), keys[0], (iid, side))
+                self.assertIn("${{ inputs.salt }}", keys[0], (iid, side))
+                self.assertNotIn("restore-keys", job, (iid, side))
+                # The built-in cache of a setup action has no key we control.
+                for value in re.findall(r"(?m)^          cache: (.*)$", job):
+                    self.assertEqual(value, "false", (iid, side))
+                self.assertNotIn("cache-dependency-path", job, (iid, side))
+        keys = set()
+        for iid in EXPERIMENTS:
+            for job in self.jobs(self.read("pair-x-%s.yml" % iid)).values():
+                keys.update(re.findall(r"(?m)^          key: (.*)$", job))
+        self.assertEqual(len(keys), 2 * len(EXPERIMENTS))
 
     def test_experiment_actions_are_pinned_like_the_pairs(self):
         known = set()

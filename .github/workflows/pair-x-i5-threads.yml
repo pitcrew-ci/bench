@@ -3,6 +3,7 @@ name: pair-x-i5-threads
 # Suite P experiment i5-threads, on the project python (sqlalchemy/sqlalchemy). Two jobs run in
 # parallel on the same commit: standard (the same job as in pair-python.yml) and
 # i5-threads (the same job plus one setting). The setting: Thread caps for native libraries: OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and OMP_WAIT_POLICY.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
 # The job name of the treated side is the idea id, so the collector reads it as the treated side.
 
 on:
@@ -12,7 +13,7 @@ on:
         type: string
         required: true
       salt:
-        description: Not used by the jobs. It keeps the same inputs as the other pair workflows
+        description: Changes the key of the caches of both sides
         type: string
         default: ''
 
@@ -35,8 +36,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-i5-threads-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pyproject.toml') }}
       - name: Install
         run: python -m pip install pytest pytest-xdist -e .
       - name: Test
@@ -61,8 +65,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
-          cache: pip
-          cache-dependency-path: pyproject.toml
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-i5-threads-i5-threads-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pyproject.toml') }}
       - name: Install
         run: python -m pip install pytest pytest-xdist -e .
       - name: Test

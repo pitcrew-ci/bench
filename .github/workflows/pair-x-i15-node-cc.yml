@@ -3,6 +3,7 @@ name: pair-x-i15-node-cc
 # Suite P experiment i15-node-cc, on the project node (nestjs/nest). Two jobs run in
 # parallel on the same commit: standard (the same job as in pair-node.yml) and
 # i15-node-cc (the same job plus one setting). The setting: The Node compile cache: NODE_COMPILE_CACHE points to a folder in /tmp.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
 # The job name of the treated side is the idea id, so the collector reads it as the treated side.
 
 on:
@@ -12,7 +13,7 @@ on:
         type: string
         required: true
       salt:
-        description: Not used by the jobs. It keeps the same inputs as the other pair workflows
+        description: Changes the key of the caches of both sides
         type: string
         default: ''
 
@@ -35,7 +36,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-i15-node-cc-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('package-lock.json') }}
       - name: Install
         run: npm ci --legacy-peer-deps --loglevel=error
       - name: Build
@@ -58,7 +63,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-i15-node-cc-i15-node-cc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('package-lock.json') }}
       - name: Install
         run: npm ci --legacy-peer-deps --loglevel=error
       - name: Build
