@@ -71,3 +71,22 @@ smoke run of the suite did not run yet.
 | `python` | `sqlalchemy/sqlalchemy` | `3aeaa68b50c695ea57644758df5c99f8ca027dd9` | MIT | 2026-12-06 | ready |
 | `jvm` | `spring-projects/spring-data-relational` | `10365de3fe505f63f9df00ddf3c7d5dfc39f0170` | Apache-2.0 | 2026-12-06 | ready |
 | `pg` | `wagtail/wagtail` | `bf14d6cb3fecb54a67d0602a8942f2e044b3c71b` | BSD-3-Clause | 2026-12-06 | ready |
+
+## Suite P experiments
+
+An experiment pair `pair-x-<id>.yml` of suite P can use a project that is
+not one of the five pairs. The pin of each row is in the file of the pair.
+The date of each check is 2026-12-10. The project `BurntSushi/ripgrep` has
+the license `Unlicense OR MIT`. The pair uses the MIT option.
+
+| Experiment | Project | Pin | SPDX license | Checked | State |
+| --- | --- | --- | --- | --- | --- |
+| `i1-apt` | `tauri-apps/tauri` | `d44c1e4440a2ba216beeeae1e67b9ace241ba6f6` | Apache-2.0 | 2026-12-10 | ready |
+| `i2-postinstall` | `cypress-io/cypress-realworld-app` | `0729f68ac220f7cda4ad09c5693dba11d7c532c6` | MIT | 2026-12-10 | ready |
+| `i4-rust-env` | `BurntSushi/ripgrep` | `669cb4c755db20b26c3af3d923c042ae224c7496` | MIT | 2026-12-10 | ready |
+| `i10-eslint` | `cypress-io/cypress-realworld-app` | `0729f68ac220f7cda4ad09c5693dba11d7c532c6` | MIT | 2026-12-10 | ready |
+
+The pair `i1-apt` uses the list of apt packages of the CI of the project
+(`webkit2gtk-4.1` and `libayatana-appindicator3-dev`). The pairs `i2-postinstall`
+and `i10-eslint` use the same pin of one project. The pair `i10-eslint`
+installs without the Cypress binary on both sides, so that only the lint step differs.

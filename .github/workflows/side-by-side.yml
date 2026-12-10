@@ -109,3 +109,31 @@ jobs:
     with:
       campaign: ${{ inputs.campaign }}
       salt: ${{ inputs.salt }}
+  i1-apt:
+    needs: [i15-node-cc]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i1-apt,') }}
+    uses: ./.github/workflows/pair-x-i1-apt.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  i2-postinstall:
+    needs: [i1-apt]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i2-postinstall,') }}
+    uses: ./.github/workflows/pair-x-i2-postinstall.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  i4-rust-env:
+    needs: [i2-postinstall]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i4-rust-env,') }}
+    uses: ./.github/workflows/pair-x-i4-rust-env.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  i10-eslint:
+    needs: [i4-rust-env]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i10-eslint,') }}
+    uses: ./.github/workflows/pair-x-i10-eslint.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
