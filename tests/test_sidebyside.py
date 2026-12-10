@@ -43,11 +43,11 @@ def row(run_id, side, wall, attempt=1, conclusion="success", cpu="A", project="g
     }
 
 
-def rows_for(standard, treated, **kw):
+def rows_for(standard, treated, side="pit", **kw):
     rows = []
     for i, (a, b) in enumerate(zip(standard, treated), start=1):
         rows.append(row(i, "standard", a, **kw))
-        rows.append(row(i, "pit", b, **kw))
+        rows.append(row(i, side, b, **kw))
     return rows
 
 
@@ -115,6 +115,39 @@ class JobsTest(unittest.TestCase):
         entry = summary["projects"][0]
         self.assertEqual(entry["cpu_mismatch"], 1)
         self.assertEqual(entry["n"], 1)
+
+
+class TreatedSideTest(unittest.TestCase):
+    """An experiment pair has the treated side named by the idea id, not pit."""
+
+    def test_treated_side_other_than_pit(self):
+        rows = rows_for(range(100, 110), range(60, 70), side="i12-go-flags", project="i12-go-flags")
+        e = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="t", resamples=200)["projects"][0]
+        self.assertEqual(e["project"], "i12-go-flags")
+        self.assertEqual(e["treated_side"], "i12-go-flags")
+        self.assertEqual(e["n"], 10)
+        self.assertEqual(e["delta"]["median_s"], -40.0)
+        self.assertEqual(e["verdict"], "gain")
+
+    def test_treated_side_failure_is_counted(self):
+        rows = rows_for([100, 101], [60, 61], side="i5-threads", project="i5-threads")
+        rows[1]["conclusion"] = "failure"
+        data = sbs.pair_rows(rows)["i5-threads"]
+        self.assertEqual(data["treated"], "i5-threads")
+        self.assertEqual(data["failed"], {"standard": 0, "treated": 1})
+        self.assertEqual([p["run_id"] for p in data["pairs"]], ["2"])
+
+    def test_job_name_of_a_called_pair(self):
+        jobs = fixture("jobs-101.json")
+        jobs[2]["name"] = "i13-jvm / i13-jvm"
+        jobs[1]["name"] = "i13-jvm / standard"
+        rows, _ = sbs.parse_jobs(jobs, run_of(101), {})
+        self.assertEqual({(r["project"], r["side"]) for r in rows}, {("i13-jvm", "standard"), ("i13-jvm", "i13-jvm")})
+
+    def test_notes_name_the_treated_side(self):
+        rows = rows_for([100], [60], side="i15-node-cc", project="i15-node-cc")
+        e = sbs.summarize(rows, "c1", LOCK, [run_of(101)], [], now="t", resamples=50)["projects"][0]
+        self.assertIn("failed: standard 0, i15-node-cc 0;", sbs._notes(e))
 
 
 class FixRoundTest(unittest.TestCase):

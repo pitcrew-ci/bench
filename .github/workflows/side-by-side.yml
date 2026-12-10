@@ -4,6 +4,8 @@ name: side-by-side
 # The projects run one after the other, so at most 2 jobs run at the same time.
 # The run title is "side-by-side <campaign> r<round>". A run of a warm-up round has the
 # suffix " warmup" and the collector never selects it.
+# The input experiments names experiment pairs (pair-x-<id>.yml). They run after pg, one
+# after the other, and only when named. Each has the jobs standard and <id>.
 # A new salt gives the pit caches new keys. After a salt change, run a warm-up round
 # (warmup: true) for both jobs before the measured rounds.
 
@@ -30,6 +32,10 @@ on:
         default: go,node,python,jvm,pg
       salt:
         description: Changes the key of the pit caches. After a change, run a warm-up round first
+        type: string
+        default: ''
+      experiments:
+        description: Experiment pairs to run (ids separated by commas, no spaces; for example i5-threads,i12-go-flags). The default runs none
         type: string
         default: ''
 
@@ -72,6 +78,34 @@ jobs:
     needs: [jvm]
     if: ${{ !cancelled() && contains(format(',{0},', inputs.projects), ',pg,') }}
     uses: ./.github/workflows/pair-pg.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  i5-threads:
+    needs: [pg]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i5-threads,') }}
+    uses: ./.github/workflows/pair-x-i5-threads.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  i12-go-flags:
+    needs: [i5-threads]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i12-go-flags,') }}
+    uses: ./.github/workflows/pair-x-i12-go-flags.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  i13-jvm:
+    needs: [i12-go-flags]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i13-jvm,') }}
+    uses: ./.github/workflows/pair-x-i13-jvm.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+  i15-node-cc:
+    needs: [i13-jvm]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i15-node-cc,') }}
+    uses: ./.github/workflows/pair-x-i15-node-cc.yml
     with:
       campaign: ${{ inputs.campaign }}
       salt: ${{ inputs.salt }}

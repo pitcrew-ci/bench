@@ -193,7 +193,7 @@
   "kind": "idea",
   "question": "Does Maven 3.9.16 or setup-java set -ntp/-B in CI?",
   "source": "https://github.com/apache/maven/blob/maven-3.9.16/maven-embedder/src/main/java/org/apache/maven/cli/MavenCli.java",
-  "finding": "No. Maven 3.9.16 turns batch mode on only from the option -B, and MavenCli has no CI check. setup-java sets no Maven argument. The jvm pair command already has -B.",
+  "finding": "No. Maven 3.9.16 turns batch mode on only from the option -B, and MavenCli has no CI check. setup-java sets no Maven argument. The jvm pair command already has -B. Rechecked 2026-12-10: the wrapper of the suite P project uses Maven 3.10.0, and MavenCli of maven-3.10.3 also has no CI check and no default thread count.",
   "default_in_latest": false,
   "decision": "pair"
  },
@@ -211,7 +211,7 @@
   "kind": "idea",
   "question": "Does npm 11.20 or Node 26 enable the module compile cache by default?",
   "source": "https://github.com/nodejs/node/blob/v26.13.1/doc/api/module.md",
-  "finding": "No. The compile cache is on only when NODE_COMPILE_CACHE is set or module.enableCompileCache() is called. bin/npm-cli.js of npm 11.20.0 has no compile cache call.",
+  "finding": "No. The compile cache is on only when NODE_COMPILE_CACHE is set or module.enableCompileCache() is called. bin/npm-cli.js of npm 11.20.0 has no compile cache call. Rechecked 2026-12-10 on v26.15.0: the cache still needs NODE_COMPILE_CACHE or a call.",
   "default_in_latest": false,
   "decision": "pair"
  }

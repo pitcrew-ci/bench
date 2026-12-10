@@ -157,5 +157,71 @@ class PairWorkflowTest(unittest.TestCase):
             self.assertIn("uses: ./.github/workflows/pair-%s.yml" % name, text)
 
 
+EXPERIMENTS = {
+    "i5-threads": ("python", ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "OMP_WAIT_POLICY"]),
+    "i12-go-flags": ("go", ["GOFLAGS"]),
+    "i13-jvm": ("jvm", ["MAVEN_ARGS"]),
+    "i15-node-cc": ("node", ["NODE_COMPILE_CACHE"]),
+}
+
+
+class ExperimentWorkflowTest(unittest.TestCase):
+    """The experiment pairs pair-x-<id>.yml."""
+
+    def read(self, name):
+        with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as handle:
+            return handle.read()
+
+    def jobs(self, text):
+        """Return {job name: text of the job}."""
+        body = text[text.index("\njobs:\n") + 7:]
+        parts = re.split(r"(?m)^  ([a-z0-9-]+):\n", body)
+        return {parts[i]: parts[i + 1] for i in range(1, len(parts), 2)}
+
+    def test_each_experiment_is_standard_plus_one_setting(self):
+        for iid, (project, env) in EXPERIMENTS.items():
+            jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
+            self.assertEqual(sorted(jobs), sorted(["standard", iid]), iid)
+            base = self.jobs(self.read("pair-%s.yml" % project))["standard"]
+            self.assertEqual(jobs["standard"].rstrip(), base.rstrip(), iid)
+            treated = jobs[iid]
+            for name in env:
+                self.assertIn("      %s:" % name, treated)
+            removed = re.sub(r"    env:\n(?:      .*\n)+", "", treated)
+            self.assertEqual(removed.rstrip(), base.rstrip(), iid)
+            self.assertNotIn("needs:", jobs["standard"])
+            self.assertNotIn("pitcrew-ci/action@", jobs[iid])
+
+    def test_experiment_actions_are_pinned_like_the_pairs(self):
+        known = set()
+        for name in ("go", "node", "python", "jvm", "pg"):
+            known |= set(re.findall(r"uses: (\S+@[0-9a-f]{40}) # (\S+)", self.read("pair-%s.yml" % name)))
+        for iid in EXPERIMENTS:
+            text = self.read("pair-x-%s.yml" % iid)
+            uses = re.findall(r"uses: (\S+)(?: # (\S+))?", text)
+            self.assertTrue(uses)
+            for action, tag in uses:
+                self.assertIn((action, tag), known, iid)
+
+    def test_experiments_are_baseline_pairs(self):
+        with open(os.path.join(ROOT, "pairs", "baseline.json"), encoding="utf-8") as handle:
+            baseline = {e["id"]: e for e in json.load(handle)}
+        for iid in EXPERIMENTS:
+            self.assertEqual(baseline[iid]["decision"], "pair", iid)
+
+    def test_dispatcher_runs_experiments_only_when_named(self):
+        text = self.read("side-by-side.yml")
+        self.assertRegex(text, r"experiments:\n(?:        .*\n)*?        default: ''\n")
+        jobs = self.jobs(text)
+        self.assertEqual(jobs["i5-threads"].count("needs: [pg]"), 1)
+        previous = "pg"
+        for iid in EXPERIMENTS:
+            self.assertIn("needs: [%s]" % previous, jobs[iid])
+            self.assertIn("contains(format(',{0},', inputs.experiments), ',%s,')" % iid, jobs[iid])
+            self.assertIn("!cancelled()", jobs[iid])
+            self.assertIn("uses: ./.github/workflows/pair-x-%s.yml" % iid, jobs[iid])
+            previous = iid
+
+
 if __name__ == "__main__":
     unittest.main()

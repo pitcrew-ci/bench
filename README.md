@@ -110,6 +110,22 @@ image already has is not a pit gain.
    collector skips every warm-up round.
 4. Wait until the run is complete. Start the next round after that.
 
+Experiment pairs test one setting each. The file `pair-x-<id>.yml` has the
+job `standard` and the job `<id>`. The job `<id>` is the same job plus the
+one setting. The input `experiments` names them (ids separated by commas,
+no spaces). The default is empty, so no experiment runs. The experiments run
+after `pg`, one after the other. Set `projects` to an id that does not
+exist (for example `none`) to run only the experiments. The collector reads
+the job `<id>` as the treated side. An idea that the latest tools already do
+by default gets no pair; `pairs/baseline.json` has the reason.
+
+| Id | Project of the standard job | One setting of the treated job |
+| --- | --- | --- |
+| `i5-threads` | `python` | `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `OMP_WAIT_POLICY=PASSIVE` |
+| `i12-go-flags` | `go` | `GOFLAGS="-trimpath -vet=off"` |
+| `i13-jvm` | `jvm` | `MAVEN_ARGS="-B -ntp -T 1C"` |
+| `i15-node-cc` | `node` | `NODE_COMPILE_CACHE=/tmp/pit-cc` |
+
 The run title is `side-by-side <campaign> r<round>`. The collect workflow
 runs `python3 -m bench side-by-side` and writes `side-by-side.json` and
 `side-by-side-jobs.json` into the folder of the campaign. A pair needs two

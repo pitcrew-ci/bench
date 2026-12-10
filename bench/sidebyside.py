@@ -366,8 +366,8 @@ def _cells(e):
 
 def _notes(e):
     skipped = e.get("skipped") or []
-    text = "failed: standard %d, pit %d; cpu mismatch: %d; cpu unknown: %d; skipped: %d" % (
-        e["failed"]["standard"], e["failed"]["treated"], e["cpu_mismatch"], e.get("cpu_unknown", 0), len(skipped),
+    text = "failed: standard %d, %s %d; cpu mismatch: %d; cpu unknown: %d; skipped: %d" % (
+        e["failed"]["standard"], e.get("treated_side") or "pit", e["failed"]["treated"], e["cpu_mismatch"], e.get("cpu_unknown", 0), len(skipped),
     )
     if skipped:
         text += " (%s)" % ", ".join("%s %s" % (s["run_id"], s["reason"]) for s in skipped)
