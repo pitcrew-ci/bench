@@ -3,6 +3,7 @@ name: pair-x-i2-postinstall
 # Suite P experiment i2-postinstall, on the project crwa (cypress-io/cypress-realworld-app). Two jobs run in
 # parallel on the same commit: standard (the normal CI of a careful team) and
 # i2-postinstall (the same job plus one setting). The setting: Four environment variables skip the download of a test browser or binary and the git hook set-up during the install.
+# The standard side also caches the Cypress binary (~/.cache/Cypress), as the CI of the project does.
 # Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
 # The job name of the treated side is the idea id, so the collector reads it as the treated side.
 
@@ -35,11 +36,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version: '24.24.0'
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/yarn
+            ~/.cache/Cypress
           key: pair-x-i2-postinstall-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('yarn.lock') }}
       - name: Install
         run: yarn install --frozen-lockfile
@@ -63,7 +65,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version: '24.24.0'
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
