@@ -90,3 +90,13 @@ The pair `i1-apt` uses the list of apt packages of the CI of the project
 (`webkit2gtk-4.1` and `libayatana-appindicator3-dev`). The pairs `i2-postinstall`
 and `i10-eslint` use the same pin of one project. The pair `i10-eslint`
 installs without the Cypress binary on both sides, so that only the lint step differs.
+
+Note on the Node version of `i2-postinstall` and `i10-eslint`: the project
+`cypress-io/cypress-realworld-app` sets the engine range `^22.0.0 || ^24.0.0`
+in `package.json`, and `yarn install` fails on Node 26. The two pairs use the
+fallback of the plan: the latest Node 24 release (24.24.0 on 2026-12-10), the
+same exact version on both sides. The standard side of `i2-postinstall` also
+caches the Cypress binary (`~/.cache/Cypress`), because the CI of the project
+keeps the binary between its jobs. All other experiment pairs also name the
+exact version of their tool on both sides, so that the two sides never resolve
+to different patch versions.

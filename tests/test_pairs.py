@@ -228,6 +228,7 @@ class ExperimentWorkflowTest(unittest.TestCase):
             job = job.replace(flags, "")
         job = re.sub(r"    env:\n(?:      .*\n)+", "", job)
         job = re.sub(r"(?m)^          cache(-dependency-path)?: .*\n", "", job)
+        job = re.sub(r"(?m)^          (node|go|python|java)-version: .*\n", "", job)
         return re.sub(r"(?m)^  [a-z0-9-]+:\n", "  job:\n", job, count=1).rstrip()
 
     def test_each_experiment_is_standard_plus_one_setting(self):
@@ -275,6 +276,15 @@ class ExperimentWorkflowTest(unittest.TestCase):
             for job in self.jobs(self.read("pair-x-%s.yml" % iid)).values():
                 keys.update(re.findall(r"(?m)^          key: (.*)$", job))
         self.assertEqual(len(keys), 2 * sum(1 for spec in EXPERIMENTS.values() if spec[4]))
+
+    def test_both_sides_use_the_same_exact_tool_version(self):
+        for iid in EXPERIMENTS:
+            jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
+            versions = {side: re.findall(r"(?m)^          (?:node|go|python|java)-version: '?([^'\n]+)'?$", job)
+                        for side, job in jobs.items()}
+            self.assertEqual(versions["standard"], versions[iid], iid)
+            for value in versions[iid]:
+                self.assertRegex(value, r"^\d+\.\d+\.\d+$", iid)
 
     def test_experiment_upstreams_are_pinned(self):
         with open(os.path.join(ROOT, "UPSTREAMS.md"), encoding="utf-8") as handle:
