@@ -112,7 +112,9 @@ image already has is not a pit gain.
 
 Experiment pairs test one setting each. The file `pair-x-<id>.yml` has the
 job `standard` and the job `<id>`. The job `<id>` is the same job plus the
-one setting. The input `experiments` names them (ids separated by commas,
+one setting. Both sides turn the built-in cache of the setup action off and
+use `actions/cache` with a key that has the side name and the `salt`, so the
+sides never share a cache and a new salt gives both a cold cache. The input `experiments` names them (ids separated by commas,
 no spaces). The default is empty, so no experiment runs. The experiments run
 after `pg`, one after the other. Set `projects` to an id that does not
 exist (for example `none`) to run only the experiments. The collector reads
