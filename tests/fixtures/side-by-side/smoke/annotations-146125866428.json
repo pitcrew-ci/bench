@@ -1,0 +1,10 @@
+[
+ {
+  "title": "runner",
+  "message": "cpu=AMD EPYC 7763 64-Core Processor; image=20261129.15.1",
+  "annotation_level": "notice",
+  "path": ".github",
+  "start_line": 5,
+  "end_line": 5
+ }
+]
