@@ -1,0 +1,64 @@
+name: pair-x-i1-apt
+
+# Suite P experiment i1-apt, on the project tauri (tauri-apps/tauri). Two jobs run in
+# parallel on the same commit: standard (the normal CI of a careful team) and
+# i1-apt (the same job plus one setting). The setting: An apt settings file (no recommended packages, no language files, no man or doc files, apt cache headers on) before the apt-get install step.
+# Neither side has a cache, so the salt has no use here: an apt install has nothing to restore.
+# The job name of the treated side is the idea id, so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tauri-apps/tauri
+          ref: d44c1e4440a2ba216beeeae1e67b9ace241ba6f6
+          persist-credentials: false
+      - name: Install apt packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-4.1 libayatana-appindicator3-dev
+      - name: Check libraries
+        run: pkg-config --exists webkit2gtk-4.1 ayatana-appindicator3-0.1
+
+  i1-apt:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tauri-apps/tauri
+          ref: d44c1e4440a2ba216beeeae1e67b9ace241ba6f6
+          persist-credentials: false
+      - name: Apt settings
+        run: |
+          printf '%s\n' 'APT::Install-Recommends "false";' 'Acquire::Languages "none";' 'Acquire::http::No-Cache "false";' 'Acquire::https::No-Cache "false";' | sudo tee /etc/apt/apt.conf.d/zz-pitcrew
+          printf '%s\n' 'path-exclude=/usr/share/man/*' 'path-exclude=/usr/share/doc/*' 'path-include=/usr/share/doc/*/copyright' | sudo tee /etc/dpkg/dpkg.cfg.d/zz-pitcrew
+      - name: Install apt packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-4.1 libayatana-appindicator3-dev
+      - name: Check libraries
+        run: pkg-config --exists webkit2gtk-4.1 ayatana-appindicator3-0.1

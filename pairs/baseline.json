@@ -85,7 +85,7 @@
   "kind": "idea",
   "question": "Which apt settings does the image already set?",
   "source": "https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/scripts/build/configure-apt.sh",
-  "finding": "The image sets assume-yes, retries and timeouts, phased updates, DEP-11 index targets off, and No-Cache with Pipeline-Depth 0. It does not set Install-Recommends false, a language filter or path-exclude. DEP-11 off is a plain image default and is not a pit gain. The rest is open and no suite P job runs apt.",
+  "finding": "The image sets assume-yes, retries and timeouts, phased updates, DEP-11 index targets off, and No-Cache with Pipeline-Depth 0. It does not set Install-Recommends false, a language filter or path-exclude. DEP-11 off is a plain image default and is not a pit gain. The rest is open and no suite P job runs apt. Rechecked 2026-12-10 on image ubuntu26/20261122.9: configure-apt.sh still sets no Install-Recommends, no language filter and no path-exclude. The pair runs the apt install of the CI of tauri-apps/tauri.",
   "default_in_latest": false,
   "decision": "pair"
  },
@@ -94,7 +94,7 @@
   "kind": "idea",
   "question": "Do the latest Playwright, Cypress, Puppeteer still download on install?",
   "source": "https://github.com/puppeteer/puppeteer/blob/puppeteer-v26.0.0/packages/puppeteer/package.json",
-  "finding": "Puppeteer v26.0.0 has a postinstall script (install.mjs). Cypress v16.5.0 reads CYPRESS_INSTALL_BINARY in cli/lib/tasks/install.ts. Playwright v1.65.2 has no install script in playwright or playwright-core, so npm install does not fetch browsers. The nest pin uses none of the three, so no suite P job is affected.",
+  "finding": "Puppeteer v26.0.0 has a postinstall script (install.mjs). Cypress v16.5.0 reads CYPRESS_INSTALL_BINARY in cli/lib/tasks/install.ts. Playwright v1.65.2 has no install script in playwright or playwright-core, so npm install does not fetch browsers. The nest pin uses none of the three, so no suite P job is affected. Rechecked 2026-12-10: Cypress v16.5.1 still reads CYPRESS_INSTALL_BINARY in cli/lib/tasks/install.ts and skips the download only when it is 0. The pair uses cypress-io/cypress-realworld-app, which has Cypress as a dev dependency.",
   "default_in_latest": false,
   "decision": "pair"
  },
@@ -112,7 +112,7 @@
   "kind": "idea",
   "question": "What do Cargo 1.100 dev-profile defaults and the image environment set?",
   "source": "https://github.com/rust-lang/cargo/blob/0.101.0/doc/book/src/reference/profiles.md",
-  "finding": "The dev profile has incremental on and debug = full by default. The image installs Rust with rustup and sets no CARGO_* variable in /etc/environment. The Cargo tag 0.101.0 is the Cargo of Rust 1.100. No Rust job is in suite P.",
+  "finding": "The dev profile has incremental on and debug = full by default. The image installs Rust with rustup and sets no CARGO_* variable in /etc/environment. The Cargo tag 0.101.0 is the Cargo of Rust 1.100. No Rust job is in suite P. Rechecked 2026-12-10: the Cargo tag 0.101.0 reference still lists incremental = true and debug = true (full) for the dev profile. The pair runs cargo test of BurntSushi/ripgrep.",
   "default_in_latest": false,
   "decision": "pair"
  },
@@ -166,7 +166,7 @@
   "kind": "idea",
   "question": "Default of --concurrency and cache strategy in the latest ESLint?",
   "source": "https://github.com/eslint/eslint/blob/v10.16.0/docs/src/use/command-line-interface.md",
-  "finding": "--concurrency defaults to off. --cache-strategy defaults to metadata, and --cache is off unless set. Both content strategy and worker threads are open.",
+  "finding": "--concurrency defaults to off. --cache-strategy defaults to metadata, and --cache is off unless set. Both content strategy and worker threads are open. Rechecked 2026-12-10: ESLint v10.16.0 is the latest release, and its CLI help still shows concurrency off and cache strategy metadata. The pair uses cypress-io/cypress-realworld-app, which has ESLint 10.",
   "default_in_latest": false,
   "decision": "pair"
  },

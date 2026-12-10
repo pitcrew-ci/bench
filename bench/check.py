@@ -361,6 +361,46 @@ def parse_suite_p(text):
     return rows
 
 
+def parse_section(text, name):
+    """Return the rows of the table in the section `name` of UPSTREAMS.md: id to (repo, sha, license)."""
+    rows = {}
+    in_section = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            in_section = line[3:].strip() == name
+            continue
+        if in_section and line.startswith("| `"):
+            cols = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+            if len(cols) >= 4:
+                rows[cols[0]] = (cols[1], cols[2], cols[3])
+    return rows
+
+
+def check_experiments(root=ROOT):
+    """Each row of the section "Suite P experiments" has a pinned upstream in its file pair-x-<id>.yml."""
+    errors = []
+    path = os.path.join(root, "UPSTREAMS.md")
+    if not os.path.exists(path):
+        return errors
+    with open(path, encoding="utf-8") as handle:
+        rows = parse_section(handle.read(), "Suite P experiments")
+    for iid, (repo, sha, lic) in rows.items():
+        if not re.fullmatch(r"[0-9a-f]{40}", sha):
+            errors.append("experiment %s: the pin is not a 40 digit commit" % iid)
+        if lic not in ALLOWED_LICENSES:
+            errors.append("experiment %s: the license %s is not on the allow list" % (iid, lic))
+        name = "pair-x-%s.yml" % iid
+        workflow = os.path.join(root, ".github", "workflows", name)
+        if not os.path.exists(workflow):
+            errors.append("experiment %s: the file %s does not exist" % (iid, name))
+            continue
+        with open(workflow, encoding="utf-8") as handle:
+            lines = [line.strip() for line in handle]
+        if lines.count("ref: " + sha) != 2 or lines.count("repository: " + repo) != 2:
+            errors.append("%s: repository %s at ref %s must appear 2 times" % (name, repo, sha))
+    return errors
+
+
 def check_pairs(root=ROOT):
     """Each project of pairs/projects.json is in UPSTREAMS.md and in its workflow, with the same pin."""
     errors = []
@@ -394,6 +434,7 @@ def check_pairs(root=ROOT):
     for pid in table:
         if pid not in {p["id"] for p in projects}:
             errors.append("UPSTREAMS.md lists pair %s but projects.json does not" % pid)
+    errors.extend(check_experiments(root))
     return errors
 
 

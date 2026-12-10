@@ -157,11 +157,48 @@ class PairWorkflowTest(unittest.TestCase):
             self.assertIn("uses: ./.github/workflows/pair-%s.yml" % name, text)
 
 
+# Project of the standard job (None: the project has no pair of its own, so the treated job is
+# compared with the standard job of the same file), the names of the job-level env variables,
+# the name of an extra step of the treated job, the extra flags of its command, and whether the
+# jobs have a cache step.
+class CheckExperimentsTest(unittest.TestCase):
+    def errors(self, sha_in_workflow=SHA, license_id="MIT", workflow=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_pairs_root(tmp)
+            with open(os.path.join(tmp, "UPSTREAMS.md"), "a", encoding="utf-8") as handle:
+                handle.write("\n## Suite P experiments\n\n| Experiment | Project | Pin | SPDX license | Checked | State |\n"
+                             "| --- | --- | --- | --- | --- | --- |\n"
+                             "| `i1-apt` | `o/y` | `%s` | %s | 2026-12-10 | ready |\n" % (SHA, license_id))
+            if workflow:
+                path = os.path.join(tmp, ".github", "workflows", "pair-x-i1-apt.yml")
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(WORKFLOW.replace("o/x", "o/y") % ("c" * 40, sha_in_workflow, "c" * 40, sha_in_workflow))
+            return check.check_pairs(tmp)
+
+    def test_valid(self):
+        self.assertEqual(self.errors(), [])
+
+    def test_wrong_sha_in_workflow(self):
+        errors = self.errors(sha_in_workflow=SHA2)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("pair-x-i1-apt.yml", errors[0])
+
+    def test_missing_workflow(self):
+        self.assertIn("does not exist", self.errors(workflow=False)[0])
+
+    def test_license_not_allowed(self):
+        self.assertIn("license", self.errors(license_id="GPL-3.0-only")[0])
+
+
 EXPERIMENTS = {
-    "i5-threads": ("python", ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "OMP_WAIT_POLICY"]),
-    "i12-go-flags": ("go", ["GOFLAGS"]),
-    "i13-jvm": ("jvm", ["MAVEN_ARGS"]),
-    "i15-node-cc": ("node", ["NODE_COMPILE_CACHE"]),
+    "i5-threads": ("python", ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "OMP_WAIT_POLICY"], None, None, True),
+    "i12-go-flags": ("go", ["GOFLAGS"], None, None, True),
+    "i13-jvm": ("jvm", ["MAVEN_ARGS"], None, None, True),
+    "i15-node-cc": ("node", ["NODE_COMPILE_CACHE"], None, None, True),
+    "i1-apt": (None, [], "Apt settings", None, False),
+    "i2-postinstall": (None, ["CYPRESS_INSTALL_BINARY", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "PUPPETEER_SKIP_DOWNLOAD", "HUSKY"], None, None, True),
+    "i4-rust-env": (None, ["CARGO_INCREMENTAL", "CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_DEV_SPLIT_DEBUGINFO"], None, None, True),
+    "i10-eslint": (None, [], None, " --concurrency auto --cache --cache-strategy content --cache-location .eslintcache", True),
 }
 
 
@@ -180,45 +217,78 @@ class ExperimentWorkflowTest(unittest.TestCase):
 
     CACHE_STEP = re.compile(r"      - uses: actions/cache@[0-9a-f]{40} # \S+\n        with:\n          path: \|\n(?:            .*\n)+          key: .*\n")
 
-    def plain(self, job):
-        """Return a job without its cache step, its env block and its cache inputs of setup-*."""
+    def plain(self, job, step=None, flags=None):
+        """Return a job without its cache step, its env block, its cache inputs of setup-*,
+        the extra step `step` and the extra flags `flags`."""
         job = self.CACHE_STEP.sub("", job)
+        if step:
+            job = re.sub(r"      - name: %s\n        run: \|\n(?:          .*\n)+" % re.escape(step), "", job)
+        if flags:
+            self.assertIn(flags, job)
+            job = job.replace(flags, "")
         job = re.sub(r"    env:\n(?:      .*\n)+", "", job)
         job = re.sub(r"(?m)^          cache(-dependency-path)?: .*\n", "", job)
         return re.sub(r"(?m)^  [a-z0-9-]+:\n", "  job:\n", job, count=1).rstrip()
 
     def test_each_experiment_is_standard_plus_one_setting(self):
-        for iid, (project, env) in EXPERIMENTS.items():
-            jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
+        for iid, (project, env, step, flags, _) in EXPERIMENTS.items():
+            text = self.read("pair-x-%s.yml" % iid)
+            jobs = self.jobs(text)
             self.assertEqual(sorted(jobs), sorted(["standard", iid]), iid)
-            base = self.jobs(self.read("pair-%s.yml" % project))["standard"]
             treated = jobs[iid]
+            if project:
+                base = self.jobs(self.read("pair-%s.yml" % project))["standard"]
+            else:
+                base = jobs["standard"]
             for name in env:
                 self.assertIn("      %s:" % name, treated)
+            if step:
+                self.assertIn("      - name: %s\n" % step, treated)
+                self.assertNotIn(step, jobs["standard"])
+            if flags:
+                self.assertIn(flags, treated)
+                self.assertNotIn(flags, jobs["standard"])
             self.assertNotIn("    env:", jobs["standard"])
             self.assertEqual(self.plain(jobs["standard"]), self.plain(base), iid)
-            self.assertEqual(self.plain(treated), self.plain(base), iid)
+            self.assertEqual(self.plain(treated, step, flags), self.plain(base), iid)
+            if not (env or step or flags):
+                self.fail(iid + " has no setting")
             self.assertNotIn("needs:", jobs["standard"])
             self.assertNotIn("pitcrew-ci/action@", jobs[iid])
 
     def test_caches_have_the_side_name_and_the_salt(self):
-        for iid in EXPERIMENTS:
+        for iid, spec in EXPERIMENTS.items():
             jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
             for side, job in jobs.items():
                 keys = re.findall(r"(?m)^          key: (.*)$", job)
-                self.assertEqual(len(keys), 1, (iid, side))
-                self.assertIn("pair-x-%s-%s-" % (iid, side), keys[0], (iid, side))
-                self.assertIn("${{ inputs.salt }}", keys[0], (iid, side))
+                self.assertEqual(len(keys), 1 if spec[4] else 0, (iid, side))
+                for key in keys:
+                    self.assertIn("pair-x-%s-%s-" % (iid, side), key, (iid, side))
+                    self.assertIn("${{ inputs.salt }}", key, (iid, side))
                 self.assertNotIn("restore-keys", job, (iid, side))
                 # The built-in cache of a setup action has no key we control.
                 for value in re.findall(r"(?m)^          cache: (.*)$", job):
                     self.assertEqual(value, "false", (iid, side))
                 self.assertNotIn("cache-dependency-path", job, (iid, side))
         keys = set()
-        for iid in EXPERIMENTS:
+        for iid, spec in EXPERIMENTS.items():
             for job in self.jobs(self.read("pair-x-%s.yml" % iid)).values():
                 keys.update(re.findall(r"(?m)^          key: (.*)$", job))
-        self.assertEqual(len(keys), 2 * len(EXPERIMENTS))
+        self.assertEqual(len(keys), 2 * sum(1 for spec in EXPERIMENTS.values() if spec[4]))
+
+    def test_experiment_upstreams_are_pinned(self):
+        with open(os.path.join(ROOT, "UPSTREAMS.md"), encoding="utf-8") as handle:
+            rows = check.parse_section(handle.read(), "Suite P experiments")
+        self.assertEqual(sorted(rows), sorted(k for k, v in EXPERIMENTS.items() if v[0] is None))
+        self.assertEqual(check.check_experiments(ROOT), [])
+
+    def test_experiment_apt_job_has_the_settings_file_only_on_the_treated_side(self):
+        jobs = self.jobs(self.read("pair-x-i1-apt.yml"))
+        for setting in ("APT::Install-Recommends", "Acquire::Languages", "path-exclude"):
+            self.assertIn(setting, jobs["i1-apt"])
+            self.assertNotIn(setting, jobs["standard"])
+        for job in jobs.values():
+            self.assertEqual(job.count("apt-get install"), 1)
 
     def test_experiment_actions_are_pinned_like_the_pairs(self):
         known = set()

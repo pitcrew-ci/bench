@@ -1,0 +1,84 @@
+name: pair-x-i4-rust-env
+
+# Suite P experiment i4-rust-env, on the project rust (BurntSushi/ripgrep). Two jobs run in
+# parallel on the same commit: standard (the normal CI of a careful team) and
+# i4-rust-env (the same job plus one setting). The setting: Three Cargo environment variables: no incremental data and less debug information in the dev profile.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# The job name of the treated side is the idea id, so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: BurntSushi/ripgrep
+          ref: 669cb4c755db20b26c3af3d923c042ae224c7496
+          persist-credentials: false
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc --version
+          cargo --version
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: pair-x-i4-rust-env-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('Cargo.lock') }}
+      - name: Fetch
+        run: cargo fetch --locked
+      - name: Test
+        run: cargo test --locked --workspace
+
+  i4-rust-env:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_DEV_SPLIT_DEBUGINFO: unpacked
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: BurntSushi/ripgrep
+          ref: 669cb4c755db20b26c3af3d923c042ae224c7496
+          persist-credentials: false
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc --version
+          cargo --version
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: pair-x-i4-rust-env-i4-rust-env-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('Cargo.lock') }}
+      - name: Fetch
+        run: cargo fetch --locked
+      - name: Test
+        run: cargo test --locked --workspace

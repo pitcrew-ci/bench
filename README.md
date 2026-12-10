@@ -127,6 +127,15 @@ by default gets no pair; `pairs/baseline.json` has the reason.
 | `i12-go-flags` | `go` | `GOFLAGS="-trimpath -vet=off"` |
 | `i13-jvm` | `jvm` | `MAVEN_ARGS="-B -ntp -T 1C"` |
 | `i15-node-cc` | `node` | `NODE_COMPILE_CACHE=/tmp/pit-cc` |
+| `i1-apt` | `tauri-apps/tauri` (apt install step) | an apt settings file: no recommended packages, no language files, no man and doc files |
+| `i2-postinstall` | `cypress-io/cypress-realworld-app` (`yarn install`) | `CYPRESS_INSTALL_BINARY=0`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, `PUPPETEER_SKIP_DOWNLOAD=1`, `HUSKY=0` |
+| `i4-rust-env` | `BurntSushi/ripgrep` (`cargo test`) | `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, `CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=unpacked` |
+| `i10-eslint` | `cypress-io/cypress-realworld-app` (`eslint .`) | `--concurrency auto --cache --cache-strategy content` with a restored cache file |
+
+The projects of the last four rows are in the section "Suite P experiments" of
+`UPSTREAMS.md`, each with a pinned commit. The pair `i1-apt` has no cache on
+either side, because an apt install has nothing to restore. The standard job of
+`i2-postinstall` and `i10-eslint` caches the yarn download cache only.
 
 The run title is `side-by-side <campaign> r<round>`. The collect workflow
 runs `python3 -m bench side-by-side` and writes `side-by-side.json` and
