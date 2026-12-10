@@ -309,5 +309,30 @@ class CollectTest(unittest.TestCase):
             self.assertEqual(os.listdir(tmp), [])
 
 
+class RecordedSmokeTest(unittest.TestCase):
+    """The jobs of round 1 of the campaign smoke-u26 (run 47663332586), as recorded."""
+
+    def test_recorded_smoke_run(self):
+        smoke = os.path.join(FIX, "smoke")
+        with open(os.path.join(smoke, "jobs.json"), encoding="utf-8") as handle:
+            jobs = json.load(handle)
+        run = {"id": 47663332586, "display_title": "side-by-side smoke-u26 r1", "run_attempt": 1}
+        notes = {}
+        for job in jobs:
+            with open(os.path.join(smoke, "annotations-%d.json" % job["id"]), encoding="utf-8") as handle:
+                for item in json.load(handle):
+                    if item.get("title") == "runner":
+                        notes[job["id"]] = sbs.parse_annotation(item["message"])
+        rows, skipped = sbs.parse_jobs(jobs, run, notes)
+        self.assertEqual(skipped, [])
+        self.assertEqual(len(rows), 10)
+        self.assertEqual({r["project"] for r in rows}, {"go", "node", "python", "jvm", "pg"})
+        self.assertEqual({r["side"] for r in rows}, {"standard", "pit"})
+        for r in rows:
+            self.assertGreater(r["wall_s"], 0)
+            self.assertTrue(r["cpu"])
+        self.assertEqual(len(sbs.pair_rows(rows)), 5)
+
+
 if __name__ == "__main__":
     unittest.main()

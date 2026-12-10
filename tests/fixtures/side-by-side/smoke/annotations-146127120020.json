@@ -1,0 +1,10 @@
+[
+ {
+  "title": "runner",
+  "message": "cpu=Intel(R) Xeon(R) 6973P-C; image=20261129.15.1",
+  "annotation_level": "notice",
+  "path": ".github",
+  "start_line": 5,
+  "end_line": 5
+ }
+]
