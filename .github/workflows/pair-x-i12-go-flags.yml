@@ -1,0 +1,73 @@
+name: pair-x-i12-go-flags
+
+# Suite P experiment i12-go-flags, on the project go (go-gorm/gorm). Two jobs run in
+# parallel on the same commit: standard (the same job as in pair-go.yml) and
+# i12-go-flags (the same job plus one setting). The setting: Go flags: -trimpath and -vet=off in GOFLAGS.
+# The job name of the treated side is the idea id, so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Not used by the jobs. It keeps the same inputs as the other pair workflows
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: go-gorm/gorm
+          ref: ead4e04ba7c6a49654649131e587133b1d9f3eca
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+          cache-dependency-path: tests/go.mod
+      - name: Install
+        working-directory: tests
+        run: |
+          go mod tidy
+          go mod download
+      - name: Test
+        working-directory: tests
+        run: go test ./... -skip '^TestInvalidCachedPlanSimpleProtocol$'
+
+  i12-go-flags:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      GOFLAGS: "-trimpath -vet=off"
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: go-gorm/gorm
+          ref: ead4e04ba7c6a49654649131e587133b1d9f3eca
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+          cache-dependency-path: tests/go.mod
+      - name: Install
+        working-directory: tests
+        run: |
+          go mod tidy
+          go mod download
+      - name: Test
+        working-directory: tests
+        run: go test ./... -skip '^TestInvalidCachedPlanSimpleProtocol$'
