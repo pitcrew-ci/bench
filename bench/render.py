@@ -28,6 +28,7 @@ PAGES = {
     "macos": ("macOS runners", "Results of the macOS cells (suite M), with one table for each runner label."),
     "side-by-side": ("Side by side", "Two jobs of one project in one workflow run: the standard job and the pit job."),
     "runners": ("Runners", "Facts about the runners that the bench used."),
+    "runner-index": ("Runner index", "Host types, key metrics and label comparisons of the GitHub-hosted runner labels, from the daily census."),
     "method": ("Method", "How the bench measures and how it computes the results."),
 }
 
@@ -524,6 +525,122 @@ def render_side_by_side(results, results_dir):
     return "\n".join(out)
 
 
+RUNNER_INDEX_TEXT = (
+    "The data comes from GitHub-hosted runners. It changes from day to day."
+)
+
+
+def _ri(value, text=None):
+    """Return the text of a value, or the not-measured text for an empty or unknown value."""
+    if value is None or value == "" or value == "unknown":
+        return NOT_MEASURED
+    return str(value if text is None else text)
+
+
+def _ri_disks(disks):
+    names = []
+    for d in disks or []:
+        if d.get("model") in (None, "unknown"):
+            continue
+        name = "%s (%s)" % (d["model"], _ri(d.get("driver")))
+        if name not in names:
+            names.append(name)
+    return ", ".join(names) if names else NOT_MEASURED
+
+
+def _ri_metric(name, m):
+    if name == "fsync_rate":
+        return "p50 %s, p95 %s %s, n=%d" % (_fmt(m.get("p50"), 1), _fmt(m.get("p95"), 1), m.get("unit", ""), m.get("n", 0))
+    return None
+
+
+def _ri_host_rows(host):
+    cpu = host.get("cpu") or {}
+    dmi = host.get("dmi") or {}
+    root = host.get("root_fs") or {}
+    seen = host.get("seen") or {}
+    metrics = host.get("metrics") or {}
+    vendor = " ".join(x for x in (dmi.get("sys_vendor"), dmi.get("product_name")) if x)
+    fsync = metrics.get("fsync_rate")
+    rows = [
+        ("Jobs", "%s (%.1f %%)" % (seen.get("jobs", 0), 100.0 * (seen.get("share") or 0))),
+        ("CPU model", _ri(cpu.get("model"))),
+        ("CPU vendor", _ri(cpu.get("vendor"))),
+        ("Cores", _ri(cpu.get("count"))),
+        ("Memory (GiB)", _ri(host.get("memory_gib"))),
+        ("Disk", _ri_disks(host.get("disks"))),
+        ("Root file system", _ri(root.get("fstype"))),
+        ("Hypervisor", _ri(host.get("hypervisor"))),
+        ("DMI vendor and product", vendor or NOT_MEASURED),
+        ("fsync rate (calls/s)", _ri_metric("fsync_rate", fsync) if fsync else NOT_MEASURED),
+        ("First seen", _ri(seen.get("date_first"))),
+        ("Last seen", _ri(seen.get("date_last"))),
+    ]
+    return rows
+
+
+def _ri_short(host_id, label):
+    prefix = label + "/"
+    return host_id[len(prefix):] if host_id.startswith(prefix) else host_id
+
+
+def _ri_label_section(entry, level):
+    label = entry["runner_label"]
+    out = ["#" * level + " " + label, ""]
+    out += ["%s jobs, from %s to %s." % (entry.get("jobs", 0), _ri(entry.get("date_first")), _ri(entry.get("date_last"))), ""]
+    for host in entry.get("host_types", []):
+        out += ["#" * (level + 1) + " Host type " + _ri_short(host["id"], label), "", "| Field | Value |", "| --- | --- |"]
+        out += ["| %s | %s |" % row for row in _ri_host_rows(host)]
+        out.append("")
+    return out
+
+
+def render_runner_index(index):
+    out = _front("runner-index")
+    if not index:
+        out += [TRANSFER, "", RUNNER_INDEX_TEXT, "", "The bench has no runner index yet. %s." % NOT_MEASURED, ""]
+        return "\n".join(out)
+    sources = index.get("sources", [])
+    days = sorted({d for s in sources for d in (s.get("date_first"), s.get("date_last")) if d})
+    generated = (index.get("generated_at") or "")[:10] or NOT_MEASURED
+    if days:
+        status = "Census data from %s to %s, %d census days, generated on %s." % (days[0], days[-1], len(days), generated)
+    else:
+        status = "Census data: %s. Generated on %s." % (NOT_MEASURED, generated)
+    out += [status, "", TRANSFER, "", RUNNER_INDEX_TEXT, ""]
+    linux = index.get("labels", [])
+    macos = (index.get("macos") or {}).get("labels", [])
+    out += ["## Runner labels", ""]
+    for entry in linux:
+        out += _ri_label_section(entry, 3)
+    if macos:
+        out += ["## macOS runner labels", "", index["macos"].get("note") or "", ""]
+        for entry in macos:
+            out += _ri_label_section(entry, 3)
+    out += ["## Label comparisons", "", "Each row compares one host type with the first host type of the same label. The ratio is the p50 of the other host type divided by the p50 of the base.", ""]
+    rows = []
+    for entry in linux + macos:
+        label = entry["runner_label"]
+        for c in entry.get("comparisons", []):
+            ci = c.get("ci95")
+            rows.append("| %s | %s | %s | %s | %s | %s |" % (
+                _ri_short(c["base"], label), _ri_short(c["other"], label), c.get("metric", ""),
+                NOT_MEASURED if c.get("ratio_p50") is None else "%.3f" % c["ratio_p50"],
+                NOT_MEASURED if not ci else "%.3f to %.3f" % tuple(ci),
+                c.get("verdict", NOT_MEASURED)))
+    if rows:
+        out += ["| Base | Other | Metric | Ratio p50 | ci95 | Verdict |", "| --- | --- | --- | --- | --- | --- |"] + rows + [""]
+    else:
+        out += ["No comparison. %s." % NOT_MEASURED, ""]
+    out += ["## Coverage", "", "| Label | Jobs expected | Jobs received | Jobs missing |", "| --- | --- | --- | --- |"]
+    for c in index.get("coverage", []):
+        out.append("| %s | %s | %s | %s |" % (c["runner_label"], _ri(c.get("jobs_expected")), _ri(c.get("jobs_received")), _ri(c.get("jobs_missing"))))
+    if not index.get("coverage"):
+        out.append("| %s | %s | %s | %s |" % ((NOT_MEASURED,) * 4))
+    out.append("")
+    return "\n".join(out)
+
+
 def render_method():
     out = _front("method") + [METHOD]
     return "\n".join(out)
@@ -544,6 +661,7 @@ def render_all(cells_path, results_dir, out_dir):
         "macos.md": render_macos(cells, results),
         "side-by-side.md": render_side_by_side(results, results_dir),
         "runners.md": render_runners(results),
+        "runner-index.md": render_runner_index(load_json(os.path.join(results_dir, "runner-index.json"))),
         "method.md": render_method(),
     }
     os.makedirs(out_dir, exist_ok=True)
