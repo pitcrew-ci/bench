@@ -1,0 +1,81 @@
+name: pair-x-i14-testcontainers
+
+# Suite P experiment i14-testcontainers. Two jobs run in parallel on the same commit: standard
+# and i14-testcontainers (the same job plus one setting). The setting: two environment variables that turn off the startup checks and the reaper container of Testcontainers.
+# The tests of the project use Testcontainers (MySqlIntegrationTests starts a MySQL container).
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# The job name of the treated side is the idea id, so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: spring-projects/spring-petclinic
+          ref: 1a87d2987d2cb7bd4247859db286b068cad1c40c
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+          key: pair-x-i14-testcontainers-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('**/pom.xml') }}
+      - name: Compile
+        run: ./mvnw -B -q -DskipTests test-compile
+      - name: Pull image
+        run: docker pull mysql:26.10
+      - name: Test
+        run: ./mvnw -B test -Dtest=MySqlIntegrationTests -Dsurefire.failIfNoSpecifiedTests=false
+
+  i14-testcontainers:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      TESTCONTAINERS_CHECKS_DISABLE: "true"
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: spring-projects/spring-petclinic
+          ref: 1a87d2987d2cb7bd4247859db286b068cad1c40c
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+          key: pair-x-i14-testcontainers-i14-testcontainers-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('**/pom.xml') }}
+      - name: Compile
+        run: ./mvnw -B -q -DskipTests test-compile
+      - name: Pull image
+        run: docker pull mysql:26.10
+      - name: Test
+        run: ./mvnw -B test -Dtest=MySqlIntegrationTests -Dsurefire.failIfNoSpecifiedTests=false

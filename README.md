@@ -131,6 +131,9 @@ by default gets no pair; `pairs/baseline.json` has the reason.
 | `i2-postinstall` | `cypress-io/cypress-realworld-app` (`yarn install`) | `CYPRESS_INSTALL_BINARY=0`, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, `PUPPETEER_SKIP_DOWNLOAD=1`, `HUSKY=0` |
 | `i4-rust-env` | `BurntSushi/ripgrep` (`cargo test`) | `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, `CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=unpacked` |
 | `i10-eslint` | `cypress-io/cypress-realworld-app` (`eslint .`) | `--concurrency auto --cache --cache-strategy content` with a restored cache file |
+| `i3-cache-pr` | `BurntSushi/ripgrep` (`cargo test`, cache of `target`) | `actions/cache/restore` only: no save in the post step |
+| `i9-compress` | 8 zstd files of random data, about 384 MB | `compression-level: 0` for `actions/upload-artifact` |
+| `i14-testcontainers` | `spring-projects/spring-petclinic` (`MySqlIntegrationTests`) | `TESTCONTAINERS_CHECKS_DISABLE=true`, `TESTCONTAINERS_RYUK_DISABLED=true` |
 
 The projects of the last four rows are in the section "Suite P experiments" of
 `UPSTREAMS.md`, each with a pinned commit. The pair `i1-apt` has no cache on

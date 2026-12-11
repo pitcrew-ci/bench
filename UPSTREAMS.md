@@ -85,6 +85,8 @@ the license `Unlicense OR MIT`. The pair uses the MIT option.
 | `i2-postinstall` | `cypress-io/cypress-realworld-app` | `0729f68ac220f7cda4ad09c5693dba11d7c532c6` | MIT | 2026-12-10 | ready |
 | `i4-rust-env` | `BurntSushi/ripgrep` | `669cb4c755db20b26c3af3d923c042ae224c7496` | MIT | 2026-12-10 | ready |
 | `i10-eslint` | `cypress-io/cypress-realworld-app` | `0729f68ac220f7cda4ad09c5693dba11d7c532c6` | MIT | 2026-12-10 | ready |
+| `i3-cache-pr` | `BurntSushi/ripgrep` | `669cb4c755db20b26c3af3d923c042ae224c7496` | MIT | 2026-12-11 | ready |
+| `i14-testcontainers` | `spring-projects/spring-petclinic` | `1a87d2987d2cb7bd4247859db286b068cad1c40c` | Apache-2.0 | 2026-12-11 | ready |
 
 The pair `i1-apt` uses the list of apt packages of the CI of the project
 (`webkit2gtk-4.1` and `libayatana-appindicator3-dev`). The pairs `i2-postinstall`
@@ -100,3 +102,9 @@ caches the Cypress binary (`~/.cache/Cypress`), because the CI of the project
 keeps the binary between its jobs. All other experiment pairs also name the
 exact version of their tool on both sides, so that the two sides never resolve
 to different patch versions.
+
+The pair `i3-cache-pr` uses the same ripgrep pin as `i4-rust-env`. The pair
+`i14-testcontainers` uses a project whose test class `MySqlIntegrationTests`
+starts a MySQL container with Testcontainers. The pair `i9-compress` has no
+upstream project: it makes 8 files of random data, compressed with zstd, in
+the job. It has no row in the table.
