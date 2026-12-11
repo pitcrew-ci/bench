@@ -279,7 +279,7 @@ class OlderCampaignFallbackTest(unittest.TestCase):
         pages = render_to(self.tmp.name, self.results)
         self.assertIn(render.OLDER_ROWS, pages["index.md"])
         self.assertNotIn(render.OLDER_ROWS, pages["runners.md"])
-        self.assertNotIn(render.STATUS_MARK, "".join(pages.values()))
+        self.assertNotIn("<status", "".join(pages.values()))
 
     def test_no_older_sentence_without_older_rows(self):
         os.rename(os.path.join(self.results, "old"), os.path.join(self.tmp.name, "moved"))
@@ -291,3 +291,22 @@ class OlderCampaignFallbackTest(unittest.TestCase):
         pages = render_to(self.tmp.name, self.results)
         self.assertIn("The bench has no runner data yet", pages["runners.md"])
         self.assertNotIn("old-cpu", pages["runners.md"])
+
+
+class DirectPageFallbackTest(OlderCampaignFallbackTest):
+    def test_direct_calls_have_sentence_and_no_marker(self):
+        with open(CELLS) as handle:
+            cells = json.load(handle)
+        res = render.Results(self.results, {})
+        for text in (render.render_index(cells, res), render.render_suite_page("services", cells, res)):
+            self.assertNotIn("<status", text)
+        cells = [
+            {"id": "h-files", "suite": "H", "title": "X", "variants": ["off", "nosync"], "kind": "timed",
+             "expected": {"nosync": "gain"}, "page": "macos", "runners": ["ubuntu-24.04"]},
+        ]
+        res = render.Results(self.results, {})
+        text = render.render_macos(cells, res)
+        self.assertNotIn("<status", text)
+        index = render.render_index(cells, res)
+        self.assertIn(render.OLDER_ROWS, index)
+        self.assertNotIn("<status", index)

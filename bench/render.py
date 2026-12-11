@@ -238,15 +238,7 @@ def _front(name):
 OLDER_ROWS = "Some rows come from an older campaign. The Label column names the campaign of each row."
 
 
-STATUS_MARK = "<status line>"
-
-
 def _status_line(results):
-    """Return a mark. The page renderer fills it after the rows, because the rows set older_used."""
-    return STATUS_MARK
-
-
-def _status_text_line(results):
     if results.campaign:
         line = "The data comes from campaign `%s`." % results.campaign
         if results.older_used:
@@ -257,7 +249,9 @@ def _status_text_line(results):
 
 def render_index(cells, results):
     out = _front("index")
-    out += [_status_line(results), "", TRANSFER, "", "## All cells", ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, "", "## All cells", ""]
     out += ["| Cell | Suite | Title | Page | Expected | Result |", "| --- | --- | --- | --- | --- | --- |"]
     for c in cells:
         page = "this page" if c["page"] == "index" else "[%s](/benchmarks/%s/)" % (c["page"], c["page"])
@@ -289,12 +283,16 @@ def render_index(cells, results):
         if c["page"] == "index" and c["kind"] == "timed":
             out += timed_rows(c, results)
     out.append("")
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
 def render_suite_page(name, cells, results):
     out = _front(name)
-    out += [_status_line(results), "", TRANSFER, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, ""]
     extra = name == "real-world"
     out += timed_header(extra)
     notes = []
@@ -307,6 +305,8 @@ def render_suite_page(name, cells, results):
     if notes:
         out += ["", "## Notes", ""] + notes
     out.append("")
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
@@ -360,7 +360,9 @@ def toolchain_outcome(cells, results):
 
 def render_toolchains(cells, results):
     out = _front("toolchains")
-    out += [_status_line(results), "", TRANSFER, "", "## Decision rule", "", TOOLCHAIN_RULE, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, "", "## Decision rule", "", TOOLCHAIN_RULE, ""]
     out += timed_header()
     notes = []
     for c in cells:
@@ -372,18 +374,24 @@ def render_toolchains(cells, results):
     if notes:
         out += ["", "## Notes", ""] + notes
     out += ["", "## Outcome", ""] + toolchain_outcome(cells, results) + [""]
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
 def render_limits(cells, results):
     out = _front("limits")
-    out += [_status_line(results), "", TRANSFER, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, ""]
     out += [
         "Result words: No gain, Smaller gain, Breaks, Not supported, Not measured.",
         "",
     ]
     out += limits_rows([c for c in cells if c["page"] == "limits"], results)
     out.append("")
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
@@ -402,7 +410,9 @@ def _metrics_text(e):
 
 def render_macos(cells, results):
     out = _front("macos")
-    out += [_status_line(results), "", TRANSFER, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, ""]
     out += [
         "On macOS, pit sets no job-wide library variable. A nosync variant starts its",
         "program with `pit undercut exec`. A tmpfs variant uses the HFS+ RAM disk of pit.",
@@ -436,6 +446,8 @@ def render_macos(cells, results):
             notes.append("- `%s`: %s" % (c["id"], c["note"]))
     if notes:
         out += ["## Notes", ""] + notes + [""]
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
@@ -590,19 +602,14 @@ def render_all(cells_path, results_dir, out_dir):
         cells = json.load(handle)
     results = Results(results_dir)
     results.aliases = {c["id"]: c["alias"] for c in cells if c.get("alias")}
-    def page(func, *args):
-        results.older_used = False
-        text = func(*args)
-        return text.replace(STATUS_MARK, _status_text_line(results))
-
     pages = {
-        "index.md": page(render_index, cells, results),
-        "services.md": page(render_suite_page, "services", cells, results),
-        "docker.md": page(render_suite_page, "docker", cells, results),
-        "real-world.md": page(render_suite_page, "real-world", cells, results),
-        "toolchains.md": page(render_toolchains, cells, results),
-        "limits.md": page(render_limits, cells, results),
-        "macos.md": page(render_macos, cells, results),
+        "index.md": render_index(cells, results),
+        "services.md": render_suite_page("services", cells, results),
+        "docker.md": render_suite_page("docker", cells, results),
+        "real-world.md": render_suite_page("real-world", cells, results),
+        "toolchains.md": render_toolchains(cells, results),
+        "limits.md": render_limits(cells, results),
+        "macos.md": render_macos(cells, results),
         "side-by-side.md": render_side_by_side(results, results_dir),
         "runners.md": render_runners(results),
         "method.md": render_method(),
