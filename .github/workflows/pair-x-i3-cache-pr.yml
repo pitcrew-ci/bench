@@ -1,0 +1,92 @@
+name: pair-x-i3-cache-pr
+
+# Suite P experiment i3-cache-pr. Two jobs run in parallel on the same commit: standard
+# and i3-cache-pr (the same job plus one setting). The setting: the treated side only restores the cache (actions/cache/restore) and never saves it.
+# Both sides restore the newest entry of their own side with restore-keys (a prefix of the own side name only)
+# and the exact key has the run id, so the exact key never hits. The standard side saves a new entry in its
+# post step on every run. The treated side saves only when it restored nothing (a cold salt), so it has an entry to restore.
+# The cold round is a warm-up round. The restore work is the same on both sides. Only the post save differs.
+# The job name of the treated side is the idea id, so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: BurntSushi/ripgrep
+          ref: 669cb4c755db20b26c3af3d923c042ae224c7496
+          persist-credentials: false
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc --version
+          cargo --version
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: pair-x-i3-cache-pr-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pair-x-i3-cache-pr-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('Cargo.lock') }}-
+      - name: Test
+        run: cargo test --locked --workspace
+
+  i3-cache-pr:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: BurntSushi/ripgrep
+          ref: 669cb4c755db20b26c3af3d923c042ae224c7496
+          persist-credentials: false
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustc --version
+          cargo --version
+      - id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: pair-x-i3-cache-pr-i3-cache-pr-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pair-x-i3-cache-pr-i3-cache-pr-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('Cargo.lock') }}-
+      - name: Test
+        run: cargo test --locked --workspace
+      - name: Seed
+        if: steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: pair-x-i3-cache-pr-i3-cache-pr-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}

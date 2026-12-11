@@ -199,7 +199,14 @@ EXPERIMENTS = {
     "i2-postinstall": (None, ["CYPRESS_INSTALL_BINARY", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "PUPPETEER_SKIP_DOWNLOAD", "HUSKY"], None, None, True),
     "i4-rust-env": (None, ["CARGO_INCREMENTAL", "CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_DEV_SPLIT_DEBUGINFO"], None, None, True),
     "i10-eslint": (None, [], None, " --concurrency auto --cache --cache-strategy content --cache-location .eslintcache", True),
+    "i3-cache-pr": (None, [], None, None, True),
+    "i9-compress": (None, [], None, None, False),
+    "i14-testcontainers": (None, ["TESTCONTAINERS_CHECKS_DISABLE", "TESTCONTAINERS_RYUK_DISABLED"], None, None, True),
 }
+# The setting of these pairs is a different action step, so they have their own tests.
+SPECIAL = ("i3-cache-pr", "i9-compress")
+# No upstream project: the files are made in the job.
+NO_UPSTREAM = ("i9-compress",)
 
 
 class ExperimentWorkflowTest(unittest.TestCase):
@@ -233,6 +240,8 @@ class ExperimentWorkflowTest(unittest.TestCase):
 
     def test_each_experiment_is_standard_plus_one_setting(self):
         for iid, (project, env, step, flags, _) in EXPERIMENTS.items():
+            if iid in SPECIAL:
+                continue
             text = self.read("pair-x-%s.yml" % iid)
             jobs = self.jobs(text)
             self.assertEqual(sorted(jobs), sorted(["standard", iid]), iid)
@@ -259,6 +268,8 @@ class ExperimentWorkflowTest(unittest.TestCase):
 
     def test_caches_have_the_side_name_and_the_salt(self):
         for iid, spec in EXPERIMENTS.items():
+            if iid in SPECIAL:
+                continue
             jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
             for side, job in jobs.items():
                 keys = re.findall(r"(?m)^          key: (.*)$", job)
@@ -273,9 +284,11 @@ class ExperimentWorkflowTest(unittest.TestCase):
                 self.assertNotIn("cache-dependency-path", job, (iid, side))
         keys = set()
         for iid, spec in EXPERIMENTS.items():
+            if iid in SPECIAL:
+                continue
             for job in self.jobs(self.read("pair-x-%s.yml" % iid)).values():
                 keys.update(re.findall(r"(?m)^          key: (.*)$", job))
-        self.assertEqual(len(keys), 2 * sum(1 for spec in EXPERIMENTS.values() if spec[4]))
+        self.assertEqual(len(keys), 2 * sum(1 for iid, spec in EXPERIMENTS.items() if spec[4] and iid not in SPECIAL))
 
     def test_both_sides_use_the_same_exact_tool_version(self):
         for iid in EXPERIMENTS:
@@ -289,7 +302,7 @@ class ExperimentWorkflowTest(unittest.TestCase):
     def test_experiment_upstreams_are_pinned(self):
         with open(os.path.join(ROOT, "UPSTREAMS.md"), encoding="utf-8") as handle:
             rows = check.parse_section(handle.read(), "Suite P experiments")
-        self.assertEqual(sorted(rows), sorted(k for k, v in EXPERIMENTS.items() if v[0] is None))
+        self.assertEqual(sorted(rows), sorted(k for k, v in EXPERIMENTS.items() if v[0] is None and k not in NO_UPSTREAM))
         self.assertEqual(check.check_experiments(ROOT), [])
 
     def test_experiment_apt_job_has_the_settings_file_only_on_the_treated_side(self):
@@ -302,14 +315,61 @@ class ExperimentWorkflowTest(unittest.TestCase):
 
     def test_experiment_actions_are_pinned_like_the_pairs(self):
         known = set()
-        for name in ("go", "node", "python", "jvm", "pg"):
-            known |= set(re.findall(r"uses: (\S+@[0-9a-f]{40}) # (\S+)", self.read("pair-%s.yml" % name)))
+        for name in sorted(os.listdir(os.path.join(ROOT, ".github", "workflows"))):
+            if name.endswith(".yml") and not name.startswith("pair-x-"):
+                known |= set(re.findall(r"uses: (\S+@[0-9a-f]{40}) # (\S+)", self.read(name)))
         for iid in EXPERIMENTS:
             text = self.read("pair-x-%s.yml" % iid)
             uses = re.findall(r"uses: (\S+)(?: # (\S+))?", text)
             self.assertTrue(uses)
             for action, tag in uses:
                 self.assertIn((action, tag), known, iid)
+
+    def test_cache_pr_pair_differs_only_in_the_save(self):
+        jobs = self.jobs(self.read("pair-x-i3-cache-pr.yml"))
+        self.assertEqual(sorted(jobs), ["i3-cache-pr", "standard"])
+        standard, treated = jobs["standard"], jobs["i3-cache-pr"]
+        self.assertRegex(standard, r"uses: actions/cache@[0-9a-f]{40} # v")
+        self.assertNotIn("actions/cache/restore", standard)
+        self.assertNotIn("actions/cache/save", standard)
+        self.assertRegex(treated, r"uses: actions/cache/restore@[0-9a-f]{40} # v")
+        self.assertNotRegex(treated, r"uses: actions/cache@")
+        # The treated side saves only a seed when it restored nothing.
+        self.assertEqual(len(re.findall(r"actions/cache/save@", treated)), 1)
+        self.assertIn("if: steps.restore.outputs.cache-matched-key == ''", treated)
+        for side, job in (("standard", standard), ("i3-cache-pr", treated)):
+            keys = re.findall(r"(?m)^          key: (.*)$", job)
+            self.assertIn("pair-x-i3-cache-pr-%s-" % side, keys[0])
+            self.assertIn("${{ inputs.salt }}", keys[0])
+            # The run id makes the exact key new in each run, so the standard side saves.
+            self.assertIn("${{ github.run_id }}", keys[0])
+            restore = re.findall(r"(?m)^          restore-keys: (.*)$", job)
+            self.assertEqual(len(restore), 1)
+            # Only the prefix of the own side: a side never restores the entry of the other side.
+            self.assertEqual(restore[0], keys[0].replace("${{ github.run_id }}-${{ github.run_attempt }}", ""))
+            self.assertIn("pair-x-i3-cache-pr-%s-" % side, restore[0])
+        self.assertNotEqual(re.findall(r"(?m)^          key: (.*)$", standard), re.findall(r"(?m)^          key: (.*)$", treated))
+        self.assertIn("            target\n", standard)
+        # Same steps before the cache step.
+        self.assertEqual(standard.split("      - uses: actions/cache@")[0].replace("standard:", "X:", 1),
+                         treated.split("      - id: restore")[0].replace("i3-cache-pr:", "X:", 1))
+        for job in (standard, treated):
+            self.assertIn("run: cargo test --locked --workspace", job)
+
+    def test_compress_pair_differs_only_in_the_level_and_the_name(self):
+        jobs = self.jobs(self.read("pair-x-i9-compress.yml"))
+        self.assertEqual(sorted(jobs), ["i9-compress", "standard"])
+        for side, job in jobs.items():
+            self.assertIn("name: pair-x-i9-compress-%s-${{ github.run_id }}-${{ github.run_attempt }}" % side, job)
+            self.assertIn("retention-days: 1\n", job)
+            self.assertNotIn("actions/cache", job)
+        self.assertNotIn("compression-level", jobs["standard"])
+        self.assertIn("          compression-level: 0\n", jobs["i9-compress"])
+        def plain(side):
+            job = jobs[side].replace("          compression-level: 0\n", "")
+            job = re.sub(r"(?m)^  %s:$" % re.escape(side), "  job:", job)
+            return job.replace("pair-x-i9-compress-%s-" % side, "pair-x-i9-compress-SIDE-").strip()
+        self.assertEqual(plain("standard"), plain("i9-compress"))
 
     def test_experiments_are_baseline_pairs(self):
         with open(os.path.join(ROOT, "pairs", "baseline.json"), encoding="utf-8") as handle:

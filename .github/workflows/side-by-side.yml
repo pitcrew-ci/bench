@@ -137,3 +137,27 @@ jobs:
     with:
       campaign: ${{ inputs.campaign }}
       salt: ${{ inputs.salt }}
+
+  i3-cache-pr:
+    needs: [i10-eslint]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i3-cache-pr,') }}
+    uses: ./.github/workflows/pair-x-i3-cache-pr.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  i9-compress:
+    needs: [i3-cache-pr]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i9-compress,') }}
+    uses: ./.github/workflows/pair-x-i9-compress.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  i14-testcontainers:
+    needs: [i9-compress]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',i14-testcontainers,') }}
+    uses: ./.github/workflows/pair-x-i14-testcontainers.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
