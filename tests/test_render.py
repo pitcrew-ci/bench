@@ -226,3 +226,68 @@ class ToolchainOutcomeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OlderCampaignFallbackTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.results = empty_results(self.tmp.name)
+        # The old campaign has both cells. The new campaign has only h-sqlite.
+        self.write("old", "2026-12-05T10:00:00Z", "0.3.1", "ubuntu-24.04", ["h-sqlite", "h-files"], 15)
+        self.write("new", "2026-12-07T10:00:00Z", "0.4.4", "ubuntu-26.04", ["h-sqlite"], 12)
+        with open(os.path.join(self.results, "latest.json"), "w") as handle:
+            json.dump({"campaign": "new"}, handle)
+        os.makedirs(os.path.join(self.results, "census"))
+
+    def write(self, name, now, pit, runner, cells, jobs):
+        entries = []
+        for cell in cells:
+            samples = make_samples(cell, jobs, 2, 20, 16, 0.5, random.Random(2), variant="nosync")
+            entries += stats.summarize(samples, name, resamples=300, seed=1, now=now)["cells"]
+        summary = {"schema": 1, "campaign": name, "generated_at": now, "cells": entries}
+        base = os.path.join(self.results, name)
+        os.makedirs(base)
+        with open(os.path.join(base, "summary.json"), "w") as handle:
+            json.dump(summary, handle)
+        with open(os.path.join(base, "MANIFEST.json"), "w") as handle:
+            json.dump({"pit_version": pit, "runner_label": runner}, handle)
+        with open(os.path.join(base, "runners.json"), "w") as handle:
+            json.dump({"cpu_model": {name + "-cpu": 1}}, handle)
+
+    def row(self, pages, cell):
+        return [l for l in pages["index.md"].split("\n") if "`%s`" % cell in l and "| nosync |" in l and "measured (" in l][0]
+
+    def test_fallback_for_a_missing_key(self):
+        res = render.Results(self.results, {})
+        self.assertEqual(res.entry("h-files", "nosync")["source"]["campaign"], "old")
+
+    def test_latest_campaign_wins(self):
+        res = render.Results(self.results, {})
+        self.assertEqual(res.entry("h-sqlite", "nosync")["jobs"], 12)
+
+    def test_label_names_the_older_campaign(self):
+        pages = render_to(self.tmp.name, self.results)
+        row = self.row(pages, "h-files")
+        for word in ("campaign old", "2026-12-05", "pit 0.3.1", "runner ubuntu-24.04"):
+            self.assertIn(word, row)
+        row = self.row(pages, "h-sqlite")
+        for word in ("campaign new", "2026-12-07", "pit 0.4.4", "runner ubuntu-26.04"):
+            self.assertIn(word, row)
+
+    def test_status_line_says_older_rows(self):
+        pages = render_to(self.tmp.name, self.results)
+        self.assertIn(render.OLDER_ROWS, pages["index.md"])
+        self.assertNotIn(render.OLDER_ROWS, pages["runners.md"])
+        self.assertNotIn(render.STATUS_MARK, "".join(pages.values()))
+
+    def test_no_older_sentence_without_older_rows(self):
+        os.rename(os.path.join(self.results, "old"), os.path.join(self.tmp.name, "moved"))
+        pages = render_to(self.tmp.name, self.results)
+        self.assertNotIn(render.OLDER_ROWS, "".join(pages.values()))
+
+    def test_no_fallback_for_runners(self):
+        os.remove(os.path.join(self.results, "new", "runners.json"))
+        pages = render_to(self.tmp.name, self.results)
+        self.assertIn("The bench has no runner data yet", pages["runners.md"])
+        self.assertNotIn("old-cpu", pages["runners.md"])
