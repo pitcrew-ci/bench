@@ -700,7 +700,13 @@ def render_runner_index(index):
         out += ["| Base | Other | Metric | Ratio p50 | ci95 | Verdict |", "| --- | --- | --- | --- | --- | --- |"] + rows + [""]
     else:
         out += ["No comparison. %s." % NOT_MEASURED, ""]
-    out += ["## Coverage", "", "| Label | Jobs expected | Jobs received | Jobs missing |", "| --- | --- | --- | --- |"]
+    out += ["## Coverage", ""]
+    sources = index.get("sources") or []
+    planned = sum(1 for s in sources if s.get("jobs_expected") is not None)
+    if sources and planned < len(sources):
+        out += ["This table counts only the census runs that recorded a job plan: %d of %d runs. "
+                "The job counts in the label sections count all runs, so they can be larger." % (planned, len(sources)), ""]
+    out += ["| Label | Jobs expected | Jobs received | Jobs missing |", "| --- | --- | --- | --- |"]
     for c in index.get("coverage", []):
         out.append("| %s | %s | %s | %s |" % (c["runner_label"], _ri(c.get("jobs_expected")), _ri(c.get("jobs_received")), _ri(c.get("jobs_missing"))))
     if not index.get("coverage"):

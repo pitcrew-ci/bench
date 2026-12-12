@@ -497,6 +497,8 @@ Each row compares one host type with the first host type of the same label. The 
 
 ## Coverage
 
+This table counts only the census runs that recorded a job plan: 11 of 12 runs. The job counts in the label sections count all runs, so they can be larger.
+
 | Label | Jobs expected | Jobs received | Jobs missing |
 | --- | --- | --- | --- |
 | macos-15 | 33 | 29 | 4 |
