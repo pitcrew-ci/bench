@@ -64,7 +64,11 @@ def _interval(block, suffix=""):
 
 
 class Results:
-    """The measured data of the campaign that results/latest.json names."""
+    """The measured data of the campaign that results/latest.json names.
+
+    A key that the latest campaign lacks takes the entry of the newest older campaign
+    that has it. The runner data and the side-by-side data stay with the latest campaign.
+    """
 
     def __init__(self, results_dir, lock=None):
         latest = load_json(os.path.join(results_dir, "latest.json"), {"campaign": None})
@@ -74,6 +78,8 @@ class Results:
         self.runners = None
         self.date = None
         self.aliases = {}
+        # True when entry() gave an entry of an older campaign. A page renderer resets it.
+        self.older_used = False
         lock = lock or load_json(os.path.join(ROOT, "bench.lock.json"), {})
         self.runner_label = lock.get("runner_label", "ubuntu-24.04")
         if self.campaign:
@@ -82,24 +88,60 @@ class Results:
             self.manifest = load_json(os.path.join(base, "MANIFEST.json"), {})
             self.runners = load_json(os.path.join(base, "runners.json"))
             self.date = (summary.get("generated_at") or "")[:10]
-            for entry in summary["cells"]:
-                # A cell of suite M has one entry for each runner label.
-                self.entries[(entry["cell"], entry["variant"], entry.get("runner_label"))] = entry
-                self.entries.setdefault((entry["cell"], entry["variant"]), entry)
+            self._add(summary, self.campaign, self.date, self.manifest)
+            for name in self._older(results_dir):
+                base = os.path.join(results_dir, name)
+                older = load_json(os.path.join(base, "summary.json"))
+                manifest = load_json(os.path.join(base, "MANIFEST.json"), {})
+                self._add(older, name, (older.get("generated_at") or "")[:10], manifest)
+
+    def _older(self, results_dir):
+        """Return the names of the other campaign folders, the newest first."""
+        found = []
+        for name in os.listdir(results_dir):
+            if name in (self.campaign, "census"):
+                continue
+            summary = load_json(os.path.join(results_dir, name, "summary.json"))
+            if summary is not None:
+                found.append((summary.get("generated_at") or "", name))
+        return [name for _, name in sorted(found, reverse=True)]
+
+    def _add(self, summary, campaign, date, manifest):
+        source = {
+            "campaign": campaign,
+            "date": date,
+            "pit_version": manifest.get("pit_version", "unknown"),
+            "runner_label": manifest.get("runner_label", self.runner_label),
+        }
+        for entry in summary["cells"]:
+            entry = dict(entry, source=source)
+            # A cell of suite M has one entry for each runner label.
+            self.entries.setdefault((entry["cell"], entry["variant"], entry.get("runner_label")), entry)
+            self.entries.setdefault((entry["cell"], entry["variant"]), entry)
 
     def entry(self, cell, variant, runner=None):
         # A cell with an alias has no job of its own. The job of the aliased cell measures it.
         cell = self.aliases.get(cell, cell)
         if runner is not None:
-            return self.entries.get((cell, variant, runner))
-        return self.entries.get((cell, variant))
+            found = self.entries.get((cell, variant, runner))
+        else:
+            found = self.entries.get((cell, variant))
+        if found is not None and found["source"]["campaign"] != self.campaign:
+            self.older_used = True
+        return found
 
-    def label(self, runner=None):
+    def label(self, runner=None, entry=None):
+        source = (entry or {}).get("source") or {
+            "campaign": self.campaign,
+            "date": self.date,
+            "pit_version": self.manifest.get("pit_version", "unknown"),
+            "runner_label": self.manifest.get("runner_label", self.runner_label),
+        }
         return "measured (campaign %s, %s, pit %s, runner %s)" % (
-            self.campaign,
-            self.date,
-            self.manifest.get("pit_version", "unknown"),
-            runner or self.manifest.get("runner_label", self.runner_label),
+            source["campaign"],
+            source["date"],
+            source["pit_version"],
+            runner or source["runner_label"],
         )
 
 
@@ -143,7 +185,7 @@ def timed_rows(cell, results, extra=False, limits=False, runner=None):
             saved = _interval(e["saved_s"])
             ratio = _interval(e["ratio"], "x")
             result = LIMIT_WORDS[e["verdict"]] if limits else e["verdict"]
-            label = results.label(runner) if runner else results.label()
+            label = results.label(runner, e)
             billed = _fmt(e.get("billed_minutes_changed"), 2)
         cols = [_cell_name(cell), variant, _expected(cell, variant), jobs, vals[0], vals[1], vals[2], vals[3], saved, ratio, result, label]
         if extra:
@@ -183,7 +225,7 @@ def limits_rows(cells, results):
                     result = CHECK_PASSED if expected == NOT_MEASURED else expected
                 rows.append("| %s | %s | %s | %s | %s | %s |" % (_cell_name(cell), variant, expected, result, _status_text(counts), advice))
             else:
-                numbers = "saved (s) %s; jobs / pairs %d / %d; %s" % (_interval(e["saved_s"]), e["jobs"], e["pairs"], results.label())
+                numbers = "saved (s) %s; jobs / pairs %d / %d; %s" % (_interval(e["saved_s"]), e["jobs"], e["pairs"], results.label(entry=e))
                 rows.append("| %s | %s | %s | %s | %s | %s |" % (_cell_name(cell), variant, expected, LIMIT_WORDS[e["verdict"]], numbers, advice))
     return header + rows
 
@@ -194,15 +236,23 @@ def _front(name):
     return ["---", "title: %s" % json.dumps(title), "description: %s" % json.dumps(description), "---", "", BANNER, ""]
 
 
+OLDER_ROWS = "Some rows come from an older campaign. The Label column names the campaign of each row."
+
+
 def _status_line(results):
     if results.campaign:
-        return "The data comes from campaign `%s`." % results.campaign
+        line = "The data comes from campaign `%s`." % results.campaign
+        if results.older_used:
+            line += " " + OLDER_ROWS
+        return line
     return "The bench has no measured result yet. Each result column says %s." % NOT_MEASURED
 
 
 def render_index(cells, results):
     out = _front("index")
-    out += [_status_line(results), "", TRANSFER, "", "## All cells", ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, "", "## All cells", ""]
     out += ["| Cell | Suite | Title | Page | Expected | Result |", "| --- | --- | --- | --- | --- | --- |"]
     for c in cells:
         page = "this page" if c["page"] == "index" else "[%s](/benchmarks/%s/)" % (c["page"], c["page"])
@@ -234,12 +284,16 @@ def render_index(cells, results):
         if c["page"] == "index" and c["kind"] == "timed":
             out += timed_rows(c, results)
     out.append("")
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
 def render_suite_page(name, cells, results):
     out = _front(name)
-    out += [_status_line(results), "", TRANSFER, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, ""]
     extra = name == "real-world"
     out += timed_header(extra)
     notes = []
@@ -252,6 +306,8 @@ def render_suite_page(name, cells, results):
     if notes:
         out += ["", "## Notes", ""] + notes
     out.append("")
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
@@ -305,7 +361,9 @@ def toolchain_outcome(cells, results):
 
 def render_toolchains(cells, results):
     out = _front("toolchains")
-    out += [_status_line(results), "", TRANSFER, "", "## Decision rule", "", TOOLCHAIN_RULE, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, "", "## Decision rule", "", TOOLCHAIN_RULE, ""]
     out += timed_header()
     notes = []
     for c in cells:
@@ -317,18 +375,24 @@ def render_toolchains(cells, results):
     if notes:
         out += ["", "## Notes", ""] + notes
     out += ["", "## Outcome", ""] + toolchain_outcome(cells, results) + [""]
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
 def render_limits(cells, results):
     out = _front("limits")
-    out += [_status_line(results), "", TRANSFER, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, ""]
     out += [
         "Result words: No gain, Smaller gain, Breaks, Not supported, Not measured.",
         "",
     ]
     out += limits_rows([c for c in cells if c["page"] == "limits"], results)
     out.append("")
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
@@ -347,7 +411,9 @@ def _metrics_text(e):
 
 def render_macos(cells, results):
     out = _front("macos")
-    out += [_status_line(results), "", TRANSFER, ""]
+    results.older_used = False
+    mark = len(out)
+    out += [None, "", TRANSFER, ""]
     out += [
         "On macOS, pit sets no job-wide library variable. A nosync variant starts its",
         "program with `pit undercut exec`. A tmpfs variant uses the HFS+ RAM disk of pit.",
@@ -381,6 +447,8 @@ def render_macos(cells, results):
             notes.append("- `%s`: %s" % (c["id"], c["note"]))
     if notes:
         out += ["## Notes", ""] + notes + [""]
+    # The rows set older_used, so the status line comes after them.
+    out[mark] = _status_line(results)
     return "\n".join(out)
 
 
