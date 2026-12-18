@@ -161,3 +161,67 @@ jobs:
     with:
       campaign: ${{ inputs.campaign }}
       salt: ${{ inputs.salt }}
+
+  p1-xdist-auto:
+    needs: [i14-testcontainers]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',p1-xdist-auto,') }}
+    uses: ./.github/workflows/pair-x-p1-xdist-auto.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  p2-mypy-workers:
+    needs: [p1-xdist-auto]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',p2-mypy-workers,') }}
+    uses: ./.github/workflows/pair-x-p2-mypy-workers.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  p4-pg-template:
+    needs: [p2-mypy-workers]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',p4-pg-template,') }}
+    uses: ./.github/workflows/pair-x-p4-pg-template.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  p7-uv-python:
+    needs: [p4-pg-template]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',p7-uv-python,') }}
+    uses: ./.github/workflows/pair-x-p7-uv-python.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  t1-tsc7:
+    needs: [p7-uv-python]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',t1-tsc7,') }}
+    uses: ./.github/workflows/pair-x-t1-tsc7.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  t3-jest-v8:
+    needs: [t1-tsc7]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',t3-jest-v8,') }}
+    uses: ./.github/workflows/pair-x-t3-jest-v8.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  t4-jest-workers:
+    needs: [t3-jest-v8]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',t4-jest-workers,') }}
+    uses: ./.github/workflows/pair-x-t4-jest-workers.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}
+
+  t6-oxlint:
+    needs: [t4-jest-workers]
+    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',t6-oxlint,') }}
+    uses: ./.github/workflows/pair-x-t6-oxlint.yml
+    with:
+      campaign: ${{ inputs.campaign }}
+      salt: ${{ inputs.salt }}

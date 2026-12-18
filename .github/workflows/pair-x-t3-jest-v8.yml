@@ -1,0 +1,102 @@
+name: pair-x-t3-jest-v8
+
+# Suite P experiment t3-jest-v8, project typescript (apache/superset, directory superset-frontend). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and t3-jest-v8 (the same job plus one setting).
+# The setting: The coverage provider of Jest is v8. The standard side uses the Jest default, babel, because jest.config.js sets no provider.
+# Both sides run shard 1 of 6 with coverage, and print the coverage of the lines.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: apache/superset
+          ref: 73f159dc19955307a34b50bd88db6fa289247b6f
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-t3-jest-v8-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('superset-frontend/package-lock.json') }}
+      - name: Install
+        working-directory: superset-frontend
+        run: npm ci
+      - name: Test
+        working-directory: superset-frontend
+        env:
+          NODE_ENV: test
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          npx jest --silent --coverage --coverageReporters=json-summary --coverageReporters=text-summary --shard=1/6 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t3-jest-v8/standard $secs"
+          echo "::notice title=coverage::t3-jest-v8/standard lines_pct=$(node -p "require('./coverage/coverage-summary.json').total.lines.pct")"
+          exit "$rc"
+
+  t3-jest-v8:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: apache/superset
+          ref: 73f159dc19955307a34b50bd88db6fa289247b6f
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-t3-jest-v8-t3-jest-v8-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('superset-frontend/package-lock.json') }}
+      - name: Install
+        working-directory: superset-frontend
+        run: npm ci
+      - name: Test
+        working-directory: superset-frontend
+        env:
+          NODE_ENV: test
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          npx jest --silent --coverage --coverageReporters=json-summary --coverageReporters=text-summary --coverageProvider=v8 --shard=1/6 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t3-jest-v8/t3-jest-v8 $secs"
+          echo "::notice title=coverage::t3-jest-v8/t3-jest-v8 lines_pct=$(node -p "require('./coverage/coverage-summary.json').total.lines.pct")"
+          exit "$rc"

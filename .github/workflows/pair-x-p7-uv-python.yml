@@ -1,0 +1,104 @@
+name: pair-x-p7-uv-python
+
+# Suite P experiment p7-uv-python, project python (sqlalchemy/sqlalchemy). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and p7-uv-python (the same job plus one setting).
+# The setting: The job gets Python 3.14.11 from uv (python-build-standalone) in place of the action setup-python.
+# The step Install Python with uv prints its time with the title interpreter_s. The test step is the same on both sides.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sqlalchemy/sqlalchemy
+          ref: 3aeaa68b50c695ea57644758df5c99f8ca027dd9
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.11'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-p7-uv-python-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install
+        run: |
+          python -VV
+          python -m pip install pytest==9.2.0 pytest-xdist==3.9.0 psutil==7.2.2 -e .
+      - name: Test
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          python -m pytest -n 4 test/sql test/engine test/base
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p7-uv-python/standard $secs"
+          exit "$rc"
+
+  p7-uv-python:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      UV_PYTHON_PREFERENCE: "only-managed"
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sqlalchemy/sqlalchemy
+          ref: 3aeaa68b50c695ea57644758df5c99f8ca027dd9
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-p7-uv-python-p7-uv-python-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install Python with uv
+        run: |
+          start=$(date +%s.%N)
+          curl -LsSf https://astral.sh/uv/0.14.0/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          uv python install 3.14.11
+          uv venv --seed --python 3.14.11 "$HOME/venv"
+          echo "$HOME/venv/bin" >> "$GITHUB_PATH"
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=interpreter_s::p7-uv-python/p7-uv-python $secs"
+      - name: Install
+        run: |
+          python -VV
+          python -m pip install pytest==9.2.0 pytest-xdist==3.9.0 psutil==7.2.2 -e .
+      - name: Test
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          python -m pytest -n 4 test/sql test/engine test/base
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p7-uv-python/p7-uv-python $secs"
+          exit "$rc"

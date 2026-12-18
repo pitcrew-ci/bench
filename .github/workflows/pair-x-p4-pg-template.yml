@@ -1,0 +1,157 @@
+name: pair-x-p4-pg-template
+
+# Suite P experiment p4-pg-template, project python (saleor/saleor). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and p4-pg-template (the same job plus one setting).
+# The setting: The test database comes from one migrated template (pit garage pg-template) and four clones, in place of one migration for each xdist worker.
+# The tests are the same on both sides: the directories saleor/checkout and saleor/warehouse with four xdist workers.
+# The standard side runs pytest with --create-db. The treated side runs pytest with --reuse-db on the clones.
+# The measured step of the treated side includes the template, the clones and the tests.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: saleor/saleor
+          ref: b53cd6818e1bfa31037f27285a248bd89aa1dd06
+          persist-credentials: false
+      - uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
+        with:
+          version: '0.4.5'
+          summary: 'false'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/uv
+          key: pair-x-p4-pg-template-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('uv.lock') }}
+      - name: Install
+        run: |
+          python -m pip install uv==0.14.0
+          uv sync --frozen
+      - name: Start the database
+        run: |
+          args=" $(pit garage preset postgres --version 19 --format docker-args --health) "
+          case "$args" in
+            *" postgres:19 "*) ;;
+            *) echo "The preset has no image word postgres:19." >&2; exit 1 ;;
+          esac
+          eval "docker run -d --name db -p 5432:5432 $args"
+          for _ in $(seq 600); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ]; then
+              exit 0
+            fi
+            sleep 0.1
+          done
+          docker logs db 2>&1 | tail -n 30
+          exit 1
+      - name: Test
+        run: |
+          export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/saleor
+          set +e
+          start=$(date +%s.%N)
+          .venv/bin/pytest -n 4 --create-db -v saleor/checkout saleor/warehouse 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p4-pg-template/standard $secs"
+          grep -E "^=+ .*(passed|failed|error)" test.log | tail -n 1 | sed "s/^/::notice title=result::/"
+          exit "$rc"
+
+  p4-pg-template:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: saleor/saleor
+          ref: b53cd6818e1bfa31037f27285a248bd89aa1dd06
+          persist-credentials: false
+      - uses: pitcrew-ci/action@f37906f0b9014f1b8df9f71e3e8d0a1181423926 # v0.4.5
+        with:
+          version: '0.4.5'
+          summary: 'false'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/uv
+          key: pair-x-p4-pg-template-p4-pg-template-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('uv.lock') }}
+      - name: Install
+        run: |
+          python -m pip install uv==0.14.0
+          uv sync --frozen
+      - name: Start the database
+        run: |
+          args=" $(pit garage preset postgres --version 19 --format docker-args --health) "
+          case "$args" in
+            *" postgres:19 "*) ;;
+            *) echo "The preset has no image word postgres:19." >&2; exit 1 ;;
+          esac
+          eval "docker run -d --name db -p 5432:5432 $args"
+          for _ in $(seq 600); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ]; then
+              exit 0
+            fi
+            sleep 0.1
+          done
+          docker logs db 2>&1 | tail -n 30
+          exit 1
+      - name: Test
+        run: |
+          export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/saleor
+          set +e
+          start=$(date +%s.%N)
+          # The template database has the name saleor_tpl. Django names the test database of worker N test_saleor_gwN.
+          export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/saleor
+          export PGADMIN=postgres://postgres:postgres@127.0.0.1:5432/postgres
+          DATABASE_URL=$PGADMIN pit garage pg-template create --template saleor_tpl --migrate ".venv/bin/python manage.py migrate --no-input" 2>&1 | tee template.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            for n in 0 1 2 3; do
+              DATABASE_URL=$PGADMIN pit garage pg-template clone --template saleor_tpl --name "test_saleor_gw$n" 2>&1 | tee -a template.log
+              rc=${PIPESTATUS[0]}
+              [ "$rc" -eq 0 ] || break
+            done
+          fi
+          setup=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$setup" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=template_s::p4-pg-template $secs"
+          if [ "$rc" -eq 0 ]; then
+            .venv/bin/pytest -n 4 --reuse-db -v saleor/checkout saleor/warehouse 2>&1 | tee test.log
+            rc=${PIPESTATUS[0]}
+          fi
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p4-pg-template/p4-pg-template $secs"
+          grep -E "^=+ .*(passed|failed|error)" test.log | tail -n 1 | sed "s/^/::notice title=result::/"
+          exit "$rc"

@@ -1,0 +1,102 @@
+name: pair-x-t1-tsc7
+
+# Suite P experiment t1-tsc7, project typescript (microsoft/playwright). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and t1-tsc7 (the same job plus one setting).
+# The setting: The type check uses TypeScript 7.0.2 in place of TypeScript 6.0.3. Both versions come from one pinned install into a folder outside the repository.
+# The tsconfig is the file tsconfig.json of the repository root.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: microsoft/playwright
+          ref: 0fe3c1fd5fc8f8e6a59ec552587e8a70c10d609c
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-t1-tsc7-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('package-lock.json') }}
+      - name: Install
+        run: |
+          npm ci --ignore-scripts
+      - name: Install TypeScript
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tsc" --no-audit --no-fund --ignore-scripts typescript@6.0.3
+          "$RUNNER_TEMP/tsc/node_modules/.bin/tsc" --version
+      - name: Type check
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          if [ -x /usr/bin/time ]; then /usr/bin/time -f "peak_rss_kb=%M" -o "$RUNNER_TEMP/rss.txt" "$RUNNER_TEMP/tsc/node_modules/.bin/tsc" --noEmit -p tsconfig.json; else "$RUNNER_TEMP/tsc/node_modules/.bin/tsc" --noEmit -p tsconfig.json; fi
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t1-tsc7/standard $secs"
+          if [ -f "$RUNNER_TEMP/rss.txt" ]; then sed "s/^/::notice title=rss::/" "$RUNNER_TEMP/rss.txt"; fi
+          exit "$rc"
+
+  t1-tsc7:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: microsoft/playwright
+          ref: 0fe3c1fd5fc8f8e6a59ec552587e8a70c10d609c
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-t1-tsc7-t1-tsc7-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('package-lock.json') }}
+      - name: Install
+        run: |
+          npm ci --ignore-scripts
+      - name: Install TypeScript
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tsc" --no-audit --no-fund --ignore-scripts typescript@7.0.2
+          "$RUNNER_TEMP/tsc/node_modules/.bin/tsc" --version
+      - name: Type check
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          if [ -x /usr/bin/time ]; then /usr/bin/time -f "peak_rss_kb=%M" -o "$RUNNER_TEMP/rss.txt" "$RUNNER_TEMP/tsc/node_modules/.bin/tsc" --noEmit -p tsconfig.json; else "$RUNNER_TEMP/tsc/node_modules/.bin/tsc" --noEmit -p tsconfig.json; fi
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t1-tsc7/t1-tsc7 $secs"
+          if [ -f "$RUNNER_TEMP/rss.txt" ]; then sed "s/^/::notice title=rss::/" "$RUNNER_TEMP/rss.txt"; fi
+          exit "$rc"

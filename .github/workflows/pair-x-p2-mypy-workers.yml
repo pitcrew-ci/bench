@@ -1,0 +1,107 @@
+name: pair-x-p2-mypy-workers
+
+# Suite P experiment p2-mypy-workers, project python (python/mypy). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and p2-mypy-workers (the same job plus one setting).
+# The setting: The environment variable MYPY_NUM_WORKERS is 4. The mypy self check runs with no cache and with num_workers = auto.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: python/mypy
+          ref: ad02a35e623d105ab7340f75558716bc09f8242e
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.11'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-p2-mypy-workers-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('test-requirements.txt') }}
+      - name: Install
+        run: |
+          python -m pip install -r test-requirements.txt
+      - name: Prepare the self check
+        run: |
+          rm -rf .mypy_cache
+          # The project file sets num_workers = 4. The bench copy sets auto, so the environment variable is the only difference.
+          sed "s/^num_workers = 4$/num_workers = auto/" mypy_self_check.ini > "$RUNNER_TEMP/self_check.ini"
+          grep -n "^num_workers" "$RUNNER_TEMP/self_check.ini"
+          python -c "from mypy.config_parser import parse_num_workers; print('::notice title=auto_workers::' + str(parse_num_workers('auto')))"
+      - name: Check
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          python -m mypy --config-file "$RUNNER_TEMP/self_check.ini" -p mypy -p mypyc
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p2-mypy-workers/standard $secs"
+          exit "$rc"
+
+  p2-mypy-workers:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      MYPY_NUM_WORKERS: "4"
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: python/mypy
+          ref: ad02a35e623d105ab7340f75558716bc09f8242e
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.11'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-p2-mypy-workers-p2-mypy-workers-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('test-requirements.txt') }}
+      - name: Install
+        run: |
+          python -m pip install -r test-requirements.txt
+      - name: Prepare the self check
+        run: |
+          rm -rf .mypy_cache
+          # The project file sets num_workers = 4. The bench copy sets auto, so the environment variable is the only difference.
+          sed "s/^num_workers = 4$/num_workers = auto/" mypy_self_check.ini > "$RUNNER_TEMP/self_check.ini"
+          grep -n "^num_workers" "$RUNNER_TEMP/self_check.ini"
+          python -c "from mypy.config_parser import parse_num_workers; print('::notice title=auto_workers::' + str(parse_num_workers('auto')))"
+      - name: Check
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          python -m mypy --config-file "$RUNNER_TEMP/self_check.ini" -p mypy -p mypyc
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p2-mypy-workers/p2-mypy-workers $secs"
+          exit "$rc"

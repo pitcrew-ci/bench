@@ -1,0 +1,102 @@
+name: pair-x-t4-jest-workers
+
+# Suite P experiment t4-jest-workers, project typescript (apache/superset, directory superset-frontend). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and t4-jest-workers (the same job plus one setting).
+# The setting: The Jest options --maxWorkers=4 and --workerIdleMemoryLimit=1GB. The standard side uses the default of jest.config.js, 80 percent of the cores (3 workers).
+# Both sides run shard 1 of 6 with no coverage, and print the count of out-of-memory lines of the log.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: apache/superset
+          ref: 73f159dc19955307a34b50bd88db6fa289247b6f
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-t4-jest-workers-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('superset-frontend/package-lock.json') }}
+      - name: Install
+        working-directory: superset-frontend
+        run: npm ci
+      - name: Test
+        working-directory: superset-frontend
+        env:
+          NODE_ENV: test
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          npx jest --silent --shard=1/6 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t4-jest-workers/standard $secs"
+          echo "::notice title=oom::t4-jest-workers/standard count=$(grep -ciE "heap out of memory|out of memory|SIGKILL" test.log || true)"
+          exit "$rc"
+
+  t4-jest-workers:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: apache/superset
+          ref: 73f159dc19955307a34b50bd88db6fa289247b6f
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+          key: pair-x-t4-jest-workers-t4-jest-workers-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('superset-frontend/package-lock.json') }}
+      - name: Install
+        working-directory: superset-frontend
+        run: npm ci
+      - name: Test
+        working-directory: superset-frontend
+        env:
+          NODE_ENV: test
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          npx jest --silent --maxWorkers=4 --workerIdleMemoryLimit=1GB --shard=1/6 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t4-jest-workers/t4-jest-workers $secs"
+          echo "::notice title=oom::t4-jest-workers/t4-jest-workers count=$(grep -ciE "heap out of memory|out of memory|SIGKILL" test.log || true)"
+          exit "$rc"
