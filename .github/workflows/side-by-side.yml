@@ -170,16 +170,8 @@ jobs:
       campaign: ${{ inputs.campaign }}
       salt: ${{ inputs.salt }}
 
-  p2-mypy-workers:
-    needs: [p1-xdist-auto]
-    if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',p2-mypy-workers,') }}
-    uses: ./.github/workflows/pair-x-p2-mypy-workers.yml
-    with:
-      campaign: ${{ inputs.campaign }}
-      salt: ${{ inputs.salt }}
-
   p4-pg-template:
-    needs: [p2-mypy-workers]
+    needs: [p1-xdist-auto]
     if: ${{ !cancelled() && contains(format(',{0},', inputs.experiments), ',p4-pg-template,') }}
     uses: ./.github/workflows/pair-x-p4-pg-template.yml
     with:

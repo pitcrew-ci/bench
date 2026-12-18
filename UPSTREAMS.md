@@ -88,7 +88,6 @@ the license `Unlicense OR MIT`. The pair uses the MIT option.
 | `i3-cache-pr` | `BurntSushi/ripgrep` | `669cb4c755db20b26c3af3d923c042ae224c7496` | MIT | 2026-12-11 | ready |
 | `i14-testcontainers` | `spring-projects/spring-petclinic` | `1a87d2987d2cb7bd4247859db286b068cad1c40c` | Apache-2.0 | 2026-12-11 | ready |
 | `p1-xdist-auto` | `sqlalchemy/sqlalchemy` | `3aeaa68b50c695ea57644758df5c99f8ca027dd9` | MIT | 2026-12-18 | ready |
-| `p2-mypy-workers` | `python/mypy` | `ad02a35e623d105ab7340f75558716bc09f8242e` | MIT | 2026-12-18 | ready |
 | `p4-pg-template` | `saleor/saleor` | `b53cd6818e1bfa31037f27285a248bd89aa1dd06` | BSD-3-Clause | 2026-12-18 | ready |
 | `p7-uv-python` | `sqlalchemy/sqlalchemy` | `3aeaa68b50c695ea57644758df5c99f8ca027dd9` | MIT | 2026-12-18 | ready |
 | `t1-tsc7` | `microsoft/playwright` | `0fe3c1fd5fc8f8e6a59ec552587e8a70c10d609c` | Apache-2.0 | 2026-12-18 | ready |
@@ -117,8 +116,8 @@ starts a MySQL container with Testcontainers. The pair `i9-compress` has no
 upstream project: it makes 8 files of random data, compressed with zstd, in
 the job. It has no row in the table.
 
-The pairs of round 2 are `p1-xdist-auto`, `p2-mypy-workers`, `p4-pg-template`,
-`p7-uv-python`, `t1-tsc7`, `t3-jest-v8`, `t4-jest-workers` and `t6-oxlint`. The pairs
+The 7 pairs of round 2 are `p1-xdist-auto`, `p4-pg-template`, `p7-uv-python`,
+`t1-tsc7`, `t3-jest-v8`, `t4-jest-workers` and `t6-oxlint`. The pairs
 `p1-xdist-auto` and `p7-uv-python` use the same sqlalchemy pin as the pair `python`.
 The pairs `t3-jest-v8` and `t4-jest-workers` use the same superset pin and the
 directory `superset-frontend`. The pair `p4-pg-template` runs the tests of

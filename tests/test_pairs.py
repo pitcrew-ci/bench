@@ -204,7 +204,7 @@ EXPERIMENTS = {
     "i14-testcontainers": (None, ["TESTCONTAINERS_CHECKS_DISABLE", "TESTCONTAINERS_RYUK_DISABLED"], None, None, True),
 }
 # The experiment pairs of round 2.
-ROUND2 = ["p1-xdist-auto", "p2-mypy-workers", "p4-pg-template", "p7-uv-python",
+ROUND2 = ["p1-xdist-auto", "p4-pg-template", "p7-uv-python",
           "t1-tsc7", "t3-jest-v8", "t4-jest-workers", "t6-oxlint"]
 # The setting of these pairs is a different action step, so they have their own tests.
 SPECIAL = ("i3-cache-pr", "i9-compress")
@@ -423,7 +423,7 @@ class Round2WorkflowTest(unittest.TestCase):
     def test_actions_are_pinned_like_the_pairs(self):
         known = set()
         for name in sorted(os.listdir(os.path.join(ROOT, ".github", "workflows"))):
-            if name.endswith(".yml") and name.replace("pair-x-", "").split("-")[0] not in ("p1", "p2", "p4", "p7", "t1", "t3", "t4", "t6"):
+            if name.endswith(".yml") and name.replace("pair-x-", "").split("-")[0] not in ("p1", "p4", "p7", "t1", "t3", "t4", "t6"):
                 known |= set(re.findall(r"uses: (\S+@[0-9a-f]{40}) # (\S+)", self.read(name)))
         for iid in ROUND2:
             for action, tag in re.findall(r"uses: (\S+)(?: # (\S+))?", self.read("pair-x-%s.yml" % iid)):
