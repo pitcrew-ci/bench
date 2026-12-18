@@ -57,7 +57,7 @@ jobs:
           end=$(date +%s.%N)
           secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
           echo "::notice title=step_s::t6-oxlint/standard $secs"
-          echo "::notice title=findings::t6-oxlint/standard $(grep -E "problems? \(" lint.log | tail -n 1 || echo clean)"
+          echo "::notice title=findings::t6-oxlint/standard exit=$rc $(grep -E "problems? \(" lint.log | tail -n 1)"
           exit "$rc"
 
   t6-oxlint:
@@ -95,13 +95,16 @@ jobs:
           node "$OX/@oxlint/migrate/dist/bin/oxlint-migrate.mjs" --type-aware eslint.config.js 2>&1 | tee migrate.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -eq 0 ]; then
+            OXLINT_TSGOLINT_PATH=$(find "$OX" -name tsgolint -type f | head -n 1)
+            export OXLINT_TSGOLINT_PATH
+            echo "tsgolint: $OXLINT_TSGOLINT_PATH"
             "$OX/.bin/oxlint" --type-aware 2>&1 | tee lint.log
             rc=${PIPESTATUS[0]}
             # Exit status 1 means that oxlint ran and found problems. The bench counts them and does not fail.
-            if [ "$rc" -eq 1 ]; then rc=0; fi
+            if [ "$rc" -eq 1 ] && grep -q "^Found " lint.log; then rc=0; fi
           fi
           end=$(date +%s.%N)
           secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
           echo "::notice title=step_s::t6-oxlint/t6-oxlint $secs"
-          echo "::notice title=findings::t6-oxlint/t6-oxlint $(grep -E "^Found " lint.log | tail -n 1 || echo clean)"
+          echo "::notice title=findings::t6-oxlint/t6-oxlint $(grep -E "^Found " lint.log | tail -n 1)"
           exit "$rc"

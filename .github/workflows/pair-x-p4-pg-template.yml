@@ -131,10 +131,10 @@ jobs:
           export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/saleor
           set +e
           start=$(date +%s.%N)
-          # The template database has the name saleor_tpl. Django names the test database of worker N test_saleor_gwN.
+          # The migration uses the test settings, as the tests do. The template database has the name saleor_tpl. Django names the test database of worker N test_saleor_gwN.
           export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/saleor
           export PGADMIN=postgres://postgres:postgres@127.0.0.1:5432/postgres
-          DATABASE_URL=$PGADMIN pit garage pg-template create --template saleor_tpl --migrate ".venv/bin/python manage.py migrate --no-input" 2>&1 | tee template.log
+          DATABASE_URL=$PGADMIN pit garage pg-template create --template saleor_tpl --migrate "DJANGO_SETTINGS_MODULE=saleor.tests.settings .venv/bin/python manage.py migrate --no-input" 2>&1 | tee template.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -eq 0 ]; then
             for n in 0 1 2 3; do
