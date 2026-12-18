@@ -1,0 +1,96 @@
+name: pair-x-p1-xdist-auto
+
+# Suite P experiment p1-xdist-auto, project python (sqlalchemy/sqlalchemy). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and p1-xdist-auto (the same job plus one setting).
+# The setting: The environment variable PYTEST_XDIST_AUTO_NUM_WORKERS is 4. With psutil installed, the option -n auto counts physical cores.
+# The log line "created: N/N workers" shows the count of each side.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sqlalchemy/sqlalchemy
+          ref: 3aeaa68b50c695ea57644758df5c99f8ca027dd9
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.3'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-p1-xdist-auto-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install
+        run: |
+          python -m pip install pytest==9.2.0 pytest-xdist==3.9.0 psutil==7.2.2 -e .
+      - name: Test
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          python -m pytest -n auto test/sql test/engine test/base 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p1-xdist-auto/standard $secs"
+          grep -m1 "created:" test.log | sed "s/^/::notice title=workers::/" || true
+          exit "$rc"
+
+  p1-xdist-auto:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sqlalchemy/sqlalchemy
+          ref: 3aeaa68b50c695ea57644758df5c99f8ca027dd9
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.3'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/pip
+          key: pair-x-p1-xdist-auto-p1-xdist-auto-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install
+        run: |
+          python -m pip install pytest==9.2.0 pytest-xdist==3.9.0 psutil==7.2.2 -e .
+      - name: Test
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          python -m pytest -n auto test/sql test/engine test/base 2>&1 | tee test.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::p1-xdist-auto/p1-xdist-auto $secs"
+          grep -m1 "created:" test.log | sed "s/^/::notice title=workers::/" || true
+          exit "$rc"

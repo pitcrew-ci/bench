@@ -1,0 +1,110 @@
+name: pair-x-t6-oxlint
+
+# Suite P experiment t6-oxlint, project typescript (vuejs/core). Two jobs run in parallel on the same
+# commit: standard (the normal setup of the project) and t6-oxlint (the same job plus one setting).
+# The setting: The lint step runs oxlint with type-aware rules, after a migration of the ESLint config with @oxlint/migrate, in place of ESLint.
+# The migration time counts in the measured step. The install of the Oxc tools does not. The step prints the finding count of each side.
+# For the treated side, exit status 1 of oxlint (problems found) does not fail the step.
+# Both sides use actions/cache with the side name and the salt in the key, so the two sides never share a cache.
+# Each side prints the time of its measured step with the title step_s. The job name of the treated side is the idea id,
+# so the collector reads it as the treated side.
+
+on:
+  workflow_call:
+    inputs:
+      campaign:
+        type: string
+        required: true
+      salt:
+        description: Changes the key of the caches of both sides
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vuejs/core
+          ref: c38f697f17840716c2ce6cdaba26ed7853b1c1e3
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/pnpm/store
+          key: pair-x-t6-oxlint-standard-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install
+        run: |
+          npm install --global pnpm@12.25.1
+          pnpm install --frozen-lockfile
+      - name: Lint
+        run: |
+          set +e
+          start=$(date +%s.%N)
+          pnpm exec eslint . 2>&1 | tee lint.log
+          rc=${PIPESTATUS[0]}
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t6-oxlint/standard $secs"
+          echo "::notice title=findings::t6-oxlint/standard exit=$rc $(grep -E "problems? \(" lint.log | tail -n 1)"
+          exit "$rc"
+
+  t6-oxlint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Runner facts
+        run: |
+          echo "::notice title=runner::cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); image=${ImageVersion:-unknown}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vuejs/core
+          ref: c38f697f17840716c2ce6cdaba26ed7853b1c1e3
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/pnpm/store
+          key: pair-x-t6-oxlint-t6-oxlint-${{ runner.os }}-${{ runner.arch }}-${{ inputs.salt }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install
+        run: |
+          npm install --global pnpm@12.25.1
+          pnpm install --frozen-lockfile
+      - name: Install the Oxc tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ox" --no-audit --no-fund --ignore-scripts oxlint@1.98.0 @oxlint/migrate@1.98.0 oxlint-tsgolint@7.1.2000
+      - name: Lint
+        run: |
+          OX="$RUNNER_TEMP/ox/node_modules"
+          set +e
+          start=$(date +%s.%N)
+          node "$OX/@oxlint/migrate/dist/bin/oxlint-migrate.mjs" --type-aware eslint.config.js 2>&1 | tee migrate.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            OXLINT_TSGOLINT_PATH=$(find "$OX" -name tsgolint -type f | head -n 1)
+            export OXLINT_TSGOLINT_PATH
+            echo "tsgolint: $OXLINT_TSGOLINT_PATH"
+            "$OX/.bin/oxlint" --type-aware 2>&1 | tee lint.log
+            rc=${PIPESTATUS[0]}
+            # Exit status 1 means that oxlint ran and found problems. The bench counts them and does not fail.
+            if [ "$rc" -eq 1 ] && grep -q "^Found " lint.log; then rc=0; fi
+          fi
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')
+          echo "::notice title=step_s::t6-oxlint/t6-oxlint $secs"
+          echo "::notice title=findings::t6-oxlint/t6-oxlint $(grep -E "^Found " lint.log | tail -n 1)"
+          exit "$rc"

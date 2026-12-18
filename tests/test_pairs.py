@@ -203,6 +203,9 @@ EXPERIMENTS = {
     "i9-compress": (None, [], None, None, False),
     "i14-testcontainers": (None, ["TESTCONTAINERS_CHECKS_DISABLE", "TESTCONTAINERS_RYUK_DISABLED"], None, None, True),
 }
+# The experiment pairs of round 2.
+ROUND2 = ["p1-xdist-auto", "p4-pg-template", "p7-uv-python",
+          "t1-tsc7", "t3-jest-v8", "t4-jest-workers", "t6-oxlint"]
 # The setting of these pairs is a different action step, so they have their own tests.
 SPECIAL = ("i3-cache-pr", "i9-compress")
 # No upstream project: the files are made in the job.
@@ -302,7 +305,7 @@ class ExperimentWorkflowTest(unittest.TestCase):
     def test_experiment_upstreams_are_pinned(self):
         with open(os.path.join(ROOT, "UPSTREAMS.md"), encoding="utf-8") as handle:
             rows = check.parse_section(handle.read(), "Suite P experiments")
-        self.assertEqual(sorted(rows), sorted(k for k, v in EXPERIMENTS.items() if v[0] is None and k not in NO_UPSTREAM))
+        self.assertEqual(sorted(rows), sorted([k for k, v in EXPERIMENTS.items() if v[0] is None and k not in NO_UPSTREAM] + ROUND2))
         self.assertEqual(check.check_experiments(ROOT), [])
 
     def test_experiment_apt_job_has_the_settings_file_only_on_the_treated_side(self):
@@ -384,6 +387,52 @@ class ExperimentWorkflowTest(unittest.TestCase):
         self.assertEqual(jobs["i5-threads"].count("needs: [pg]"), 1)
         previous = "pg"
         for iid in EXPERIMENTS:
+            self.assertIn("needs: [%s]" % previous, jobs[iid])
+            self.assertIn("contains(format(',{0},', inputs.experiments), ',%s,')" % iid, jobs[iid])
+            self.assertIn("!cancelled()", jobs[iid])
+            self.assertIn("uses: ./.github/workflows/pair-x-%s.yml" % iid, jobs[iid])
+            previous = iid
+
+
+class Round2WorkflowTest(unittest.TestCase):
+    """The experiment pairs of round 2: each has standard and treated jobs that print step_s."""
+
+    def read(self, name):
+        with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as handle:
+            return handle.read()
+
+    def jobs(self, text):
+        return ExperimentWorkflowTest.jobs(self, text)
+
+    def test_jobs_and_notices(self):
+        for iid in ROUND2:
+            jobs = self.jobs(self.read("pair-x-%s.yml" % iid))
+            self.assertEqual(sorted(jobs), sorted(["standard", iid]), iid)
+            for side, job in jobs.items():
+                self.assertIn("runs-on: ubuntu-26.04", job, (iid, side))
+                self.assertIn("- name: Runner facts", job, (iid, side))
+                self.assertIn("title=step_s::%s/" % iid, job, (iid, side))
+                self.assertIn('exit "$rc"', job, (iid, side))
+                self.assertNotIn("needs:", job, (iid, side))
+                keys = re.findall(r"(?m)^          key: (.*)$", job)
+                self.assertEqual(len(keys), 1, (iid, side))
+                self.assertIn("pair-x-%s-%s-" % (iid, side), keys[0])
+                self.assertIn("${{ inputs.salt }}", keys[0])
+                self.assertNotIn("restore-keys", job)
+
+    def test_actions_are_pinned_like_the_pairs(self):
+        known = set()
+        for name in sorted(os.listdir(os.path.join(ROOT, ".github", "workflows"))):
+            if name.endswith(".yml") and name.replace("pair-x-", "").split("-")[0] not in ("p1", "p4", "p7", "t1", "t3", "t4", "t6"):
+                known |= set(re.findall(r"uses: (\S+@[0-9a-f]{40}) # (\S+)", self.read(name)))
+        for iid in ROUND2:
+            for action, tag in re.findall(r"uses: (\S+)(?: # (\S+))?", self.read("pair-x-%s.yml" % iid)):
+                self.assertIn((action, tag), known, iid)
+
+    def test_dispatcher_chain(self):
+        jobs = self.jobs(self.read("side-by-side.yml"))
+        previous = "i14-testcontainers"
+        for iid in ROUND2:
             self.assertIn("needs: [%s]" % previous, jobs[iid])
             self.assertIn("contains(format(',{0},', inputs.experiments), ',%s,')" % iid, jobs[iid])
             self.assertIn("!cancelled()", jobs[iid])

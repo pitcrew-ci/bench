@@ -87,6 +87,13 @@ the license `Unlicense OR MIT`. The pair uses the MIT option.
 | `i10-eslint` | `cypress-io/cypress-realworld-app` | `0729f68ac220f7cda4ad09c5693dba11d7c532c6` | MIT | 2026-12-10 | ready |
 | `i3-cache-pr` | `BurntSushi/ripgrep` | `669cb4c755db20b26c3af3d923c042ae224c7496` | MIT | 2026-12-11 | ready |
 | `i14-testcontainers` | `spring-projects/spring-petclinic` | `1a87d2987d2cb7bd4247859db286b068cad1c40c` | Apache-2.0 | 2026-12-11 | ready |
+| `p1-xdist-auto` | `sqlalchemy/sqlalchemy` | `3aeaa68b50c695ea57644758df5c99f8ca027dd9` | MIT | 2026-12-18 | ready |
+| `p4-pg-template` | `saleor/saleor` | `b53cd6818e1bfa31037f27285a248bd89aa1dd06` | BSD-3-Clause | 2026-12-18 | ready |
+| `p7-uv-python` | `sqlalchemy/sqlalchemy` | `3aeaa68b50c695ea57644758df5c99f8ca027dd9` | MIT | 2026-12-18 | ready |
+| `t1-tsc7` | `microsoft/playwright` | `0fe3c1fd5fc8f8e6a59ec552587e8a70c10d609c` | Apache-2.0 | 2026-12-18 | ready |
+| `t3-jest-v8` | `apache/superset` | `73f159dc19955307a34b50bd88db6fa289247b6f` | Apache-2.0 | 2026-12-18 | ready |
+| `t4-jest-workers` | `apache/superset` | `73f159dc19955307a34b50bd88db6fa289247b6f` | Apache-2.0 | 2026-12-18 | ready |
+| `t6-oxlint` | `vuejs/core` | `c38f697f17840716c2ce6cdaba26ed7853b1c1e3` | MIT | 2026-12-18 | ready |
 
 The pair `i1-apt` uses the list of apt packages of the CI of the project
 (`webkit2gtk-4.1` and `libayatana-appindicator3-dev`). The pairs `i2-postinstall`
@@ -108,3 +115,11 @@ The pair `i3-cache-pr` uses the same ripgrep pin as `i4-rust-env`. The pair
 starts a MySQL container with Testcontainers. The pair `i9-compress` has no
 upstream project: it makes 8 files of random data, compressed with zstd, in
 the job. It has no row in the table.
+
+The 7 pairs of round 2 are `p1-xdist-auto`, `p4-pg-template`, `p7-uv-python`,
+`t1-tsc7`, `t3-jest-v8`, `t4-jest-workers` and `t6-oxlint`. The pairs
+`p1-xdist-auto` and `p7-uv-python` use the same sqlalchemy pin as the pair `python`.
+The pairs `t3-jest-v8` and `t4-jest-workers` use the same superset pin and the
+directory `superset-frontend`. The pair `p4-pg-template` runs the tests of
+`saleor/checkout` and `saleor/warehouse` with the tool `pit garage pg-template` of
+pit 0.4.5. Each pair pins the exact version of each tool in its workflow file.
