@@ -26,7 +26,7 @@ The step times of `t1-*` cells come from workflow steps in a fixed
 order. The step overhead of the runner is in each number.
 
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Setup time of setup-go: tool-cache hit (off) and miss (`t1-setup-go`) | miss | Slower than a tool-cache hit | 15 / 15 | 1.02 | 1.91 (15 runs) | 6.35 | 7.48 (15 runs) | -5.62 [-6.31, -2.96] | 0.18x [0.07, 0.33] | slower | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | Setup time of setup-go: tool-cache hit (off) and miss (`t1-setup-go`) | curl | Not measured before the run | 15 / 15 | 1.02 | 1.91 (15 runs) | 0.70 | 1.17 (15 runs) | 0.19 [-0.24, 0.90] | 1.34x [0.66, 2.61] | no clear difference | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |

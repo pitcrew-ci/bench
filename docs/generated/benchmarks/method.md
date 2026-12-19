@@ -37,6 +37,10 @@ variants of its cell on the same machine.
 5. A pair is the `off` run and one other run of the same half block.
    The saved seconds are the `off` time minus the variant time. The
    ratio is the `off` time divided by the variant time.
+   A cell can name another baseline for a variant (`baseline` in
+   `cells.json`). The pair then holds the run of that baseline, and the
+   Variant column of the table names it. The Baseline columns show the
+   times of the baseline.
 6. The harness holds the `pit` environment. It passes `LD_PRELOAD` only
    to the runs of a nosync variant. An `off` run never loads the
    library. The harness fails the job if an `off` run has a nosync

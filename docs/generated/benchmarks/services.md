@@ -9,7 +9,7 @@ The data comes from campaign `2026-12-pit-0.4.4-u26`.
 
 A GitHub-hosted result does not transfer to other platforms. A platform with a slower or a faster disk gives other numbers.
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PostgreSQL 19 services container (`s-postgres`) | preset | gain | 15 / 30 | 57.09 | 66.79 (30 runs) | 32.57 | 46.44 (30 runs) | 19.39 [18.22, 28.22] | 1.60x [1.44, 1.86] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | PostgreSQL 19 services container (`s-postgres`) | command | gain | 15 / 30 | 57.09 | 66.79 (30 runs) | 33.44 | 47.92 (30 runs) | 18.23 [16.88, 27.40] | 1.54x [1.40, 1.82] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
@@ -18,9 +18,11 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | MariaDB 12 services container (`s-mariadb`) | preset | gain | 15 / 30 | 78.02 | 120.74 (30 runs) | 25.19 | 37.74 (30 runs) | 44.08 [38.81, 58.96] | 2.74x [2.11, 3.63] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | MariaDB 12 services container (`s-mariadb`) | command | gain | 15 / 30 | 78.02 | 120.74 (30 runs) | 25.20 | 37.62 (30 runs) | 44.11 [38.62, 59.33] | 2.74x [2.12, 3.63] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | Redis 8 services container (`s-redis`) | preset | no clear difference | 15 / 30 | 48.07 | 80.51 (30 runs) | 47.88 | 80.46 (30 runs) | 0.15 [-0.29, 0.48] | 1.00x [1.00, 1.01] | no clear difference | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
-| Redis 8 services container (`s-redis`) | aof | gain | 15 / 30 | 48.07 | 80.51 (30 runs) | 152.11 | 222.26 (30 runs) | -105.41 [-131.40, -70.21] | 0.35x [0.25, 0.41] | slower | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
+| Redis 8 services container (`s-redis`) | aof | slower (the cost of AOF, not an effect of pit) | 15 / 30 | 48.07 | 80.51 (30 runs) | 152.11 | 222.26 (30 runs) | -105.41 [-131.40, -70.21] | 0.35x [0.25, 0.41] | slower | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
+| Redis 8 services container (`s-redis`) | aof-preset (baseline: aof) | gain | - | - | - | - | - | - | - | Not measured | not measured |
 | Valkey 9 services container (`s-valkey`) | preset | no clear difference | 15 / 30 | 26.65 | 43.10 (30 runs) | 26.63 | 43.00 (30 runs) | -0.01 [-0.20, 0.09] | 1.00x [0.99, 1.00] | no clear difference | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
-| Valkey 9 services container (`s-valkey`) | aof | gain | 15 / 30 | 26.65 | 43.10 (30 runs) | 95.42 | 110.74 (30 runs) | -63.82 [-67.27, -58.15] | 0.32x [0.25, 0.40] | slower | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
+| Valkey 9 services container (`s-valkey`) | aof | slower (the cost of AOF, not an effect of pit) | 15 / 30 | 26.65 | 43.10 (30 runs) | 95.42 | 110.74 (30 runs) | -63.82 [-67.27, -58.15] | 0.32x [0.25, 0.40] | slower | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
+| Valkey 9 services container (`s-valkey`) | aof-preset (baseline: aof) | gain | - | - | - | - | - | - | - | Not measured | not measured |
 | MongoDB 9 services container (`s-mongodb`) | preset | gain | 15 / 30 | 69.13 | 101.42 (30 runs) | 37.36 | 50.14 (30 runs) | 21.54 [20.00, 32.06] | 1.59x [1.43, 1.87] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | Elasticsearch 9 services container (`s-elasticsearch`) | preset | gain | 15 / 30 | 55.24 | 86.22 (30 runs) | 50.50 | 74.78 (30 runs) | 4.00 [2.74, 5.24] | 1.08x [1.07, 1.11] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | OpenSearch 3 services container (`s-opensearch`) | preset | gain | 15 / 30 | 78.64 | 113.49 (30 runs) | 73.71 | 108.75 (30 runs) | 4.49 [3.58, 5.46] | 1.06x [1.05, 1.07] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
@@ -38,8 +40,8 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 
 ## Notes
 
-- `s-redis`: The default image does almost no fsync. The aof variant is a user who turned persistence on.
-- `s-valkey`: The default image does almost no fsync. The aof variant is a user who turned persistence on.
+- `s-redis`: The default image does almost no fsync. The aof variant is a user who turned persistence on. It is compared with off, so it shows the cost of AOF and not an effect of pit. The aof-preset variant is the same user with pit garage apply. It is compared with aof, so it shows the effect of pit for a user who has AOF on.
+- `s-valkey`: The default image does almost no fsync. The aof variant is a user who turned persistence on. It is compared with off, so it shows the cost of AOF and not an effect of pit. The aof-preset variant is the same user with pit garage apply. It is compared with aof, so it shows the effect of pit for a user who has AOF on.
 - `s-mongodb`: Expected gain comes from tmpfs.
 - `s-elasticsearch`: Expected gain is small.
 - `s-opensearch`: Expected gain is small.

@@ -143,6 +143,9 @@ def check_cells(root=ROOT):
             errors.append("cell %s: variants differ between cells.json and cell.json" % cid)
         if spec.get("suite") != c["suite"]:
             errors.append("cell %s: suite differs between cells.json and cell.json" % cid)
+        for variant, base in (c.get("baseline") or {}).items():
+            if variant not in c["variants"] or base not in c["variants"] or variant == base:
+                errors.append("cell %s: baseline %s -> %s names a variant that the cell does not have" % (cid, variant, base))
     for cid in folders:
         if cid not in by_id:
             errors.append("cell folder %s is not in cells.json" % cid)

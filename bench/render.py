@@ -155,7 +155,7 @@ def _cell_name(cell):
 
 def timed_header(extra=False):
     cols = [
-        "Cell", "Variant", "Expected", "Jobs / pairs", "off p50 (s)", "off p95 (s)",
+        "Cell", "Variant", "Expected", "Jobs / pairs", "Baseline p50 (s)", "Baseline p95 (s)",
         "Variant p50 (s)", "Variant p95 (s)", "Saved (s)", "Ratio", "Result", "Label",
     ]
     if extra:
@@ -187,7 +187,11 @@ def timed_rows(cell, results, extra=False, limits=False, runner=None):
             result = LIMIT_WORDS[e["verdict"]] if limits else e["verdict"]
             label = results.label(runner, e)
             billed = _fmt(e.get("billed_minutes_changed"), 2)
-        cols = [_cell_name(cell), variant, _expected(cell, variant), jobs, vals[0], vals[1], vals[2], vals[3], saved, ratio, result, label]
+        name = variant
+        base = (cell.get("baseline") or {}).get(variant)
+        if base:
+            name = "%s (baseline: %s)" % (variant, base)
+        cols = [_cell_name(cell), name, _expected(cell, variant), jobs, vals[0], vals[1], vals[2], vals[3], saved, ratio, result, label]
         if extra:
             cols.append(billed)
         rows.append("| " + " | ".join(cols) + " |")
@@ -508,6 +512,10 @@ variants of its cell on the same machine.
 5. A pair is the `off` run and one other run of the same half block.
    The saved seconds are the `off` time minus the variant time. The
    ratio is the `off` time divided by the variant time.
+   A cell can name another baseline for a variant (`baseline` in
+   `cells.json`). The pair then holds the run of that baseline, and the
+   Variant column of the table names it. The Baseline columns show the
+   times of the baseline.
 6. The harness holds the `pit` environment. It passes `LD_PRELOAD` only
    to the runs of a nosync variant. An `off` run never loads the
    library. The harness fails the job if an `off` run has a nosync

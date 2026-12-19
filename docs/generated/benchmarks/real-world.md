@@ -9,7 +9,7 @@ The data comes from campaign `2026-12-pit-0.4.4-u26`.
 
 A GitHub-hosted result does not transfer to other platforms. A platform with a slower or a faster disk gives other numbers.
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label | Billed minutes changed |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label | Billed minutes changed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rails, Active Record tests (`r-rails`) | pit | gain | 15 / 30 | 97.98 | 115.32 (30 runs) | 94.32 | 108.76 (30 runs) | 3.15 [0.16, 5.55] | 1.04x [1.00, 1.06] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) | 0.13 |
 | Wagtail (`r-wagtail`) | pit | gain | 15 / 30 | 66.75 | 91.02 (30 runs) | 65.04 | 87.32 (30 runs) | 1.90 [1.00, 3.04] | 1.03x [1.02, 1.04] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) | 0.20 |
