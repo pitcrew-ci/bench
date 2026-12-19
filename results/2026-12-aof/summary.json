@@ -1,0 +1,405 @@
+{
+ "schema": "pitcrew-bench-summary/1",
+ "campaign": "2026-12-aof",
+ "generated_at": "2026-12-19T12:27:50Z",
+ "cells": [
+  {
+   "cell": "s-redis",
+   "variant": "aof",
+   "jobs": 15,
+   "pairs": 30,
+   "runs": 30,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 15,
+   "off": {
+    "p50": 48.91472,
+    "p95": 77.665706,
+    "min": 29.910723,
+    "max": 78.103209,
+    "median_ci": [
+     44.320396,
+     50.237611
+    ],
+    "runs": 30
+   },
+   "on": {
+    "p50": 180.698059,
+    "p95": 326.760346,
+    "min": 78.286783,
+    "max": 351.557451,
+    "median_ci": [
+     135.455571,
+     198.371494
+    ],
+    "runs": 30
+   },
+   "saved_s": {
+    "median": -112.72864,
+    "ci": [
+     -149.366831,
+     -91.79254
+    ]
+   },
+   "ratio": {
+    "median": 0.269623,
+    "ci": [
+     0.247035,
+     0.382066
+    ]
+   },
+   "verdict": "slower",
+   "fsync_rate": {
+    "spearman": 0.635714,
+    "thirds": [
+     {
+      "rate_p50": 1878.999704,
+      "ratio_median": 0.21858
+     },
+     {
+      "rate_p50": 3007.51723,
+      "ratio_median": 0.403058
+     },
+     {
+      "rate_p50": 4795.384873,
+      "ratio_median": 0.353551
+     }
+    ]
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "ubuntu-26.04"
+  },
+  {
+   "cell": "s-redis",
+   "variant": "preset",
+   "jobs": 15,
+   "pairs": 30,
+   "runs": 30,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 15,
+   "off": {
+    "p50": 48.91472,
+    "p95": 77.665706,
+    "min": 29.910723,
+    "max": 78.103209,
+    "median_ci": [
+     44.320396,
+     50.237611
+    ],
+    "runs": 30
+   },
+   "on": {
+    "p50": 48.955102,
+    "p95": 77.767477,
+    "min": 29.55369,
+    "max": 78.674651,
+    "median_ci": [
+     44.372344,
+     50.905312
+    ],
+    "runs": 30
+   },
+   "saved_s": {
+    "median": -0.067002,
+    "ci": [
+     -0.381794,
+     0.151769
+    ]
+   },
+   "ratio": {
+    "median": 0.998327,
+    "ci": [
+     0.991651,
+     1.001947
+    ]
+   },
+   "verdict": "no clear difference",
+   "fsync_rate": {
+    "spearman": 0.217857,
+    "thirds": [
+     {
+      "rate_p50": 1878.999704,
+      "ratio_median": 0.992712
+     },
+     {
+      "rate_p50": 3007.51723,
+      "ratio_median": 0.995651
+     },
+     {
+      "rate_p50": 4795.384873,
+      "ratio_median": 1.008495
+     }
+    ]
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "ubuntu-26.04"
+  },
+  {
+   "cell": "s-redis",
+   "variant": "aof-preset",
+   "jobs": 15,
+   "pairs": 30,
+   "runs": 30,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 15,
+   "off": {
+    "p50": 180.698059,
+    "p95": 326.760346,
+    "min": 78.286783,
+    "max": 351.557451,
+    "median_ci": [
+     135.455571,
+     198.371494
+    ],
+    "runs": 30
+   },
+   "on": {
+    "p50": 48.990855,
+    "p95": 77.624973,
+    "min": 29.061445,
+    "max": 78.056403,
+    "median_ci": [
+     44.529815,
+     50.575469
+    ],
+    "runs": 30
+   },
+   "saved_s": {
+    "median": 112.499399,
+    "ci": [
+     91.932778,
+     149.284173
+    ]
+   },
+   "ratio": {
+    "median": 3.727647,
+    "ci": [
+     2.693837,
+     4.041196
+    ]
+   },
+   "verdict": "gain",
+   "fsync_rate": {
+    "spearman": -0.635714,
+    "thirds": [
+     {
+      "rate_p50": 1878.999704,
+      "ratio_median": 4.576132
+     },
+     {
+      "rate_p50": 3007.51723,
+      "ratio_median": 2.480132
+     },
+     {
+      "rate_p50": 4795.384873,
+      "ratio_median": 2.836722
+     }
+    ]
+   },
+   "billed_minutes_changed": null,
+   "baseline": "aof",
+   "runner_label": "ubuntu-26.04"
+  },
+  {
+   "cell": "s-valkey",
+   "variant": "aof",
+   "jobs": 15,
+   "pairs": 30,
+   "runs": 30,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 15,
+   "off": {
+    "p50": 24.951105,
+    "p95": 42.63617,
+    "min": 16.494982,
+    "max": 42.885743,
+    "median_ci": [
+     17.738697,
+     30.298964
+    ],
+    "runs": 30
+   },
+   "on": {
+    "p50": 91.558537,
+    "p95": 144.948582,
+    "min": 43.100804,
+    "max": 152.353509,
+    "median_ci": [
+     63.25056,
+     102.58017
+    ],
+    "runs": 30
+   },
+   "saved_s": {
+    "median": -55.032479,
+    "ci": [
+     -67.438117,
+     -46.277923
+    ]
+   },
+   "ratio": {
+    "median": 0.373388,
+    "ci": [
+     0.265077,
+     0.399388
+    ]
+   },
+   "verdict": "slower",
+   "fsync_rate": {
+    "spearman": 0.632143,
+    "thirds": [
+     {
+      "rate_p50": 2676.488283,
+      "ratio_median": 0.222511
+     },
+     {
+      "rate_p50": 3866.725336,
+      "ratio_median": 0.412474
+     },
+     {
+      "rate_p50": 5073.829714,
+      "ratio_median": 0.385597
+     }
+    ]
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "ubuntu-26.04"
+  },
+  {
+   "cell": "s-valkey",
+   "variant": "aof-preset",
+   "jobs": 15,
+   "pairs": 30,
+   "runs": 30,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 15,
+   "off": {
+    "p50": 91.558537,
+    "p95": 144.948582,
+    "min": 43.100804,
+    "max": 152.353509,
+    "median_ci": [
+     63.25056,
+     102.58017
+    ],
+    "runs": 30
+   },
+   "on": {
+    "p50": 24.912185,
+    "p95": 42.68676,
+    "min": 16.06049,
+    "max": 42.995527,
+    "median_ci": [
+     17.208095,
+     30.591527
+    ],
+    "runs": 30
+   },
+   "saved_s": {
+    "median": 55.213316,
+    "ci": [
+     46.424024,
+     67.65427
+    ]
+   },
+   "ratio": {
+    "median": 2.709171,
+    "ci": [
+     2.562962,
+     3.797243
+    ]
+   },
+   "verdict": "gain",
+   "fsync_rate": {
+    "spearman": -0.582143,
+    "thirds": [
+     {
+      "rate_p50": 2676.488283,
+      "ratio_median": 4.610858
+     },
+     {
+      "rate_p50": 3866.725336,
+      "ratio_median": 2.431356
+     },
+     {
+      "rate_p50": 5073.829714,
+      "ratio_median": 2.622393
+     }
+    ]
+   },
+   "billed_minutes_changed": null,
+   "baseline": "aof",
+   "runner_label": "ubuntu-26.04"
+  },
+  {
+   "cell": "s-valkey",
+   "variant": "preset",
+   "jobs": 15,
+   "pairs": 30,
+   "runs": 30,
+   "failed_runs": 0,
+   "off_failed_runs": 0,
+   "jobs_in_data": 15,
+   "off": {
+    "p50": 24.951105,
+    "p95": 42.63617,
+    "min": 16.494982,
+    "max": 42.885743,
+    "median_ci": [
+     17.738697,
+     30.298964
+    ],
+    "runs": 30
+   },
+   "on": {
+    "p50": 24.881925,
+    "p95": 42.545126,
+    "min": 16.71647,
+    "max": 42.691933,
+    "median_ci": [
+     17.734019,
+     29.613863
+    ],
+    "runs": 30
+   },
+   "saved_s": {
+    "median": 0.117534,
+    "ci": [
+     -0.069488,
+     0.23599
+    ]
+   },
+   "ratio": {
+    "median": 1.004067,
+    "ci": [
+     0.997463,
+     1.008954
+    ]
+   },
+   "verdict": "no clear difference",
+   "fsync_rate": {
+    "spearman": -0.1,
+    "thirds": [
+     {
+      "rate_p50": 2676.488283,
+      "ratio_median": 1.006029
+     },
+     {
+      "rate_p50": 3866.725336,
+      "ratio_median": 1.005052
+     },
+     {
+      "rate_p50": 5073.829714,
+      "ratio_median": 0.999669
+     }
+    ]
+   },
+   "billed_minutes_changed": null,
+   "runner_label": "ubuntu-26.04"
+  }
+ ]
+}

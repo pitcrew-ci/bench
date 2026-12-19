@@ -7,45 +7,43 @@ description: "Facts about the runners that the bench used."
 
 A GitHub-hosted result does not transfer to other platforms. A platform with a slower or a faster disk gives other numbers.
 
-Runner facts of campaign `2026-12-pit-0.4.4-u26`.
+Runner facts of campaign `2026-12-aof`.
 
 ## CPU models
 
 | Value | Count |
 | --- | --- |
-| AMD EPYC 7763 64-Core Processor | 247 |
-| AMD EPYC 9V45 96-Core Processor | 120 |
-| AMD EPYC 9V74 80-Core Processor | 251 |
-| INTEL(R) XEON(R) PLATINUM 8573C | 67 |
-| Intel(R) Xeon(R) 6973P-C | 14 |
-| Intel(R) Xeon(R) 6975P-C | 93 |
-| Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz | 20 |
+| AMD EPYC 7763 64-Core Processor | 6 |
+| AMD EPYC 9V45 96-Core Processor | 4 |
+| AMD EPYC 9V74 80-Core Processor | 9 |
+| INTEL(R) XEON(R) PLATINUM 8573C | 3 |
+| Intel(R) Xeon(R) 6973P-C | 2 |
+| Intel(R) Xeon(R) 6975P-C | 5 |
+| Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz | 1 |
 
 ## Memory (MB)
 
 | Value | Count |
 | --- | --- |
-| 15700 | 93 |
-| 15982 | 101 |
-| 15983 | 617 |
-| 15987 | 1 |
+| 15700 | 5 |
+| 15982 | 7 |
+| 15983 | 18 |
 
 ## Kernel versions
 
 | Value | Count |
 | --- | --- |
-| 7.0.0-1018-aws | 93 |
-| 7.0.0-1020-azure | 719 |
+| 7.0.0-1021-aws | 5 |
+| 7.0.0-1024-azure | 25 |
 
 ## Image versions
 
 | Value | Count |
 | --- | --- |
-| 20261129.15.1 | 803 |
-| local | 9 |
+| 20261214.36.1 | 30 |
 
 ## fsync rate (calls for each second)
 
 | Minimum | p50 | Maximum |
 | --- | --- | --- |
-| 323.384 | 3569.442 | 8321.044 |
+| 660.015 | 3832.256 | 8368.508 |
