@@ -9,7 +9,7 @@ The data comes from campaign `2026-12-pit-0.4.4-u26`.
 
 A GitHub-hosted result does not transfer to other platforms. A platform with a slower or a faster disk gives other numbers.
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | docker compose: PostgreSQL and Redis (`d-compose-pg-redis`) | preset | gain | 15 / 30 | 35.31 | 49.55 (30 runs) | 27.38 | 42.85 (30 runs) | 6.01 [3.12, 6.98] | 1.17x [1.15, 1.27] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | docker compose: PostgreSQL and Redis (`d-compose-pg-redis`) | volumes-tmpfs | gain | 15 / 30 | 35.31 | 49.55 (30 runs) | 27.04 | 42.62 (30 runs) | 6.27 [3.25, 7.14] | 1.18x [1.15, 1.27] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |

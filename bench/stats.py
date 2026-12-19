@@ -33,8 +33,10 @@ def _counted(samples, cell, variant):
     ]
 
 
-def pairs(samples, cell, variant):
-    """Return the pairs of the off run and the variant run.
+def pairs(samples, cell, variant, base="off"):
+    """Return the pairs of the baseline run and the variant run.
+
+    The baseline is the off variant unless the cell names another one.
 
     One pair for each (job_id, block, half) where both runs have status ok
     and are no warm-up runs.
@@ -45,7 +47,7 @@ def pairs(samples, cell, variant):
         if s["cell"] != cell or s["warmup"] or s["status"] != "ok":
             continue
         key = (s["job_id"], s["block"], s["half"])
-        if s["variant"] == "off":
+        if s["variant"] == base:
             off[key] = s
         elif s["variant"] == variant:
             var[key] = s
@@ -169,18 +171,18 @@ def _fsync_block(samples, cell, prs):
     return {"spearman": _round(spearman(xs, ys)), "thirds": thirds}
 
 
-def _billed_changed(samples, cell, variant):
-    """Share of jobs where the billed whole minutes differ between off and variant."""
+def _billed_changed(samples, cell, variant, base="off"):
+    """Share of jobs where the billed whole minutes differ between the baseline and variant."""
     totals = {}
-    for s in _counted(samples, cell, "off") + _counted(samples, cell, variant):
+    for s in _counted(samples, cell, base) + _counted(samples, cell, variant):
         if s["status"] != "ok":
             continue
         totals.setdefault(s["job_id"], {}).setdefault(s["variant"], []).append(s["duration_s"])
     changed = total = 0
     for per in totals.values():
-        if "off" in per and variant in per:
+        if base in per and variant in per:
             total += 1
-            if math.ceil(sum(per["off"]) / 60.0) != math.ceil(sum(per[variant]) / 60.0):
+            if math.ceil(sum(per[base]) / 60.0) != math.ceil(sum(per[variant]) / 60.0):
                 changed += 1
     return _round(changed / total) if total else None
 
@@ -210,13 +212,17 @@ def _metric_medians(samples, cell, variant):
     return {name: _round(statistics.median(v)) for name, v in sorted(values.items())}
 
 
-def summarize(samples, campaign, kinds=None, resamples=10000, seed=20261203, now=None):
+def summarize(samples, campaign, kinds=None, resamples=10000, seed=20261203, now=None, baselines=None):
     """Summarize each cell and variant. The runs of two runner labels are never mixed.
 
     Each entry names its runner label. A cell that runs on more than one
     label (suite M) has one entry for each label.
+
+    `baselines` maps a cell to a dict of variant to baseline variant. A
+    variant with no entry is compared with off.
     """
     kinds = kinds or {}
+    baselines = baselines or {}
     cells = []
     groups = []
     for s in samples:
@@ -225,14 +231,14 @@ def summarize(samples, campaign, kinds=None, resamples=10000, seed=20261203, now
             groups.append(key)
     for cell, label in groups:
         part = [s for s in samples if s["cell"] == cell and s.get("runner_label") == label]
-        for entry in _cell_entries(part, cell, kinds, resamples, seed):
+        for entry in _cell_entries(part, cell, kinds, resamples, seed, baselines.get(cell) or {}):
             entry["runner_label"] = label
             cells.append(entry)
     stamp = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"schema": SCHEMA, "campaign": campaign, "generated_at": stamp, "cells": cells}
 
 
-def _cell_entries(samples, cell, kinds, resamples, seed):
+def _cell_entries(samples, cell, kinds, resamples, seed, baselines=None):
     """Return the summary entries of one cell. All samples have one runner label."""
     cells = []
     variants = []
@@ -249,16 +255,18 @@ def _cell_entries(samples, cell, kinds, resamples, seed):
             )
         return cells
     suite = next(s["suite"] for s in samples if s["cell"] == cell)
-    off_all = _counted(samples, cell, "off")
-    off_failed = sum(1 for s in off_all if s["status"] == "failed")
-    off_share = off_failed / len(off_all) if off_all else 0.0
+    baselines = baselines or {}
     for variant in variants:
         if variant == "off":
             continue
-        prs = pairs(samples, cell, variant)
+        base = baselines.get(variant, "off")
+        off_all = _counted(samples, cell, base)
+        off_failed = sum(1 for s in off_all if s["status"] == "failed")
+        off_share = off_failed / len(off_all) if off_all else 0.0
+        prs = pairs(samples, cell, variant, base)
         jobs = sorted({p["job_id"] for p in prs})
         all_jobs = {s["job_id"] for s in samples if s["cell"] == cell}
-        off_block = _run_block(samples, cell, "off", resamples, seed)
+        off_block = _run_block(samples, cell, base, resamples, seed)
         on_block = _run_block(samples, cell, variant, resamples, seed)
         if prs:
             s_med = statistics.median([p["saved_s"] for p in prs])
@@ -287,9 +295,11 @@ def _cell_entries(samples, cell, kinds, resamples, seed):
             "ratio": {"median": _round(r_med), "ci": _ci(r_lo, r_hi)},
             "verdict": verdict,
             "fsync_rate": _fsync_block(samples, cell, prs),
-            "billed_minutes_changed": _billed_changed(samples, cell, variant) if suite == "R" else None,
+            "billed_minutes_changed": _billed_changed(samples, cell, variant, base) if suite == "R" else None,
         }
-        off_metrics = _metric_medians(samples, cell, "off")
+        if base != "off":
+            entry["baseline"] = base
+        off_metrics = _metric_medians(samples, cell, base)
         on_metrics = _metric_medians(samples, cell, variant)
         if off_metrics or on_metrics:
             entry["metrics"] = {"off": off_metrics, "on": on_metrics}
@@ -297,14 +307,14 @@ def _cell_entries(samples, cell, kinds, resamples, seed):
     return cells
 
 
-def write_summary(samples_path, out_path, kinds=None, resamples=10000, seed=20261203):
+def write_summary(samples_path, out_path, kinds=None, resamples=10000, seed=20261203, baselines=None):
     with open(samples_path, encoding="utf-8") as handle:
         data = json.load(handle)
     samples = data["samples"] if isinstance(data, dict) else data
     campaign = data.get("campaign") if isinstance(data, dict) else None
     if campaign is None and samples:
         campaign = samples[0]["campaign"]
-    summary = summarize(samples, campaign, kinds, resamples, seed)
+    summary = summarize(samples, campaign, kinds, resamples, seed, baselines=baselines)
     with open(out_path, "w", encoding="utf-8") as handle:
         json.dump(summary, handle, indent=1)
         handle.write("\n")

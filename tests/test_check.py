@@ -159,6 +159,20 @@ class CellsTest(unittest.TestCase):
             self.make(tmp, [self.cell("a", ["off", "x"])], [("H", "a", ["off", "y"])])
             self.assertTrue(any("variants differ" in e for e in check.check_cells(tmp)))
 
+    def test_baseline_names_a_variant_of_the_cell(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.cell("a", ["off", "x", "y"])
+            cell["baseline"] = {"y": "x"}
+            self.make(tmp, [cell], [("H", "a", ["off", "x", "y"])])
+            self.assertEqual(check.check_cells(tmp), [])
+
+    def test_baseline_with_an_unknown_variant_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cell = self.cell("a", ["off", "x"])
+            cell["baseline"] = {"x": "none"}
+            self.make(tmp, [cell], [("H", "a", ["off", "x"])])
+            self.assertTrue(any("baseline" in e for e in check.check_cells(tmp)))
+
     def test_folder_not_in_list(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.make(tmp, [self.cell("a", ["off"])], [("H", "a", ["off"]), ("H", "z", ["off"])])

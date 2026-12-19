@@ -133,3 +133,39 @@ class VerdictTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BaselineTest(unittest.TestCase):
+    def make(self):
+        rng = random.Random(3)
+        # off 10 s, aof 30 s, aof-preset 20 s: aof-preset is faster than aof and slower than off.
+        samples = make_samples("c", 12, 2, 10, 30, 0.1, rng, variant="aof")
+        extra = make_samples("c", 12, 2, 10, 20, 0.1, rng, variant="aof-preset")
+        samples += [s for s in extra if s["variant"] == "aof-preset"]
+        return samples
+
+    def test_pairs_use_the_named_baseline(self):
+        prs = stats.pairs(self.make(), "c", "aof-preset", "aof")
+        self.assertEqual(len(prs), 12 * 2 * 2)
+        for p in prs:
+            self.assertAlmostEqual(p["saved_s"], 10, delta=0.5)
+
+    def test_summary_with_baseline_is_a_gain_over_aof(self):
+        out = stats.summarize(self.make(), "t", resamples=500, seed=1, baselines={"c": {"aof-preset": "aof"}})
+        entry = next(e for e in out["cells"] if e["variant"] == "aof-preset")
+        self.assertEqual(entry["baseline"], "aof")
+        self.assertEqual(entry["verdict"], "gain")
+        self.assertAlmostEqual(entry["off"]["p50"], 30, delta=0.5)
+        self.assertAlmostEqual(entry["on"]["p50"], 20, delta=0.5)
+
+    def test_other_variants_keep_off_as_baseline(self):
+        out = stats.summarize(self.make(), "t", resamples=500, seed=1, baselines={"c": {"aof-preset": "aof"}})
+        entry = next(e for e in out["cells"] if e["variant"] == "aof")
+        self.assertNotIn("baseline", entry)
+        self.assertEqual(entry["verdict"], "slower")
+
+    def test_no_baselines_compares_with_off(self):
+        out = stats.summarize(self.make(), "t", resamples=500, seed=1)
+        entry = next(e for e in out["cells"] if e["variant"] == "aof-preset")
+        self.assertNotIn("baseline", entry)
+        self.assertEqual(entry["verdict"], "slower")

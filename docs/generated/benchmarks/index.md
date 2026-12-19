@@ -20,8 +20,8 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 | `s-postgres` | S | PostgreSQL 19 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
 | `s-mysql` | S | MySQL 9.7 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
 | `s-mariadb` | S | MariaDB 12 services container | [services](/benchmarks/services/) | preset: gain; command: gain | gain; gain |
-| `s-redis` | S | Redis 8 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: gain | no clear difference; slower |
-| `s-valkey` | S | Valkey 9 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: gain | no clear difference; slower |
+| `s-redis` | S | Redis 8 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: slower (the cost of AOF, not an effect of pit); aof-preset: gain | no clear difference; slower; Not measured |
+| `s-valkey` | S | Valkey 9 services container | [services](/benchmarks/services/) | preset: no clear difference; aof: slower (the cost of AOF, not an effect of pit); aof-preset: gain | no clear difference; slower; Not measured |
 | `s-mongodb` | S | MongoDB 9 services container | [services](/benchmarks/services/) | preset: gain | gain |
 | `s-elasticsearch` | S | Elasticsearch 9 services container | [services](/benchmarks/services/) | preset: gain | gain |
 | `s-opensearch` | S | OpenSearch 3 services container | [services](/benchmarks/services/) | preset: gain | gain |
@@ -80,7 +80,7 @@ A GitHub-hosted result does not transfer to other platforms. A platform with a s
 
 ## Host programs (suite H)
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | SQLite file, autocommit inserts (`h-sqlite`) | nosync | gain | 15 / 60 | 9.62 | 19.32 (60 runs) | 1.51 | 1.56 (60 runs) | 8.14 [7.74, 10.84] | 6.65x [6.10, 10.52] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |
 | Small files, one fsync for each file (`h-files`) | nosync | gain | 15 / 60 | 9.40 | 19.84 (60 runs) | 1.28 | 1.31 (60 runs) | 8.13 [7.88, 9.22] | 8.02x [7.23, 10.69] | gain | measured (campaign 2026-12-pit-0.4.4-u26, 2026-12-07, pit 0.4.4, runner ubuntu-26.04) |

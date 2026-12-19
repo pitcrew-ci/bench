@@ -174,6 +174,12 @@ jobs:
         ports: ["6381:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+      valkey_aof_preset:
+        image: valkey/valkey@sha256:1b0f8bddc9e92cfb06880738844dcfab84133c7b6a4825f5379cfcd7b8d53c70   # valkey/valkey:9
+        command: --appendonly yes --appendfsync always
+        ports: ["6382:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=valkey
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,6 +192,8 @@ jobs:
           BENCH_SVC_PRESET_PORT: "6380"
           BENCH_SVC_AOF_ID: ${{ job.services.valkey_aof.id }}
           BENCH_SVC_AOF_PORT: "6381"
+          BENCH_SVC_AOF_PRESET_ID: ${{ job.services.valkey_aof_preset.id }}
+          BENCH_SVC_AOF_PRESET_PORT: "6382"
         with:
           cell: cells/S/s-valkey
           campaign: ${{ inputs.campaign }}
@@ -349,6 +357,12 @@ jobs:
         ports: ["6381:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+      redis_aof_preset:
+        image: redis@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96   # redis:8
+        command: --appendonly yes --appendfsync always
+        ports: ["6382:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 --health-start-period 60s --health-start-interval 200ms --label pit.garage=redis
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -361,6 +375,8 @@ jobs:
           BENCH_SVC_PRESET_PORT: "6380"
           BENCH_SVC_AOF_ID: ${{ job.services.redis_aof.id }}
           BENCH_SVC_AOF_PORT: "6381"
+          BENCH_SVC_AOF_PRESET_ID: ${{ job.services.redis_aof_preset.id }}
+          BENCH_SVC_AOF_PRESET_PORT: "6382"
         with:
           cell: cells/S/s-redis
           campaign: ${{ inputs.campaign }}

@@ -82,10 +82,13 @@ def cmd_stats(args):
     from bench import stats
 
     kinds = {}
+    baselines = {}
     if args.cells and os.path.exists(args.cells):
         with open(args.cells, encoding="utf-8") as handle:
-            kinds = {c["id"]: c["kind"] for c in json.load(handle)}
-    stats.write_summary(args.samples, args.out, kinds, args.resamples, args.seed)
+            cells = json.load(handle)
+        kinds = {c["id"]: c["kind"] for c in cells}
+        baselines = {c["id"]: c["baseline"] for c in cells if c.get("baseline")}
+    stats.write_summary(args.samples, args.out, kinds, args.resamples, args.seed, baselines)
     return 0
 
 

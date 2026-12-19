@@ -15,7 +15,7 @@ Each runner label has its own table. The tables do not mix two labels.
 
 ## macos-15
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Go program, small files with one Sync for each file (macOS) (`m-go-sync`) | nosync | gain | 15 / 60 | 3.62 | 6.37 (60 runs) | 0.97 | 2.21 (60 runs) | 2.26 [1.91, 3.29] | 3.51x [3.15, 3.76] | gain | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner macos-15) |
 | SQLite file with fullfsync=ON, autocommit inserts (macOS) (`m-sqlite-fullfsync`) | nosync | gain | 15 / 60 | 6.01 | 8.30 (60 runs) | 1.38 | 2.20 (60 runs) | 4.34 [3.22, 5.27] | 4.05x [3.70, 4.57] | gain | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner macos-15) |
@@ -30,7 +30,7 @@ Other numbers (p50 of the ok runs; a larger tps is better):
 
 ## macos-26
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Go program, small files with one Sync for each file (macOS) (`m-go-sync`) | nosync | gain | 15 / 60 | 4.72 | 7.49 (60 runs) | 1.45 | 3.21 (60 runs) | 3.11 [2.47, 3.81] | 3.27x [3.07, 3.50] | gain | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner macos-26) |
 | SQLite file with fullfsync=ON, autocommit inserts (macOS) (`m-sqlite-fullfsync`) | nosync | gain | 15 / 60 | 6.50 | 10.29 (60 runs) | 1.73 | 3.02 (60 runs) | 4.84 [4.05, 5.64] | 3.68x [3.39, 4.07] | gain | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner macos-26) |
@@ -45,7 +45,7 @@ Other numbers (p50 of the ok runs; a larger tps is better):
 
 ## macos-15-intel
 
-| Cell | Variant | Expected | Jobs / pairs | off p50 (s) | off p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
+| Cell | Variant | Expected | Jobs / pairs | Baseline p50 (s) | Baseline p95 (s) | Variant p50 (s) | Variant p95 (s) | Saved (s) | Ratio | Result | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Go program, small files with one Sync for each file (macOS) (`m-go-sync`) | nosync | gain | 15 / 60 | 14.33 | 19.71 (60 runs) | 2.18 | 5.11 (60 runs) | 11.66 [10.56, 12.25] | 6.25x [5.67, 6.56] | gain | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner macos-15-intel) |
 | SQLite file with fullfsync=ON, autocommit inserts (macOS) (`m-sqlite-fullfsync`) | nosync | gain | 15 / 60 | 21.82 | 30.13 (60 runs) | 2.75 | 5.14 (60 runs) | 18.78 [17.06, 19.60] | 7.55x [7.36, 8.11] | gain | measured (campaign 2026-12-pit-0.3.1, 2026-12-05, pit 0.3.1, runner macos-15-intel) |

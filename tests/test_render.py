@@ -145,6 +145,27 @@ class RenderWithDataTest(unittest.TestCase):
             self.assertIn("Not measured", other[0])
 
 
+class BaselineRenderTest(unittest.TestCase):
+    def test_variant_with_a_baseline_names_it_and_shows_its_times(self):
+        cell = {"id": "c", "title": "C", "variants": ["off", "aof", "aof-preset"],
+                "expected": {"aof-preset": "gain"}, "baseline": {"aof-preset": "aof"}}
+        samples = make_samples("c", 15, 2, 30, 20, 0.5, random.Random(4), variant="aof-preset", suite="S")
+        for s in samples:
+            if s["variant"] == "off":
+                s["variant"] = "aof"
+        with tempfile.TemporaryDirectory() as tmp:
+            results = render.Results(empty_results(tmp))
+        results.campaign = "fx"
+        summary = stats.summarize(samples, "fx", resamples=300, seed=1, baselines={"c": {"aof-preset": "aof"}})
+        for entry in summary["cells"]:
+            results.entries[(entry["cell"], entry["variant"])] = dict(
+                entry, source={"campaign": "fx", "date": "d", "pit_version": "0.1.0", "runner_label": "r"})
+        row = render.timed_rows(cell, results)[1]
+        self.assertIn("aof-preset (baseline: aof)", row)
+        self.assertIn("30.", row)
+        self.assertIn("gain", row)
+
+
 class LimitsCheckAndAliasTest(unittest.TestCase):
     def render(self, cells):
         with tempfile.TemporaryDirectory() as tmp:
