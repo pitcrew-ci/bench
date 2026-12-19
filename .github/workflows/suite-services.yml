@@ -151,7 +151,8 @@ jobs:
     needs: [mariadb]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'valkey') }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # 4 variants x 3 runs; the aof variant takes about 205 s a run, so a job takes up to 20 min.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -334,7 +335,8 @@ jobs:
     needs: [mysql]
     if: ${{ !cancelled() && (inputs.only == '' || inputs.only == 'redis') }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # 4 variants x 3 runs; the aof variant takes about 205 s a run, so a job takes up to 20 min.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: 4
