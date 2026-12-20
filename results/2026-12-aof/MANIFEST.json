@@ -1,0 +1,83 @@
+{
+ "campaign": "2026-12-aof",
+ "generated_at": "2026-12-19T12:27:49Z",
+ "artifacts": 30,
+ "samples": 360,
+ "workflow_run_ids": [
+  "50472863193",
+  "50476418513",
+  "50477935707",
+  "50480754947",
+  "50482653948",
+  "50485466039"
+ ],
+ "bench_commit": "7de3c91e3e546f6ff73427e2637ea502a80761b5",
+ "pit_version": "0.4.4",
+ "runner_label": "ubuntu-26.04",
+ "action_tag": "v0.4.5",
+ "action_ref": "f37906f0b9014f1b8df9f71e3e8d0a1181423926",
+ "archive_sha256": "db64b2493924e218a30062db5ad13fb74ebffd432d5d4242d024cc5175060287",
+ "skipped": [],
+ "runs": [
+  {
+   "run_id": "50485466039",
+   "title": "campaign 2026-12-aof w3",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 5,
+   "unique_names": 5,
+   "downloaded": 5,
+   "superseded": 0
+  },
+  {
+   "run_id": "50482653948",
+   "title": "campaign 2026-12-aof w3",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 5,
+   "unique_names": 5,
+   "downloaded": 5,
+   "superseded": 0
+  },
+  {
+   "run_id": "50480754947",
+   "title": "campaign 2026-12-aof w2",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 5,
+   "unique_names": 5,
+   "downloaded": 5,
+   "superseded": 0
+  },
+  {
+   "run_id": "50477935707",
+   "title": "campaign 2026-12-aof w2",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 5,
+   "unique_names": 5,
+   "downloaded": 5,
+   "superseded": 0
+  },
+  {
+   "run_id": "50476418513",
+   "title": "campaign 2026-12-aof w1",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 5,
+   "unique_names": 5,
+   "downloaded": 5,
+   "superseded": 0
+  },
+  {
+   "run_id": "50472863193",
+   "title": "campaign 2026-12-aof w1",
+   "attempt": 1,
+   "conclusion": "success",
+   "bench_artifacts": 5,
+   "unique_names": 5,
+   "downloaded": 5,
+   "superseded": 0
+  }
+ ]
+}
