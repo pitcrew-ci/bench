@@ -128,7 +128,7 @@
    "aof-preset": "gain"
   },
   "page": "services",
-  "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on. It is compared with off, so it shows the cost of AOF and not an effect of pit. The aof-preset variant is the same user with pit garage apply. It is compared with aof, so it shows the effect of pit for a user who has AOF on. pit garage apply turns AOF and snapshots off (CONFIG SET appendonly no, save \"\"), so the data in the container is not durable. A test database in CI does not need durable data.",
+  "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on with `--appendonly yes --appendfsync always`. The AOF default, `appendfsync everysec`, is not measured. The load is a synthetic write loop, not a test job. It is compared with off, so it shows the cost of AOF and not an effect of pit. The aof-preset variant is the same user with pit garage apply. It is compared with aof, so it shows the effect of pit for a user who has AOF on. pit garage apply turns AOF and snapshots off (CONFIG SET appendonly no, save \"\"), so the data in the container is not durable. A test database in CI does not need durable data.",
   "baseline": {
    "aof-preset": "aof"
   }
@@ -150,7 +150,7 @@
    "aof-preset": "gain"
   },
   "page": "services",
-  "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on. It is compared with off, so it shows the cost of AOF and not an effect of pit. The aof-preset variant is the same user with pit garage apply. It is compared with aof, so it shows the effect of pit for a user who has AOF on. pit garage apply turns AOF and snapshots off (CONFIG SET appendonly no, save \"\"), so the data in the container is not durable. A test database in CI does not need durable data.",
+  "note": "The default image does almost no fsync. The aof variant is a user who turned persistence on with `--appendonly yes --appendfsync always`. The AOF default, `appendfsync everysec`, is not measured. The load is a synthetic write loop, not a test job. It is compared with off, so it shows the cost of AOF and not an effect of pit. The aof-preset variant is the same user with pit garage apply. It is compared with aof, so it shows the effect of pit for a user who has AOF on. pit garage apply turns AOF and snapshots off (CONFIG SET appendonly no, save \"\"), so the data in the container is not durable. A test database in CI does not need durable data.",
   "baseline": {
    "aof-preset": "aof"
   }
