@@ -7,6 +7,8 @@
 #            suite S client packages (cells/S/requirements.txt, with hashes, no pip cache)
 #   start    step variants only: docker run with the pit garage preset, then a wait for
 #            "healthy" (step-seccomp adds the seccomp profile of pit undercut)
+#   wait     bg-garage only: the wait for "healthy" of the container that an earlier step
+#            started in the background (start_ms is the time of this wait)
 #   work     the fixed database test: a SELECT 1 wait, then the suite S driver of the
 #            database (schema or database create and drop, single-row commits)
 # Each line: exp x8-<db> <variant> <metric>=<value>. The epoch_* values are epoch ms of
@@ -94,6 +96,25 @@ case "$1" in
       note "seccomp $(docker inspect -f '{{json .HostConfig.SecurityOpt}}' "$CNAME")"
     fi
     ;;
+  wait)
+    t0=$(now_ms)
+    s=starting
+    while [ "$s" != healthy ]; do
+      # The image pull can still run. The container does not exist then.
+      s=$(docker inspect -f '{{.State.Health.Status}}' "$CNAME" 2>/dev/null || echo none)
+      rc=$(cat "$W/bg.rc" 2>/dev/null || echo 0)
+      if [ "$rc" != 0 ] || [ "$s" = unhealthy ] || [ $(($(now_ms) - t0)) -gt 300000 ]; then
+        cat "$W/bg.log" 2>/dev/null || true
+        docker logs "$CNAME" 2>&1 | tail -n 30 || true
+        note "fail $E $X_VARIANT state=$s docker_run_rc=$rc"
+        exit 1
+      fi
+      [ "$s" = healthy ] || sleep 0.1
+    done
+    t1=$(now_ms)
+    emit epoch_run "$(cat "$W/epoch_bg")"
+    emit start_ms $((t1 - t0))
+    ;;
   work)
     c=$(container)
     t0=$(now_ms)
@@ -120,7 +141,7 @@ case "$1" in
     note "container $(docker inspect -f '{{.Config.Image}} {{json .Config.Cmd}} {{json .HostConfig.Tmpfs}}' "$c")"
     ;;
   *)
-    echo "usage: x8.sh first|install|start|work" >&2
+    echo "usage: x8.sh first|install|start|wait|work" >&2
     exit 2
     ;;
 esac

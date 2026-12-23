@@ -9,7 +9,9 @@ The service image of a services variant is the pinned image of images.lock.json
 (image@digest). The step variants have an empty service image: the runner then starts
 no service, and the job starts the database itself.
 
-Usage: plan.py LABELS_JSON DBS_JSON VARIANTS_JSON ROUNDS
+Usage: plan.py LABELS_JSON DBS_JSON VARIANTS_JSON ROUNDS [published|current]
+The last argument selects the images: "published" (PostgreSQL 17, MySQL 8.4, the record
+of run 47446446819) or "current" (the main keys of images.lock.json).
 Prints the JSON list for strategy.matrix.include.
 """
 import json
@@ -17,7 +19,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-VARIANTS = ["svc-default", "svc-tuned", "svc-garage", "step-garage", "step-seccomp"]
+VARIANTS = ["svc-default", "svc-tuned", "svc-garage", "step-garage", "step-seccomp", "bg-garage"]
 
 # The fixed workload of each database: the number of test cases of the suite S driver.
 CASES = {"postgres": 1000, "mysql": 300}
@@ -45,6 +47,8 @@ GARAGE_TMPFS = {"postgres": "--tmpfs /var/lib/postgresql/data:rw,size=1g", "mysq
 # The default command of each image: the same server as with no command key.
 PLAIN_COMMAND = {"postgres": "postgres", "mysql": "mysqld"}
 PORT = {"postgres": 5432, "mysql": 3306}
+# PostgreSQL 18 and later keep the data in a folder below /var/lib/postgresql.
+PG18_TMPFS = "--tmpfs /var/lib/postgresql:rw,size=1g"
 
 
 # The finished experiment keeps the images of its published record. The main keys of
@@ -52,14 +56,20 @@ PORT = {"postgres": 5432, "mysql": 3306}
 LOCK_KEY = {"postgres": "postgres17", "mysql": "mysql84"}
 
 
-def pinned(db):
+def pinned(db, images="published"):
     with open(os.path.join(ROOT, "images.lock.json"), encoding="utf-8") as fh:
-        e = json.load(fh)[LOCK_KEY.get(db, db)]
+        e = json.load(fh)[LOCK_KEY.get(db, db) if images == "published" else db]
     return e["image"] + "@" + e["digest"], e["image"], e["tag"]
 
 
-def entry(label, db, variant, rnd):
-    ref, name, tag = pinned(db)
+def tmpfs(db, tag):
+    if db == "postgres" and int(tag.split(".")[0]) >= 18:
+        return PG18_TMPFS
+    return GARAGE_TMPFS[db]
+
+
+def entry(label, db, variant, rnd, images="published"):
+    ref, name, tag = pinned(db, images)
     e = {"label": label, "db": db, "variant": variant, "round": rnd, "port": PORT[db],
          "cases": CASES[db], "ref": ref, "tag": tag, "image": "", "command": PLAIN_COMMAND[db],
          "options": "", "initdb": ""}
@@ -69,28 +79,31 @@ def entry(label, db, variant, rnd):
         e.update(image=ref, options=TUNED_HEALTH[db])
     elif variant == "svc-garage":
         e.update(image=ref, command=GARAGE_COMMAND[db],
-                 options=GARAGE_TMPFS[db] + " " + TUNED_HEALTH[db] + " --label pit.garage=" + db,
+                 options=tmpfs(db, tag) + " " + TUNED_HEALTH[db] + " --label pit.garage=" + db,
                  initdb="--no-sync" if db == "postgres" else "")
-    elif variant not in ("step-garage", "step-seccomp"):
+    elif variant not in ("step-garage", "step-seccomp", "bg-garage"):
         raise SystemExit("unknown variant %s" % variant)
     return e
 
 
-def plan(labels, dbs, variants, rounds):
+def plan(labels, dbs, variants, rounds, images="published"):
     out = []
     for r in range(1, rounds + 1):
         k = (r - 1) % len(variants)
         for v in variants[k:] + variants[:k]:
             for db in dbs:
                 for label in labels:
-                    out.append(entry(label, db, v, r))
+                    out.append(entry(label, db, v, r, images))
     return out
 
 
 def main(argv):
     labels, dbs, variants = (json.loads(a) for a in argv[1:4])
     rounds = int(argv[4])
-    out = plan(labels, dbs, variants, rounds)
+    images = argv[5] if len(argv) > 5 else "published"
+    if images not in ("published", "current"):
+        raise SystemExit("unknown images %s" % images)
+    out = plan(labels, dbs, variants, rounds, images)
     if len(out) > 256:
         raise SystemExit("%d jobs: a matrix holds at most 256" % len(out))
     print(json.dumps(out, separators=(",", ":")))
