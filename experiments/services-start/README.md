@@ -19,6 +19,11 @@ variant, and one job gives one measurement.
 | `svc-garage` | `services:` entry as `pit garage preset NAME --format services` prints it (pit 0.4.1): tuned health options, `command` with the server flags, data folder on tmpfs | garage preset |
 | `step-garage` | `pitcrew-ci/action` v0.4.1 with `prepull` (first step after the start mark), then the install step, then `docker run` with `pit garage preset NAME --format docker-args --health` and a 0.1 s poll for "healthy" | garage preset |
 | `step-seccomp` | as `step-garage`, and the action also runs `undercut: fast` with `seccomp: file`; `docker run` gets `--security-opt seccomp=$PIT_SECCOMP_PROFILE` | garage preset and the no-sync seccomp profile |
+| `bg-garage` | a prototype of an action input: `pitcrew-ci/action` installs pit, the next step starts `docker run` with the same preset in the background (pull and start), then the checkout and the install step run, then a step waits for "healthy" with a 0.1 s poll | garage preset |
+
+Run 47446446819 does not hold `bg-garage`. That run used the action v0.4.1. The workflow now
+uses v0.4.6 (pit 0.4.5). The input `images` selects the images of that run (`published`) or
+the main keys of `images.lock.json` (`current`).
 
 `pit garage preset` has no `--security-opt` flag. The `docker-args` output is a list of
 `docker run` arguments, so the job puts `--security-opt` before it. `undercut: fast` also

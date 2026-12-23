@@ -11,7 +11,8 @@ the runner clock give:
   job_ms      job start to the end of the database test (the main metric)
   healthy_ms  job start to the first "healthy" event of the database container
   first_ms    job start to the start of the first step
-Direct durations: install_ms, start_ms (step variants: docker run to healthy),
+Direct durations: install_ms, start_ms (step variants: docker run to healthy;
+bg-garage: the wait step alone),
 ready_ms (SELECT 1 wait before the test), work_ms (the database test alone).
 
 Verdict of a comparison:
@@ -30,7 +31,7 @@ import sys
 import time
 from collections import defaultdict
 
-VARIANTS = ["svc-default", "svc-tuned", "svc-garage", "step-garage", "step-seccomp"]
+VARIANTS = ["svc-default", "svc-tuned", "svc-garage", "step-garage", "step-seccomp", "bg-garage"]
 # (variant, base, metric, text)
 COMPARE = [
     ("svc-tuned", "svc-default", "job_ms", "services, tuned health options"),
@@ -39,6 +40,10 @@ COMPARE = [
     ("step-seccomp", "svc-default", "job_ms", "step start with seccomp profile"),
     ("step-garage", "svc-garage", "job_ms", "step start against services, same preset"),
     ("step-seccomp", "step-garage", "job_ms", "seccomp profile against none, step start"),
+    ("bg-garage", "svc-default", "job_ms", "background start, garage preset"),
+    ("bg-garage", "svc-garage", "job_ms", "background start against services, same preset"),
+    ("bg-garage", "step-garage", "job_ms", "background start against step start, same preset"),
+    ("bg-garage", "step-garage", "install_ms", "background start, install step alone"),
     ("svc-tuned", "svc-default", "healthy_ms", "tuned health options, time to healthy"),
     ("svc-garage", "svc-default", "work_ms", "garage settings, database test alone"),
     ("step-seccomp", "step-garage", "work_ms", "seccomp profile, database test alone"),

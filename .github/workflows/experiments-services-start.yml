@@ -3,7 +3,9 @@ name: experiments-services-start
 # X8: start of a database for a job. A services entry (default health options, tuned health
 # options, or the full pit garage preset) against a step that starts the database with
 # pitcrew-ci/action, prepull and the garage preset (and, as a fifth variant, with the
-# seccomp profile of pit undercut). One job is one measurement, because the runner starts a
+# seccomp profile of pit undercut). The variant bg-garage is a prototype of an action
+# input: the database starts in the background before the checkout, and a step waits for it
+# after the install step. One job is one measurement, because the runner starts a
 # services entry before the first step. Each job runs the same install step and the same
 # database test. The report job reads the job start times from the GitHub API and joins
 # them with the result files. At most max_parallel jobs run at the same time.
@@ -23,6 +25,11 @@ on:
         description: JSON list of variants
         type: string
         default: '["svc-default","svc-tuned","svc-garage","step-garage","step-seccomp"]'
+      images:
+        description: Images (published = PostgreSQL 17 and MySQL 8.4, current = the main keys of images.lock.json)
+        type: choice
+        options: [published, current]
+        default: published
       rounds:
         description: Rounds (one job for each variant, database and label in each round)
         type: string
@@ -53,9 +60,10 @@ jobs:
           VARIANTS: ${{ inputs.variants || '["svc-default","svc-tuned","svc-garage","step-garage","step-seccomp"]' }}
           ROUNDS: ${{ inputs.rounds || '10' }}
           PAR: ${{ inputs.max_parallel || '10' }}
+          IMAGES: ${{ inputs.images || 'published' }}
         run: |
           {
-            echo "include=$(python3 experiments/services-start/plan.py "$LABELS" "$DBS" "$VARIANTS" "$ROUNDS")"
+            echo "include=$(python3 experiments/services-start/plan.py "$LABELS" "$DBS" "$VARIANTS" "$ROUNDS" "$IMAGES")"
             echo "par=$((PAR))"
           } >>"$GITHUB_OUTPUT"
 
@@ -98,18 +106,38 @@ jobs:
           date +%s%3N >"$RUNNER_TEMP/x8/epoch_first0"
       - name: pitcrew (prepull)
         if: matrix.variant == 'step-garage'
-        uses: pitcrew-ci/action@6e3d3cda2d72ea4c2e57f1be6de6177ed13134ba # v0.4.1
+        uses: pitcrew-ci/action@9a9cce0e85b5c163da1953e1255790f117d831b2 # v0.4.6
         with:
           prepull: ${{ matrix.ref }}
           strict: 'true'
       - name: pitcrew (prepull, undercut, seccomp file)
         if: matrix.variant == 'step-seccomp'
-        uses: pitcrew-ci/action@6e3d3cda2d72ea4c2e57f1be6de6177ed13134ba # v0.4.1
+        uses: pitcrew-ci/action@9a9cce0e85b5c163da1953e1255790f117d831b2 # v0.4.6
         with:
           prepull: ${{ matrix.ref }}
           undercut: fast
           seccomp: file
           strict: 'true'
+      - name: pitcrew (install only)
+        if: matrix.variant == 'bg-garage'
+        uses: pitcrew-ci/action@9a9cce0e85b5c163da1953e1255790f117d831b2 # v0.4.6
+        with:
+          strict: 'true'
+      # The prototype of the input. docker run pulls the image and starts the container.
+      # The process runs on after the step. pit takes a tag only, so the pinned reference
+      # replaces the image word. The script is not checked out yet.
+      - name: start the database in the background
+        if: matrix.variant == 'bg-garage'
+        run: |
+          W="$RUNNER_TEMP/x8"
+          args=" $(pit garage preset "$X_DB" --version "$X_TAG" --format docker-args --health) "
+          name=${X_REF%@*}
+          case "$args" in *" $name:$X_TAG "*) ;; *) echo "no image word $name:$X_TAG" >&2; exit 1 ;; esac
+          args=${args/ $name:$X_TAG / $X_REF }
+          printf 'docker run -d --name x8db -p %s:%s %s\necho $? >"%s/bg.rc"\n' "$X_PORT" "$X_PORT" "$args" "$W" >"$W/bg.sh"
+          cat "$W/bg.sh"
+          date +%s%3N >"$W/epoch_bg"
+          setsid nohup bash "$W/bg.sh" >"$W/bg.log" 2>&1 </dev/null &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -120,6 +148,9 @@ jobs:
       - name: start the database
         if: startsWith(matrix.variant, 'step-')
         run: bash experiments/services-start/x8.sh start
+      - name: wait for the database
+        if: matrix.variant == 'bg-garage'
+        run: bash experiments/services-start/x8.sh wait
       - name: database test
         env:
           X_SVC_ID: ${{ job.services.db.id }}
