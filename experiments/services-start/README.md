@@ -241,3 +241,122 @@ Shortest median job time: step-seccomp (26.7 s).
 
 This change also edits `bench.lock.json`: the key `experiment_actions` allows the action
 ref v0.4.1 in `experiments-*.yml` files only. The campaign stays on v0.3.1.
+
+## Results of the background start (run 51311157344)
+
+Run 51311157344 (`workflow_dispatch`, 12 rounds, `images=current`) measures `bg-garage` on
+`ubuntu-26.04` and `ubuntu-26.04-arm` with PostgreSQL 19 and MySQL 9.7. It has 192
+measurement jobs: n = 12 for each variant, database and label. All jobs ended with success.
+No job was re-run.
+
+- Against `svc-default`, `bg-garage` changes the median job time by -47.8 % to -52.9 %.
+  SHIP in 4 cells.
+- Against `svc-garage` (the same preset in a `services:` entry): -20.9 % to -26.7 %. SHIP in
+  4 cells.
+- Against `step-garage` (the docs recipe), the result is mixed. The table shows the
+  difference of the two jobs of each round: the median and a 95 % bootstrap interval
+  (10000 resamples of the rounds). A negative value means that `bg-garage` is faster.
+
+| Database | Label | Job time, `bg-garage` minus `step-garage` | Faster in | Verdict of the table below |
+| --- | --- | --- | --- | --- |
+| PostgreSQL 19 | `ubuntu-26.04` | -3.3 s [-7.0, 1.1] | 8 of 12 | MAYBE |
+| PostgreSQL 19 | `ubuntu-26.04-arm` | -5.5 s [-10.6, -2.5] | 11 of 12 | SHIP |
+| MySQL 9.7 | `ubuntu-26.04` | -1.5 s [-3.7, 0.2] | 9 of 12 | MAYBE |
+| MySQL 9.7 | `ubuntu-26.04-arm` | +1.6 s [0.3, 3.5] | 3 of 12 | NO |
+
+- With PostgreSQL, the wait after the install step is 1.1 s (median) on each label. The
+  recipe needs 6.2 s and 4.4 s there.
+- With MySQL, the wait is about as long as the start of the recipe. The background start
+  does not hide the start time of MySQL. The experiment does not show the cause.
+- The install step is slower by the median in 3 of 4 cells (+13.8 % to +21.8 %). A probable
+  cause is the database start at the same time. The exception is MySQL on `ubuntu-26.04` (-5.3 %).
+
+### Tables of run 51311157344
+
+#### mysql, ubuntu-26.04
+
+| Variant | n | Job (to end of test) | Healthy | First step | Install | Start (step) | Ready wait | Test alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| svc-default | 12 | 55.0 s (49.3 s to 60.6 s) | 26.8 s (24.1 s to 28.0 s) | 31.3 s (28.6 s to 32.0 s) | 5.5 s (5.1 s to 6.0 s) |  | 0.1 s (0.0 s to 0.1 s) | 16.9 s (15.1 s to 21.8 s) |
+| svc-garage | 12 | 36.3 s (34.9 s to 42.8 s) | 22.0 s (21.0 s to 22.9 s) | 25.2 s (22.8 s to 28.4 s) | 6.1 s (5.5 s to 6.3 s) |  | 0.1 s (-0.5 s to 0.1 s) | 5.2 s (4.5 s to 6.4 s) |
+| step-garage | 12 | 30.1 s (29.2 s to 31.1 s) | 23.9 s (23.6 s to 24.6 s) | 2.6 s (2.3 s to 3.0 s) | 8.2 s (7.7 s to 8.5 s) | 10.4 s (10.0 s to 13.1 s) | 0.1 s (0.1 s to 0.1 s) | 6.5 s (4.9 s to 6.5 s) |
+| bg-garage | 12 | 28.7 s (27.1 s to 30.2 s) | 22.4 s (22.0 s to 24.3 s) | 2.6 s (2.1 s to 3.1 s) | 7.8 s (7.1 s to 7.9 s) | 9.9 s (8.8 s to 13.7 s) | 0.1 s (0.0 s to 0.1 s) | 5.1 s (4.4 s to 6.4 s) |
+
+| Comparison | Base: median (IQR) | Variant: median (IQR) | n base, variant | Gain | Round wins | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| services, garage preset (job_ms) | 55.0 s (49.3 s to 60.6 s) | 36.3 s (34.9 s to 42.8 s) | 12, 12 | -34.0 % | 12 of 12 | SHIP |
+| step start, garage preset and prepull (job_ms) | 55.0 s (49.3 s to 60.6 s) | 30.1 s (29.2 s to 31.1 s) | 12, 12 | -45.3 % | 12 of 12 | SHIP |
+| step start against services, same preset (job_ms) | 36.3 s (34.9 s to 42.8 s) | 30.1 s (29.2 s to 31.1 s) | 12, 12 | -17.1 % | 12 of 12 | SHIP |
+| background start, garage preset (job_ms) | 55.0 s (49.3 s to 60.6 s) | 28.7 s (27.1 s to 30.2 s) | 12, 12 | -47.8 % | 12 of 12 | SHIP |
+| background start against services, same preset (job_ms) | 36.3 s (34.9 s to 42.8 s) | 28.7 s (27.1 s to 30.2 s) | 12, 12 | -20.9 % | 12 of 12 | SHIP |
+| background start against step start, same preset (job_ms) | 30.1 s (29.2 s to 31.1 s) | 28.7 s (27.1 s to 30.2 s) | 12, 12 | -4.6 % | 9 of 12 | MAYBE |
+| background start, install step alone (install_ms) | 8.2 s (7.7 s to 8.5 s) | 7.8 s (7.1 s to 7.9 s) | 12, 12 | -5.3 % | 9 of 12 | MAYBE |
+| garage settings, database test alone (work_ms) | 16.9 s (15.1 s to 21.8 s) | 5.2 s (4.5 s to 6.4 s) | 12, 12 | -69.0 % | 12 of 12 | SHIP |
+
+Shortest median job time: bg-garage (28.7 s).
+
+#### postgres, ubuntu-26.04
+
+| Variant | n | Job (to end of test) | Healthy | First step | Install | Start (step) | Ready wait | Test alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| svc-default | 12 | 54.5 s (50.2 s to 58.9 s) | 22.1 s (21.1 s to 23.2 s) | 26.6 s (25.0 s to 27.7 s) | 5.4 s (5.0 s to 6.0 s) |  | 0.1 s (0.1 s to 0.2 s) | 22.7 s (16.6 s to 26.5 s) |
+| svc-garage | 12 | 33.6 s (31.1 s to 35.9 s) | 13.7 s (11.8 s to 14.9 s) | 15.1 s (13.4 s to 16.2 s) | 5.4 s (5.0 s to 5.7 s) |  | 0.2 s (0.1 s to 0.4 s) | 11.8 s (8.7 s to 12.1 s) |
+| step-garage | 12 | 27.8 s (25.2 s to 32.0 s) | 17.2 s (16.4 s to 18.8 s) | 2.5 s (2.3 s to 2.8 s) | 6.2 s (5.4 s to 6.8 s) | 6.2 s (5.3 s to 7.6 s) | 0.2 s (0.1 s to 0.2 s) | 10.6 s (8.2 s to 12.1 s) |
+| bg-garage | 12 | 25.8 s (23.9 s to 27.6 s) | 14.4 s (13.0 s to 15.5 s) | 2.7 s (2.2 s to 3.0 s) | 7.5 s (7.2 s to 8.7 s) | 1.1 s (0.5 s to 2.1 s) | 0.1 s (0.1 s to 0.2 s) | 9.5 s (8.7 s to 12.4 s) |
+
+| Comparison | Base: median (IQR) | Variant: median (IQR) | n base, variant | Gain | Round wins | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| services, garage preset (job_ms) | 54.5 s (50.2 s to 58.9 s) | 33.6 s (31.1 s to 35.9 s) | 12, 12 | -38.4 % | 12 of 12 | SHIP |
+| step start, garage preset and prepull (job_ms) | 54.5 s (50.2 s to 58.9 s) | 27.8 s (25.2 s to 32.0 s) | 12, 12 | -49.1 % | 12 of 12 | SHIP |
+| step start against services, same preset (job_ms) | 33.6 s (31.1 s to 35.9 s) | 27.8 s (25.2 s to 32.0 s) | 12, 12 | -17.3 % | 11 of 12 | MAYBE |
+| background start, garage preset (job_ms) | 54.5 s (50.2 s to 58.9 s) | 25.8 s (23.9 s to 27.6 s) | 12, 12 | -52.7 % | 12 of 12 | SHIP |
+| background start against services, same preset (job_ms) | 33.6 s (31.1 s to 35.9 s) | 25.8 s (23.9 s to 27.6 s) | 12, 12 | -23.1 % | 11 of 12 | SHIP |
+| background start against step start, same preset (job_ms) | 27.8 s (25.2 s to 32.0 s) | 25.8 s (23.9 s to 27.6 s) | 12, 12 | -7.0 % | 8 of 12 | MAYBE |
+| background start, install step alone (install_ms) | 6.2 s (5.4 s to 6.8 s) | 7.5 s (7.2 s to 8.7 s) | 12, 12 | +21.8 % | 1 of 12 | NO |
+| garage settings, database test alone (work_ms) | 22.7 s (16.6 s to 26.5 s) | 11.8 s (8.7 s to 12.1 s) | 12, 12 | -48.2 % | 11 of 12 | SHIP |
+
+Shortest median job time: bg-garage (25.8 s).
+
+#### mysql, ubuntu-26.04-arm
+
+| Variant | n | Job (to end of test) | Healthy | First step | Install | Start (step) | Ready wait | Test alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| svc-default | 12 | 58.5 s (48.9 s to 66.5 s) | 24.4 s (23.9 s to 25.7 s) | 29.0 s (27.5 s to 30.3 s) | 6.0 s (5.0 s to 6.2 s) |  | 0.1 s (0.0 s to 0.1 s) | 22.5 s (13.2 s to 29.2 s) |
+| svc-garage | 12 | 40.7 s (35.1 s to 44.4 s) | 20.4 s (19.8 s to 21.7 s) | 25.6 s (20.3 s to 29.0 s) | 6.4 s (6.3 s to 6.8 s) |  | 0.1 s (0.1 s to 0.1 s) | 7.3 s (6.9 s to 7.4 s) |
+| step-garage | 12 | 27.5 s (26.6 s to 29.8 s) | 21.8 s (20.7 s to 22.8 s) | 2.7 s (2.6 s to 2.8 s) | 5.7 s (5.1 s to 6.7 s) | 11.4 s (10.7 s to 11.6 s) | 0.1 s (0.0 s to 0.1 s) | 6.9 s (4.1 s to 7.0 s) |
+| bg-garage | 12 | 29.8 s (27.8 s to 31.4 s) | 22.4 s (20.6 s to 23.8 s) | 2.6 s (2.4 s to 2.8 s) | 6.9 s (6.1 s to 7.3 s) | 11.1 s (10.2 s to 11.2 s) | 0.1 s (0.1 s to 0.1 s) | 7.2 s (6.9 s to 7.4 s) |
+
+| Comparison | Base: median (IQR) | Variant: median (IQR) | n base, variant | Gain | Round wins | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| services, garage preset (job_ms) | 58.5 s (48.9 s to 66.5 s) | 40.7 s (35.1 s to 44.4 s) | 12, 12 | -30.4 % | 12 of 12 | SHIP |
+| step start, garage preset and prepull (job_ms) | 58.5 s (48.9 s to 66.5 s) | 27.5 s (26.6 s to 29.8 s) | 12, 12 | -53.0 % | 12 of 12 | SHIP |
+| step start against services, same preset (job_ms) | 40.7 s (35.1 s to 44.4 s) | 27.5 s (26.6 s to 29.8 s) | 12, 12 | -32.5 % | 12 of 12 | SHIP |
+| background start, garage preset (job_ms) | 58.5 s (48.9 s to 66.5 s) | 29.8 s (27.8 s to 31.4 s) | 12, 12 | -49.0 % | 12 of 12 | SHIP |
+| background start against services, same preset (job_ms) | 40.7 s (35.1 s to 44.4 s) | 29.8 s (27.8 s to 31.4 s) | 12, 12 | -26.7 % | 12 of 12 | SHIP |
+| background start against step start, same preset (job_ms) | 27.5 s (26.6 s to 29.8 s) | 29.8 s (27.8 s to 31.4 s) | 12, 12 | +8.5 % | 3 of 12 | NO |
+| background start, install step alone (install_ms) | 5.7 s (5.1 s to 6.7 s) | 6.9 s (6.1 s to 7.3 s) | 12, 12 | +20.2 % | 4 of 12 | NO |
+| garage settings, database test alone (work_ms) | 22.5 s (13.2 s to 29.2 s) | 7.3 s (6.9 s to 7.4 s) | 12, 12 | -67.6 % | 12 of 12 | SHIP |
+
+Shortest median job time: step-garage (27.5 s).
+
+#### postgres, ubuntu-26.04-arm
+
+| Variant | n | Job (to end of test) | Healthy | First step | Install | Start (step) | Ready wait | Test alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| svc-default | 12 | 56.4 s (54.3 s to 59.8 s) | 20.7 s (20.4 s to 22.0 s) | 25.0 s (24.0 s to 25.4 s) | 6.0 s (5.4 s to 6.6 s) |  | 0.2 s (0.2 s to 0.2 s) | 24.5 s (23.3 s to 25.6 s) |
+| svc-garage | 12 | 35.0 s (31.9 s to 35.8 s) | 11.2 s (10.8 s to 12.0 s) | 12.6 s (12.2 s to 13.3 s) | 5.8 s (5.0 s to 6.2 s) |  | 0.2 s (0.2 s to 0.2 s) | 15.2 s (12.6 s to 15.5 s) |
+| step-garage | 12 | 31.0 s (29.4 s to 31.7 s) | 15.2 s (14.1 s to 15.8 s) | 2.5 s (2.0 s to 3.0 s) | 6.4 s (5.5 s to 6.5 s) | 4.4 s (4.2 s to 4.9 s) | 0.2 s (0.1 s to 0.2 s) | 15.2 s (14.4 s to 15.6 s) |
+| bg-garage | 12 | 26.6 s (20.5 s to 27.5 s) | 12.8 s (11.8 s to 13.1 s) | 2.6 s (2.3 s to 2.9 s) | 7.2 s (6.5 s to 7.7 s) | 1.1 s (0.4 s to 2.0 s) | 0.2 s (0.1 s to 0.2 s) | 14.2 s (6.7 s to 14.8 s) |
+
+| Comparison | Base: median (IQR) | Variant: median (IQR) | n base, variant | Gain | Round wins | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| services, garage preset (job_ms) | 56.4 s (54.3 s to 59.8 s) | 35.0 s (31.9 s to 35.8 s) | 12, 12 | -38.0 % | 12 of 12 | SHIP |
+| step start, garage preset and prepull (job_ms) | 56.4 s (54.3 s to 59.8 s) | 31.0 s (29.4 s to 31.7 s) | 12, 12 | -45.1 % | 12 of 12 | SHIP |
+| step start against services, same preset (job_ms) | 35.0 s (31.9 s to 35.8 s) | 31.0 s (29.4 s to 31.7 s) | 12, 12 | -11.4 % | 9 of 12 | SHIP |
+| background start, garage preset (job_ms) | 56.4 s (54.3 s to 59.8 s) | 26.6 s (20.5 s to 27.5 s) | 12, 12 | -52.9 % | 12 of 12 | SHIP |
+| background start against services, same preset (job_ms) | 35.0 s (31.9 s to 35.8 s) | 26.6 s (20.5 s to 27.5 s) | 12, 12 | -24.0 % | 10 of 12 | SHIP |
+| background start against step start, same preset (job_ms) | 31.0 s (29.4 s to 31.7 s) | 26.6 s (20.5 s to 27.5 s) | 12, 12 | -14.3 % | 11 of 12 | SHIP |
+| background start, install step alone (install_ms) | 6.4 s (5.5 s to 6.5 s) | 7.2 s (6.5 s to 7.7 s) | 12, 12 | +13.8 % | 4 of 12 | NO |
+| garage settings, database test alone (work_ms) | 24.5 s (23.3 s to 25.6 s) | 15.2 s (12.6 s to 15.5 s) | 12, 12 | -38.1 % | 10 of 12 | SHIP |
+
+Shortest median job time: bg-garage (26.6 s).
