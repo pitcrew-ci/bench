@@ -20,6 +20,7 @@ variant, and one job gives one measurement.
 | `step-garage` | `pitcrew-ci/action` v0.4.1 with `prepull` (first step after the start mark), then the install step, then `docker run` with `pit garage preset NAME --format docker-args --health` and a 0.1 s poll for "healthy" | garage preset |
 | `step-seccomp` | as `step-garage`, and the action also runs `undercut: fast` with `seccomp: file`; `docker run` gets `--security-opt seccomp=$PIT_SECCOMP_PROFILE` | garage preset and the no-sync seccomp profile |
 | `bg-garage` | a prototype of an action input: `pitcrew-ci/action` installs pit, the next step starts `docker run` with the same preset in the background (pull and start), then the checkout and the install step run, then a step waits for "healthy" with a 0.1 s poll | garage preset |
+| `bg-pit` | PostgreSQL only: as `bg-garage`, but with the real command: `pit garage start` in the background and `pit garage start --wait` after the install step. The input `pit_ref` names the pit commit. The job downloads that binary, so it does a little more work than a job with a released pit | garage preset |
 
 Run 47446446819 does not hold `bg-garage`. That run used the action v0.4.1. The workflow now
 uses v0.4.6 (pit 0.4.5). The input `images` selects the images of that run (`published`) or
@@ -360,3 +361,63 @@ Shortest median job time: step-garage (27.5 s).
 | garage settings, database test alone (work_ms) | 24.5 s (23.3 s to 25.6 s) | 15.2 s (12.6 s to 15.5 s) | 12, 12 | -38.1 % | 10 of 12 | SHIP |
 
 Shortest median job time: bg-garage (26.6 s).
+
+## Results of pit garage start (run 53166880408)
+
+Run 53166880408 (`workflow_dispatch`, 12 rounds, `images=current`) measures the variant
+`bg-pit` with pit at commit 8b74ae95e1c0ae8e003eed90279a33b9dc9d394e, before the release of
+the command. It has 96 measurement jobs with PostgreSQL 19: n = 12 for each variant and
+label. All jobs ended with success. No job was re-run.
+
+- Against `svc-default`, `bg-pit` changes the median job time by -45.0 % (x64) and -48.1 %
+  (arm). SHIP in 2 cells.
+- Against `svc-garage` (the same preset in a `services:` entry): -15.6 % (SHIP, x64) and
+  -17.7 % (MAYBE, arm).
+- Against `step-garage` (the docs recipe), the difference of the two jobs of each round
+  (median and 95 % bootstrap interval) is -2.6 s [-6.1, 4.1] on x64, faster in 7 of 12
+  rounds, and -2.5 s [-3.4, -1.2] on arm, faster in 12 of 12. The gain is not proven on x64.
+- The wait after the install step is 0.8 s (x64) and 0.3 s (arm) by the median.
+
+### Tables of run 53166880408
+
+#### postgres, ubuntu-26.04
+
+| Variant | n | Job (to end of test) | Healthy | First step | Install | Start (step) | Ready wait | Test alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| svc-default | 12 | 48.4 s (46.7 s to 53.2 s) | 21.6 s (20.2 s to 23.0 s) | 26.7 s (24.4 s to 27.9 s) | 5.5 s (5.4 s to 5.9 s) |  | 0.2 s (0.1 s to 0.2 s) | 15.9 s (11.6 s to 21.6 s) |
+| svc-garage | 12 | 31.5 s (30.3 s to 34.8 s) | 13.5 s (11.7 s to 14.7 s) | 15.0 s (13.0 s to 16.1 s) | 5.6 s (5.3 s to 6.0 s) |  | 0.1 s (0.1 s to 0.2 s) | 10.2 s (8.1 s to 12.3 s) |
+| step-garage | 12 | 28.8 s (25.7 s to 31.4 s) | 17.9 s (16.9 s to 18.7 s) | 3.3 s (2.4 s to 4.2 s) | 6.2 s (5.8 s to 6.9 s) | 6.3 s (4.5 s to 7.2 s) | 0.1 s (0.1 s to 0.2 s) | 11.6 s (8.2 s to 11.8 s) |
+| bg-pit | 12 | 26.6 s (25.6 s to 29.5 s) | 15.2 s (14.4 s to 16.3 s) | 2.7 s (2.5 s to 3.2 s) | 7.9 s (7.7 s to 8.8 s) | 0.8 s (0.0 s to 2.3 s) | 0.2 s (0.2 s to 0.2 s) | 11.1 s (9.7 s to 11.7 s) |
+
+| Comparison | Base: median (IQR) | Variant: median (IQR) | n base, variant | Gain | Round wins | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| services, garage preset (job_ms) | 48.4 s (46.7 s to 53.2 s) | 31.5 s (30.3 s to 34.8 s) | 12, 12 | -34.8 % | 12 of 12 | SHIP |
+| step start, garage preset and prepull (job_ms) | 48.4 s (46.7 s to 53.2 s) | 28.8 s (25.7 s to 31.4 s) | 12, 12 | -40.4 % | 12 of 12 | SHIP |
+| step start against services, same preset (job_ms) | 31.5 s (30.3 s to 34.8 s) | 28.8 s (25.7 s to 31.4 s) | 12, 12 | -8.6 % | 9 of 12 | MAYBE |
+| pit garage start (job_ms) | 48.4 s (46.7 s to 53.2 s) | 26.6 s (25.6 s to 29.5 s) | 12, 12 | -45.0 % | 12 of 12 | SHIP |
+| pit garage start against services, same preset (job_ms) | 31.5 s (30.3 s to 34.8 s) | 26.6 s (25.6 s to 29.5 s) | 12, 12 | -15.6 % | 12 of 12 | SHIP |
+| pit garage start against step start, same preset (job_ms) | 28.8 s (25.7 s to 31.4 s) | 26.6 s (25.6 s to 29.5 s) | 12, 12 | -7.6 % | 7 of 12 | MAYBE |
+| garage settings, database test alone (work_ms) | 15.9 s (11.6 s to 21.6 s) | 10.2 s (8.1 s to 12.3 s) | 12, 12 | -36.2 % | 11 of 12 | MAYBE |
+
+Shortest median job time: bg-pit (26.6 s).
+
+#### postgres, ubuntu-26.04-arm
+
+| Variant | n | Job (to end of test) | Healthy | First step | Install | Start (step) | Ready wait | Test alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| svc-default | 12 | 53.9 s (50.4 s to 56.8 s) | 20.5 s (20.3 s to 21.0 s) | 24.8 s (24.3 s to 25.2 s) | 5.6 s (5.0 s to 6.4 s) |  | 0.2 s (0.1 s to 0.2 s) | 23.0 s (19.2 s to 23.8 s) |
+| svc-garage | 12 | 34.0 s (28.3 s to 35.0 s) | 11.6 s (10.9 s to 11.9 s) | 13.0 s (12.3 s to 13.6 s) | 5.4 s (4.6 s to 6.1 s) |  | 0.2 s (0.1 s to 0.2 s) | 14.1 s (6.9 s to 14.6 s) |
+| step-garage | 12 | 31.4 s (30.1 s to 31.7 s) | 16.0 s (15.1 s to 16.4 s) | 3.2 s (2.2 s to 3.4 s) | 6.3 s (6.0 s to 6.7 s) | 4.8 s (4.2 s to 5.0 s) | 0.2 s (0.2 s to 0.3 s) | 14.5 s (14.2 s to 14.7 s) |
+| bg-pit | 12 | 28.0 s (27.5 s to 29.1 s) | 13.4 s (13.2 s to 14.2 s) | 2.8 s (2.7 s to 3.1 s) | 7.0 s (6.7 s to 7.6 s) | 0.3 s (0.0 s to 0.8 s) | 0.2 s (0.2 s to 0.2 s) | 14.3 s (13.5 s to 14.7 s) |
+
+| Comparison | Base: median (IQR) | Variant: median (IQR) | n base, variant | Gain | Round wins | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| services, garage preset (job_ms) | 53.9 s (50.4 s to 56.8 s) | 34.0 s (28.3 s to 35.0 s) | 12, 12 | -36.9 % | 12 of 12 | SHIP |
+| step start, garage preset and prepull (job_ms) | 53.9 s (50.4 s to 56.8 s) | 31.4 s (30.1 s to 31.7 s) | 12, 12 | -41.8 % | 12 of 12 | SHIP |
+| step start against services, same preset (job_ms) | 34.0 s (28.3 s to 35.0 s) | 31.4 s (30.1 s to 31.7 s) | 12, 12 | -7.7 % | 8 of 12 | MAYBE |
+| pit garage start (job_ms) | 53.9 s (50.4 s to 56.8 s) | 28.0 s (27.5 s to 29.1 s) | 12, 12 | -48.1 % | 12 of 12 | SHIP |
+| pit garage start against services, same preset (job_ms) | 34.0 s (28.3 s to 35.0 s) | 28.0 s (27.5 s to 29.1 s) | 12, 12 | -17.7 % | 10 of 12 | MAYBE |
+| pit garage start against step start, same preset (job_ms) | 31.4 s (30.1 s to 31.7 s) | 28.0 s (27.5 s to 29.1 s) | 12, 12 | -10.8 % | 12 of 12 | SHIP |
+| garage settings, database test alone (work_ms) | 23.0 s (19.2 s to 23.8 s) | 14.1 s (6.9 s to 14.6 s) | 12, 12 | -38.9 % | 10 of 12 | SHIP |
+
+Shortest median job time: bg-pit (28.0 s).

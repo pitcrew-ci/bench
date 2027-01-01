@@ -19,7 +19,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-VARIANTS = ["svc-default", "svc-tuned", "svc-garage", "step-garage", "step-seccomp", "bg-garage"]
+VARIANTS = ["svc-default", "svc-tuned", "svc-garage", "step-garage", "step-seccomp", "bg-garage", "bg-pit"]
 
 # The fixed workload of each database: the number of test cases of the suite S driver.
 CASES = {"postgres": 1000, "mysql": 300}
@@ -73,6 +73,8 @@ def entry(label, db, variant, rnd, images="published"):
     e = {"label": label, "db": db, "variant": variant, "round": rnd, "port": PORT[db],
          "cases": CASES[db], "ref": ref, "tag": tag, "image": "", "command": PLAIN_COMMAND[db],
          "options": "", "initdb": ""}
+    if variant == "bg-pit" and db != "postgres":
+        raise SystemExit("bg-pit supports postgres only")
     if variant == "svc-default":
         e.update(image=ref, options=DEFAULT_HEALTH[db])
     elif variant == "svc-tuned":
@@ -81,7 +83,7 @@ def entry(label, db, variant, rnd, images="published"):
         e.update(image=ref, command=GARAGE_COMMAND[db],
                  options=tmpfs(db, tag) + " " + TUNED_HEALTH[db] + " --label pit.garage=" + db,
                  initdb="--no-sync" if db == "postgres" else "")
-    elif variant not in ("step-garage", "step-seccomp", "bg-garage"):
+    elif variant not in ("step-garage", "step-seccomp", "bg-garage", "bg-pit"):
         raise SystemExit("unknown variant %s" % variant)
     return e
 
