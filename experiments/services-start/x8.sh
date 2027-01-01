@@ -7,7 +7,7 @@
 #            suite S client packages (cells/S/requirements.txt, with hashes, no pip cache)
 #   start    step variants only: docker run with the pit garage preset, then a wait for
 #            "healthy" (step-seccomp adds the seccomp profile of pit undercut)
-#   wait     bg-garage only: the wait for "healthy" of the container that an earlier step
+#   wait     bg-garage and bg-pit only: the wait for "healthy" of the container that an earlier step
 #            started in the background (start_ms is the time of this wait)
 #   work     the fixed database test: a SELECT 1 wait, then the suite S driver of the
 #            database (schema or database create and drop, single-row commits)
@@ -26,6 +26,8 @@ E="x8-$X_DB"
 emit() { local l="exp $E $X_VARIANT $1=$2"; echo "$l"; echo "$l" >>"$X_OUT"; }
 note() { local l="note $*"; echo "$l"; echo "$l" >>"$X_OUT"; }
 CNAME=x8db
+# pit garage start names its container.
+if [ "${X_VARIANT:-}" = bg-pit ]; then CNAME=pit-postgres; fi
 
 container() {
   if [ -n "${X_SVC_ID:-}" ]; then echo "$X_SVC_ID"; else echo "$CNAME"; fi
@@ -98,6 +100,16 @@ case "$1" in
     ;;
   wait)
     t0=$(now_ms)
+    if [ "$X_VARIANT" = bg-pit ]; then
+      if ! pit garage start --wait; then
+        note "fail $E $X_VARIANT pit garage start --wait"
+        exit 1
+      fi
+      t1=$(now_ms)
+      emit epoch_run "$(cat "$W/epoch_bg")"
+      emit start_ms $((t1 - t0))
+      exit 0
+    fi
     s=starting
     while [ "$s" != healthy ]; do
       # The image pull can still run. The container does not exist then.
